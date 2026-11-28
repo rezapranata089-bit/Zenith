@@ -41,6 +41,7 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.verticalDrag
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -356,6 +357,12 @@ private const val SPOTIFY_HIDDEN_SCRIM_MAX_ALPHA = 0.72f
 /** Seberapa jauh bar progres, menit, dan label kualitas dinaikkan dari tepi bawah layar. */
 private val SPOTIFY_MINI_SCRUBBER_LIFT = 16.dp
 private val SPOTIFY_MINI_SCRUBBER_HEIGHT = 48.dp + SPOTIFY_MINI_SCRUBBER_LIFT
+
+/** Slot satu baris lirik di atas bar progres mini; hanya dipakai bila lirik strip aktif. */
+private val SPOTIFY_MINI_LYRIC_HEIGHT = 36.dp
+
+/** Jarak turun judul, artis, dan tombol untuk mengisi ruang kosong di atas lirik mini. */
+private val SPOTIFY_MINI_TITLE_DROP = 28.dp
 
 /** [image] selebar scope, rata atas, rasio aslinya tanpa crop; yang melewati tepi bawah terpotong. */
 private fun DrawScope.drawFrameTopAligned(image: ImageBitmap) {
@@ -694,6 +701,9 @@ private const val CANVAS_PANEL_DIM = 0.35f
 /** How far the static card cover trails the panel's progress while docking; 1 = in step, higher = more gap. */
 private const val DOCK_CARD_LAG = 1.25f
 
+/** Share of the dock travel after which a music video's picture fades in over the flying still. */
+private const val VIDEO_HANDOFF_FROM = 0.88f
+
 /**
  * Jarak antara kaki cover terbang (tanpa canvas) dan tepi bawah panel selagi
  * panel di-drag. Jarak ini tumbuh dari 0 di mini player sampai penuh pada
@@ -1004,6 +1014,16 @@ private fun SlidingPlayerDeck(
             content()
         }
     }
+}
+
+/**
+ * Memecah [NowPlayingScreen] menjadi beberapa method dex. Box dan Column bersifat inline,
+ * sehingga tanpa ini isi player menumpuk dalam satu lambda raksasa yang kehabisan register
+ * dan hasil R8-nya ditolak verifier ART (VerifyError). Jangan dijadikan inline.
+ */
+@Composable
+private fun BoxScope.PlayerBoxSlice(content: @Composable BoxScope.() -> Unit) {
+    content()
 }
 
 /**
@@ -2100,6 +2120,11 @@ fun NowPlayingScreen(
     // is nothing to show that early either.
     var heroHeight by remember { mutableStateOf(0.dp) }
     val heroTitleDrop = if (heroMode && !lyricStripEnabled) HERO_TITLE_DROP else 0.dp
+    // Tinggi blok mini saat dek Canvas disembunyikan: bar progres, ditambah satu
+    // baris lirik bila lirik strip aktif. Dipakai bersama oleh posisi judul dan
+    // blok mini supaya keduanya selalu sepakat soal ruangnya.
+    val spotifyMiniHeight = SPOTIFY_MINI_SCRUBBER_HEIGHT +
+        (if (lyricStripEnabled) SPOTIFY_MINI_LYRIC_HEIGHT else 0.dp)
     var playerBounds by remember { mutableStateOf(IntSize.Zero) }
     // The bottom of a top-aligned, contained clip in the full-player view.
     // Use measured pixels and the decoded display aspect, never screen constants.
@@ -3317,6 +3342,7 @@ fun NowPlayingScreen(
 
                 // Mount once, behind the controls. A known portrait aspect changes the
                 // invisible view to full-player bounds before its first frame is shown.
+                PlayerBoxSlice {
                 if (heroMode && heroHeight > 0.dp) {
                     heroClipMounted?.let { clip ->
                         val stillStart = remember(clip.url) { stillAtMount() }
@@ -3519,6 +3545,7 @@ fun NowPlayingScreen(
                                 .hazeSource(playerHaze),
                         )
                     }
+                }
                 }
 
                 // Live blur on: the clip itself is blurred live on its TextureView; no static still.
@@ -3823,6 +3850,7 @@ fun NowPlayingScreen(
                     )
                 }
 
+                PlayerBoxSlice {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -4231,7 +4259,7 @@ fun NowPlayingScreen(
                             ).coerceAtLeast(0.dp)
                         val cardTitleDrop =
                             (if (!heroMode && !videoMode && !lyricStripEnabled && !titleSeparate) CARD_TITLE_DROP else 0.dp) +
-                                (if (videoMode) 0.dp else ControlLayoutTuning.titleExtra(hideVolumeBar, lyricStripEnabled))
+                                ControlLayoutTuning.titleExtra(hideVolumeBar, lyricStripEnabled)
                         val titleHeroDrop = if (titleSeparate) 0.dp else heroTitleDrop
                         // Setelah tulisan "Lyrics not available" memudar, slot barisnya
                         // kosong. Judul, artis, like, dan menu turun halus mengisi ruang
@@ -4286,9 +4314,10 @@ fun NowPlayingScreen(
                             val expandedTopHeight = spotifyCanvasExpandedTopHeight
                                 .takeIf { it > 0.dp }
                                 ?: maxHeight
+                            val miniTitleDrop = if (lyricStripEnabled) SPOTIFY_MINI_TITLE_DROP else 0.dp
                             val collapsedTitleTop = (
                                 expandedTopHeight + spotifyCanvasDeckHeight - HEADER_HEIGHT -
-                                    SPOTIFY_MINI_SCRUBBER_HEIGHT
+                                    spotifyMiniHeight + miniTitleDrop
                             ).coerceAtLeast(0.dp)
                             collapsedTitleTop
                         } else {
@@ -4607,12 +4636,12 @@ fun NowPlayingScreen(
                         // each at least as far along as this progress, so the cover is
                         // inside the panel on every frame by construction: no clamps, no
                         // bow, no lift, and it keeps its square shape. Opening and
-                        // closing take the same path. Banner, video and the lyrics/queue
-                        // thumbnail keep the earlier path.
+                        // closing take the same path. A music video's picture box takes it
+                        // too; banner and the lyrics/queue thumbnail keep the earlier path.
                         fun dockedRect(rect: Rect, mini: Rect?): Rect {
                             if (mini == null) return rect
                             val anchor = dockFrame.anchor
-                            if (dock == null || anchor == null || heroMode || videoMode ||
+                            if (dock == null || anchor == null || heroMode ||
                                 p() > 0f || bannerShare() > 0f
                             ) {
                                 return fitToPanel(towardsDock(rect, mini), true)
@@ -4635,6 +4664,14 @@ fun NowPlayingScreen(
                         }
                         // The banner's dissolve, firmed up into the cover's hard edge as
                         // it docks.
+                        // How far the music video's picture has taken over from the
+                        // flying still, over the last stretch of the dock.
+                        fun videoHandoff(): Float {
+                            if (!videoMode || p() > 0f) return 0f
+                            return smootherStep(
+                                ((dockT() - VIDEO_HANDOFF_FROM) / (1f - VIDEO_HANDOFF_FROM)).coerceIn(0f, 1f),
+                            )
+                        }
                         fun sleeveShown(): Float = bannerShown() * dockEase(dockT())
                         fun sleeveCorner(): Dp {
                             val corner = 8.dp * (1f - sleeveShown())
@@ -4776,7 +4813,11 @@ fun NowPlayingScreen(
                                         // picture box stands in, still frame first.
                                         // The sleeve is only the collapsed header's
                                         // thumbnail, and what flies to the mini player.
-                                        (if (!videoMode || docking()) 1f else (p() * 2f - 1f).coerceIn(0f, 1f))
+                                        (
+                                            if (!videoMode) 1f
+                                            else if (docking()) 1f - videoHandoff()
+                                            else (p() * 2f - 1f).coerceIn(0f, 1f)
+                                        )
                                 }
                                 .graphicsLayer {
                                     val shown = sleeveShown()
@@ -5330,7 +5371,7 @@ fun NowPlayingScreen(
                         // is the still sleeve, and for the trip to the mini player,
                         // which takes the picture over.
                         if (videoMode) {
-                            WhileShown({ !collapsePastHalf && !docking() }) {
+                            WhileShown({ !collapsePastHalf && (!docking() || videoHandoff() > 0f) }) {
                                 val videoAspect by PlayerPlatform.host.musicVideoAspect
                                     .collectAsStateWithLifecycle()
                                 val aspect = videoAspect.coerceIn(1f, 2.4f)
@@ -5364,7 +5405,8 @@ fun NowPlayingScreen(
                                             }
                                         }
                                         .graphicsLayer {
-                                            alpha = (1f - p() * 2f).coerceIn(0f, 1f)
+                                            alpha = (1f - p() * 2f).coerceIn(0f, 1f) *
+                                                (if (docking()) videoHandoff() else 1f)
                                             translationX = swipeSettle.value * (1f - p())
                                         },
                                 ) {
@@ -5929,29 +5971,62 @@ Spacer(Modifier.width(12.dp))
                                         placeable.place(0, slot - placeable.height)
                                     }
                                 }
-                                .height(SPOTIFY_MINI_SCRUBBER_HEIGHT)
+                                .height(spotifyMiniHeight)
                                 .padding(bottom = SPOTIFY_MINI_SCRUBBER_LIFT)
                                 .graphicsLayer { alpha = (1f - playerDeckReveal.value) * deckDockFade() },
                             contentAlignment = Alignment.BottomCenter,
                         ) {
-                            PlayerScrubber(
-                                shown = shown,
-                                durationMs = durationMs,
-                                loading = versionSwitching,
-                                mixing = mixing && !scrub.scrubbing,
-                                transitionWindow = miniTransitionWindow
-                                    ?.takeIf { !scrub.scrubbing && it.end > it.start }
-                                    ?.let { it.start..it.end },
-                                onScrub = onScrub,
-                                onScrubFinished = onScrubFinished,
-                            ) {
-                                PlaybackQualityLabel(
-                                    song = song,
-                                    isLoading = isLoading,
+                            Column(modifier = Modifier.fillMaxSize()) {
+                                // Lirik tetap terlihat di bawah judul saat dek disembunyikan.
+                                // Slotnya tetap setinggi SPOTIFY_MINI_LYRIC_HEIGHT, jadi
+                                // pergantian baris tidak menggeser judul maupun bar progres.
+                                if (lyricStripEnabled) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(SPOTIFY_MINI_LYRIC_HEIGHT),
+                                        contentAlignment = Alignment.BottomCenter,
+                                    ) {
+                                        CurrentLyricStrip(
+                                            lines = lyricsTranslation.displayedLyrics,
+                                            trackKey = song.videoId,
+                                            playhead = lyricsPlayhead,
+                                            isPlaying = isPlaying && position.advancing,
+                                            durationMs = durationMs,
+                                            lyricsUnavailable = lyricsUnavailable,
+                                            loadingText = lyricsLoadingText,
+                                            // Tidak membuka panel lirik. Tap hanya memunculkan
+                                            // kembali dek kontrol, seperti tap di Canvas.
+                                            onClick = { spotifyCanvasControlsOpen = true },
+                                        )
+                                    }
+                                }
+                                Box(
                                     modifier = Modifier
-                                        .align(Alignment.Center)
-                                        .padding(horizontal = 8.dp),
-                                )
+                                        .fillMaxWidth()
+                                        .weight(1f),
+                                    contentAlignment = Alignment.BottomCenter,
+                                ) {
+                                    PlayerScrubber(
+                                        shown = shown,
+                                        durationMs = durationMs,
+                                        loading = versionSwitching,
+                                        mixing = mixing && !scrub.scrubbing,
+                                        transitionWindow = miniTransitionWindow
+                                            ?.takeIf { !scrub.scrubbing && it.end > it.start }
+                                            ?.let { it.start..it.end },
+                                        onScrub = onScrub,
+                                        onScrubFinished = onScrubFinished,
+                                    ) {
+                                        PlaybackQualityLabel(
+                                            song = song,
+                                            isLoading = isLoading,
+                                            modifier = Modifier
+                                                .align(Alignment.Center)
+                                                .padding(horizontal = 8.dp),
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -6137,6 +6212,7 @@ Spacer(Modifier.width(12.dp))
                     }
                     }
                     }
+                }
                 }
             }
         }

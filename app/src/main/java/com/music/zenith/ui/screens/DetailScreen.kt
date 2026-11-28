@@ -18,8 +18,10 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import com.music.zenith.ui.components.GLASS_JELLY_PRESS_WIDE
+import com.music.zenith.ui.components.PageChromeTint
 import com.music.zenith.ui.components.glassJelly
 import com.music.zenith.ui.components.liquidGlassRim
 import com.music.zenith.ui.components.continuous
@@ -74,6 +76,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -521,6 +524,10 @@ fun DetailScreen(
         keyColors = appleArt?.keyColors() ?: page.mix?.let { mixKeyColors(it) }
             ?: likedTint?.let { com.music.zenith.ui.theme.ArtworkKeyColors(background = it[1], accent = it[2]) },
     )
+    // Fade atas/bawah di level app memakai warna yang sama dengan halaman ini.
+    if (isLikedPage) {
+        SideEffect { PageChromeTint.set(page.browseId, palette.background) }
+    }
 
     // Narrowing the running order in place — the release equivalent of the
     // filter box on the Local Music tab, and the one thing a long track list
@@ -975,6 +982,7 @@ fun DetailScreen(
                             // what the filter — or a sort — left standing.
                             trackNumber = originalTrackNumbers[song.videoId].takeIf { numbered },
                             popular = numbered && song.videoId in popularIds,
+                            popularTint = albumLogo?.takeIf { isCatalogAlbumPage }?.let { LogoColors[it.imageUrl] },
                             subtitleColor = palette.onBackgroundVariant,
                             // Apple Music: no artist line when it is the album's own
                             // artist, and no per-row duration on an album.
@@ -985,6 +993,11 @@ fun DetailScreen(
                             isPlaying = isCurrent && isPlaying,
                             activeTint = palette.accent,
                             searchPlayingStyle = true,
+                            swipeTint = if (isArtist) {
+                                appleArt?.keyColor?.let { Color(it) }
+                            } else {
+                                albumLogo?.takeIf { isCatalogAlbumPage }?.let { LogoColors[it.imageUrl] }
+                            },
                         )
                         if (position < matches.lastIndex) {
                             HorizontalDivider(
@@ -1343,6 +1356,8 @@ private fun ReleaseHeader(
             animationSpec = tween(260),
             label = "albumPlayColor",
         )
+        // Ikon tombol samping mengikuti warna logo; null berarti warna bawaan.
+        val sideTint = playColor.takeIf { logoColor != null && titleLogo != null }
         Box(contentAlignment = Alignment.Center) {
             if (titleLogo != null) {
                 AlbumTitleLogo(
@@ -1460,6 +1475,7 @@ private fun ReleaseHeader(
                             onClick = onShuffle,
                             haptic = Haptic.Resume,
                             size = RELEASE_SIDE_BUTTON,
+                            tint = sideTint,
                         )
                         ActionPill(
                             icon = ZenithIcons.Play,
@@ -1474,6 +1490,7 @@ private fun ReleaseHeader(
                             icon = ZenithIcons.Plus,
                             contentDescription = stringResource(R.string.playlist_add_songs),
                             onClick = onAddSongs,
+                            tint = sideTint,
                             size = RELEASE_SIDE_BUTTON,
                         )
                         return@Row
@@ -1517,6 +1534,7 @@ private fun ReleaseHeader(
                     onClick = onShuffle,
                     haptic = Haptic.Resume,
                     size = RELEASE_SIDE_BUTTON,
+                    tint = sideTint,
                 )
                 ActionPill(
                     icon = ZenithIcons.Play,
@@ -1540,6 +1558,7 @@ private fun ReleaseHeader(
                         onClick = { onToggleLibrary?.invoke() },
                         haptic = if (library.saved) Haptic.ToggleOff else Haptic.ToggleOn,
                         size = RELEASE_SIDE_BUTTON,
+                        tint = sideTint,
                     )
                 }
             }
@@ -1883,7 +1902,7 @@ private fun ArtistHeader(
 }
 
 /** Title logo colours already read, so a revisited album starts tinted. */
-private val LogoColors = HashMap<String, Color>()
+private val LogoColors = androidx.compose.runtime.mutableStateMapOf<String, Color>()
 
 /**
  * The dominant ink of a logo, favouring saturated colours over its white or
@@ -2244,6 +2263,7 @@ private fun ActionRow(
             onClick = onShuffle,
             haptic = Haptic.Resume,
             size = ARTIST_SIDE_BUTTON,
+            tint = playColor,
         )
 
         PlayCircle(
@@ -2263,6 +2283,7 @@ private fun ActionRow(
                 haptic = if (subscription.subscribed) Haptic.ToggleOff else Haptic.ToggleOn,
                 size = ARTIST_SIDE_BUTTON,
                 iconScale = 0.56f,
+                tint = playColor,
             )
         } else {
             CircleIconButton(
@@ -2272,6 +2293,7 @@ private fun ActionRow(
                 size = ARTIST_SIDE_BUTTON,
                 enabled = false,
                 iconScale = 0.56f,
+                tint = playColor,
             )
         }
     }
@@ -2420,6 +2442,8 @@ private fun CircleIconButton(
     enabled: Boolean = true,
     /** Glyph size as a fraction of the button; the star needs more than shuffle. */
     iconScale: Float = 0.44f,
+    /** Warna ikon; null atau terlalu gelap memakai warna bawaan. */
+    tint: Color? = null,
 ) {
     val haptics = rememberHaptics()
     Box(
@@ -2442,7 +2466,7 @@ private fun CircleIconButton(
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = MaterialTheme.colorScheme.onSurface,
+            tint = tint?.takeIf { it.luminance() >= 0.08f } ?: MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.size(size * iconScale),
         )
     }
