@@ -37,6 +37,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
@@ -44,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.lerp as lerpDp
 import kotlin.math.roundToInt
 import androidx.compose.ui.graphics.Color
@@ -74,6 +76,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.music.zenith.ui.components.floatingtabbar.LocalTabPillGeometry
+import com.music.zenith.ui.components.floatingtabbar.LocalTabPillMask
 import com.music.zenith.ui.haptics.Haptic
 import com.music.zenith.ui.haptics.rememberHaptics
 import com.music.zenith.ui.player.PlayerDock
@@ -744,18 +747,66 @@ private fun PillTinted(
     content: @Composable (Color) -> Unit,
 ) {
     val geometry = LocalTabPillGeometry.current
+    val mask = LocalTabPillMask.current
     val hasPill by remember(geometry) { derivedStateOf { !geometry().isUnspecified } }
     if (!hasPill) {
         content(if (isSelected) selected else unselected)
         return
     }
-    Box {
+    val selfCoords = remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
+    Box(Modifier.onGloballyPositioned { selfCoords.value = it }) {
         content(unselected)
         Box(
             Modifier
                 .matchParentSize()
                 .clearAndSetSemantics {}
+                // Offscreen supaya mask DstIn hanya memotong lapisan warna aktif ini.
+                .graphicsLayer {
+                    compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
+                }
                 .drawWithContent {
+                    // Mask mengikuti bentuk pil asli (rounded rect, ikut stretch/squash/lift),
+                    // dikonversi ke koordinat kotak ini tiap frame.
+                    val rowCoords = mask?.rowCoordinates
+                    val me = selfCoords.value
+                    if (mask != null && rowCoords != null && me != null &&
+                        rowCoords.isAttached && me.isAttached
+                    ) {
+                        val r = mask.rect()
+                        if (r.width <= 0f || r.height <= 0f) return@drawWithContent
+                        val tl = me.localPositionOf(rowCoords, r.topLeft)
+                        val br = me.localPositionOf(rowCoords, r.bottomRight)
+                        val pw = br.x - tl.x
+                        val ph = br.y - tl.y
+                        if (pw <= 0f || ph <= 0f || br.x <= 0f || tl.x >= size.width ||
+                            br.y <= 0f || tl.y >= size.height
+                        ) {
+                            return@drawWithContent
+                        }
+                        drawContent()
+                        // Hapus semua yang berada DI LUAR bentuk pil (kotak penuh dikurangi
+                        // rounded rect, EvenOdd). DstIn hanya mengubah piksel di dalam
+                        // bentuk yang digambar, jadi tidak pernah memotong bagian luarnya.
+                        val outsidePill = androidx.compose.ui.graphics.Path().apply {
+                            fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
+                            addRect(androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height))
+                            addRoundRect(
+                                androidx.compose.ui.geometry.RoundRect(
+                                    left = tl.x,
+                                    top = tl.y,
+                                    right = tl.x + pw,
+                                    bottom = tl.y + ph,
+                                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(minOf(pw, ph) / 2f),
+                                ),
+                            )
+                        }
+                        drawPath(
+                            path = outsidePill,
+                            color = Color.Black,
+                            blendMode = androidx.compose.ui.graphics.BlendMode.DstOut,
+                        )
+                        return@drawWithContent
+                    }
                     val g = geometry()
                     if (g.isUnspecified) return@drawWithContent
                     val centre = size.width / 2f + g.x

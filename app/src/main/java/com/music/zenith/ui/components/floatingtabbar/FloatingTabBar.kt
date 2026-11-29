@@ -110,6 +110,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -153,6 +154,19 @@ val LocalTabPillCoverage = compositionLocalOf<() -> Float> { { Float.NaN } }
  * [Offset.Unspecified] where no pill is involved (the inline bar).
  */
 val LocalTabPillGeometry = compositionLocalOf<() -> Offset> { { Offset.Unspecified } }
+
+/**
+ * Bentuk pil indikator yang sebenarnya, dalam koordinat Row tab: pusat, lebar dan
+ * tinggi hidup (termasuk stretch/squash dan lift). Dipakai ikon/label tab untuk
+ * men-mask warna aktif persis mengikuti pil, bukan potongan persegi vertikal.
+ * [rowCoordinates] adalah koordinat Row itu, untuk konversi ke koordinat pemakai.
+ */
+class TabPillMask {
+    var rowCoordinates: androidx.compose.ui.layout.LayoutCoordinates? by mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null)
+    var rect: () -> androidx.compose.ui.geometry.Rect by mutableStateOf<() -> androidx.compose.ui.geometry.Rect>({ androidx.compose.ui.geometry.Rect.Zero })
+}
+
+val LocalTabPillMask = compositionLocalOf<TabPillMask?> { null }
 
 private val DefaultTabBarContentModifier: @Composable () -> Modifier = { Modifier }
 
@@ -360,9 +374,10 @@ fun FloatingTabBar(
                     androidx.compose.animation.core.spring(dampingRatio = 0.42f, stiffness = 210f),
                 )
             }
-            // Beri waktu transisi shared element (pegas LiquidBounds) mengendap
-            // sebelum bentuk berikutnya boleh berganti.
-            delay(450L)
+            // Beri waktu transisi shared element (pegas LiquidBounds + SizeTransform,
+            // sekitar 0,6-0,7 detik sampai selisih < 1px) mengendap sebelum bentuk
+            // berikutnya boleh berganti, supaya tidak terpotong di tengah jalan.
+            delay(900L)
         }
     }
 
@@ -1178,6 +1193,28 @@ private fun SharedTransitionScope.ExpandedTabs(
     val overShiftPx: () -> Float = {
         (if (isRtl) -1f else 1f) * pill.over * (tabWidthPx * 0.3f + tabStepPx * 0.1f)
     }
+    // Bentuk pil yang sedang tergambar (flat atau lensa glass), dalam koordinat Row.
+    val pillMask = remember { TabPillMask() }
+    pillMask.rect = {
+        if (currentSelectedTabIndex < 0 || tabWidthPx <= 0f) {
+            androidx.compose.ui.geometry.Rect.Zero
+        } else {
+            val glassShown = glassPill && !pill.isFlat
+            val s = if (glassShown) {
+                pill.liveSize(restSize, liftedSize)
+            } else {
+                pill.flatSize(restSize, liftedSize)
+            }
+            val base = pillCenterInRow(pill.position)
+            val c = if (glassShown) Offset(base.x + overShiftPx(), base.y) else base
+            androidx.compose.ui.geometry.Rect(
+                c.x - s.width / 2f,
+                c.y - s.height / 2f,
+                c.x + s.width / 2f,
+                c.y + s.height / 2f,
+            )
+        }
+    }
 
     LaunchedEffect(selectedTabIndex) {
         if (selectedTabIndex >= 0) {
@@ -1247,6 +1284,7 @@ private fun SharedTransitionScope.ExpandedTabs(
                         .animateContentSize()
                         .fillMaxWidth()
                         .onSizeChanged { rowSize = it }
+                        .onGloballyPositioned { pillMask.rowCoordinates = it }
                         .layerBackdrop(tabRow)
                         // A press lifts the pill the moment the finger lands, as a drag does,
                         // and letting go sets it back down. Watched on the Initial pass and
@@ -1418,6 +1456,7 @@ private fun SharedTransitionScope.ExpandedTabs(
                                     CompositionLocalProvider(
                                         LocalTabPillCoverage provides tabCoverage,
                                         LocalTabPillGeometry provides tabPillGeometry,
+                                        LocalTabPillMask provides pillMask,
                                     ) {
                                         tab.icon()
                                     }
@@ -1433,6 +1472,7 @@ private fun SharedTransitionScope.ExpandedTabs(
                                     CompositionLocalProvider(
                                         LocalTabPillCoverage provides tabCoverage,
                                         LocalTabPillGeometry provides tabPillGeometry,
+                                        LocalTabPillMask provides pillMask,
                                     ) {
                                         tab.title()
                                     }

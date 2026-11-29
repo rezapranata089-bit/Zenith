@@ -187,6 +187,20 @@ object CanvasFadeTuning {
     /** Sumber klip yang sedang tampil (provider dan host URL); hanya untuk panel debug. */
     val sourceLabel = mutableStateOf("")
 
+    /** Rincian lengkap asal klip (provider, server, URL penuh); hanya untuk panel debug. */
+    val sourceDetail = mutableStateOf("")
+
+    fun describeClip(clip: com.music.zenith.data.canvas.CanvasArtwork): String = buildString {
+        appendLine("Provider: ${clip.provider?.label ?: "tidak diketahui (cache lama)"}")
+        appendLine("Jenis sumber: ${clip.source.name}")
+        appendLine("Server: ${clip.url.substringAfter("://").substringBefore('/')}")
+        appendLine("URL: ${clip.url}")
+        clip.fallbackUrl?.let { appendLine("URL cadangan: $it") }
+        clip.portraitUrl?.let { appendLine("URL portrait 3:4: $it") }
+        appendLine("Cocok dengan: ${clip.title ?: "-"} · ${clip.artist ?: "-"} · ${clip.album ?: "-"}")
+        append("Format: ${if (clip.url.contains(".m3u8")) "HLS" else "MP4"}")
+    }
+
     /** Snapshot bentuk layout klip saat panel lirik/queue dibuka atau ditutup; hanya untuk debug. */
     val layoutLabel = mutableStateOf("")
 
@@ -857,6 +871,12 @@ private fun CanvasTab(canvasActive: Boolean, onClearCanvas: () -> Unit) {
     }
     Caption("Tersimpan otomatis untuk canvas: ${CanvasFadeTuning.activeKey.value}")
     Caption("Sumber klip: ${CanvasFadeTuning.sourceLabel.value}")
+    val detail = CanvasFadeTuning.sourceDetail.value
+    if (detail.isNotBlank()) {
+        Caption(detail)
+        val clipboard = LocalClipboardManager.current
+        PanelChip("Salin info sumber") { runCatching { clipboard.setText(AnnotatedString(detail)) } }
+    }
     Caption("Layout: ${CanvasFadeTuning.layoutLabel.value}")
     Caption(
         if (CanvasFadeTuning.zenith.value) "Scope: Canvas Zenith (setelan terpisah dari canvas lain)"

@@ -34,6 +34,7 @@ import com.music.zenith.ui.components.backdrop.backdrops.LayerBackdrop
 import com.music.zenith.ui.components.backdrop.backdrops.layerBackdrop
 import com.music.zenith.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.music.zenith.ui.components.isGlassSupported
+import com.music.zenith.ui.components.liquidGlassRim
 import com.music.zenith.ui.components.menuBackdropFrost
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.CoroutineScope
@@ -387,4 +388,8 @@ private class BackdropPlayerFrost(private val backdrop: LayerBackdrop) : PlayerF
     }
 
     override fun Modifier.frostPanel(shape: Shape, fill: Color): Modifier = menuBackdropFrost(backdrop, shape, fill)
+
+    @Composable
+    override fun Modifier.frostRim(shape: Shape): Modifier =
+        if (shape is androidx.compose.foundation.shape.CornerBasedShape) liquidGlassRim(shape) else this
 }

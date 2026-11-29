@@ -161,7 +161,7 @@ fun Modifier.iosMenuPanel(
     /** Opasitas slab di atas frost (0..1); null memakai bawaan menu. */
     frostAlpha: Float? = null,
     /** Menambah rim Liquid Glass app di tepi panel. */
-    glassRim: Boolean = false,
+    glassRim: Boolean = true,
 ): Modifier {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val blurs = translucent && !reduceDynamicBlur
@@ -458,7 +458,7 @@ fun <T : Any> IosMenuPopover(
     placement: IosMenuPlacement = IosMenuPlacement.Auto,
     dimBackground: Boolean = true,
     /** Menambah rim Liquid Glass app di tepi panel. */
-    glassRim: Boolean = false,
+    glassRim: Boolean = true,
     frostAlpha: Float? = null,
     /** Shifts an [IosMenuPlacement.AboveStart] panel sideways from the anchor's leading edge; negative is left. */
     startOffset: Dp = 0.dp,

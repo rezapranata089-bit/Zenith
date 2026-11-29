@@ -1808,6 +1808,7 @@ fun NowPlayingScreen(
         CanvasFadeTuning.sourceLabel.value = canvas?.let {
             "${it.source.name} · ${it.url.substringAfter("://").substringBefore('/')}"
         } ?: "tidak ada klip"
+        CanvasFadeTuning.sourceDetail.value = canvas?.let(CanvasFadeTuning::describeClip) ?: ""
     }
     // Full-bleed is a phone idiom. What the width has to rule out is a player
     // running a foot wider than the column of controls under it — edge to edge
