@@ -144,11 +144,9 @@ val selectedColor = if (isDarkGlass) {
 } else {
     MaterialTheme.colorScheme.primary
 }
-val unselectedColor = if (glass) {
-    contentColor.copy(alpha = 0.88f)
-} else {
-    MaterialTheme.colorScheme.onSurfaceVariant
-}
+// Sama dengan tombol Home di GlassSearchBar (contentColor 0.88), di mode glass
+// maupun non-glass, supaya ikon tidak pucat saat search belum melebar.
+val unselectedColor = contentColor.copy(alpha = 0.88f)
 val haptics = rememberHaptics()
     // Goyangan jelly pill now playing, dibagikan ke tab dan Search di sebelahnya.
     val jellyPush = remember { JellyPush() }
@@ -673,6 +671,7 @@ internal fun navFrostModifier(
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val color = MaterialTheme.colorScheme.surface
     return Modifier
+        .navLightShadow(shape)
         .clip(shape)
         .then(
             if (reduceDynamicBlur || hazeState == null) {
@@ -684,7 +683,7 @@ internal fun navFrostModifier(
                 )
             },
         )
-        .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
+        .border(GLASS_EDGE_WIDTH, navEdgeColor(), shape)
 }
 
 /** The collapsed row's margin at either side of the screen, and its items' spacing. */

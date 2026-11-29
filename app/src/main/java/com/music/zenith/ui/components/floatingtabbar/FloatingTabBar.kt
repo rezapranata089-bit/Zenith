@@ -330,28 +330,40 @@ fun FloatingTabBar(
     // Bentuk yang ditampilkan menyusul scrollConnection: mini player ditarik dulu,
     // baru saat dilepas bentuknya berganti dan memantul masuk ke pil tengah.
     var shownInline by remember { mutableStateOf(scrollConnection.isInline) }
-    LaunchedEffect(scrollConnection.isInline) {
-        val target = scrollConnection.isInline
-        if (target == shownInline) {
-            // Berbalik sebelum sempat dilepas: karet kembali diam, tidak tertahan tegang.
+    // Satu perubahan bentuk diselesaikan penuh sebelum yang berikutnya diproses.
+    // Dulu efek ini di-key ke isInline, jadi scroll bolak-balik membatalkannya di
+    // tengah transisi shared element dan mini player tertinggal di ukuran/posisi
+    // expanded. snapshotFlow menggabungkan perubahan di tengah jalan jadi nilai terakhir.
+    LaunchedEffect(scrollConnection) {
+        val loopScope = this
+        androidx.compose.runtime.snapshotFlow { scrollConnection.isInline }.collect { target ->
+            if (target == shownInline) {
+                // Berbalik sebelum sempat dilepas: karet kembali diam, tidak tertahan tegang.
+                pull.animateTo(
+                    0f,
+                    androidx.compose.animation.core.spring(dampingRatio = 0.6f, stiffness = 300f),
+                )
+                return@collect
+            }
+            // Mengecil: player penuh ditarik ke atas. Membesar: pil ditarik ke bawah.
+            val amplitude = if (target) 1f else -0.7f
             pull.animateTo(
-                0f,
-                androidx.compose.animation.core.spring(dampingRatio = 0.6f, stiffness = 300f),
+                amplitude,
+                androidx.compose.animation.core.tween(190, easing = FastOutSlowInEasing),
             )
-            return@LaunchedEffect
+            // Dilepas: berganti bentuk, lalu memantul lewat titik awal dan mengendap.
+            shownInline = target
+            // Pegas balik jalan sendiri; perubahan berikutnya boleh menimpanya.
+            loopScope.launch {
+                pull.animateTo(
+                    0f,
+                    androidx.compose.animation.core.spring(dampingRatio = 0.42f, stiffness = 210f),
+                )
+            }
+            // Beri waktu transisi shared element (pegas LiquidBounds) mengendap
+            // sebelum bentuk berikutnya boleh berganti.
+            delay(450L)
         }
-        // Mengecil: player penuh ditarik ke atas. Membesar: pil ditarik ke bawah.
-        val amplitude = if (target) 1f else -0.7f
-        pull.animateTo(
-            amplitude,
-            androidx.compose.animation.core.tween(190, easing = FastOutSlowInEasing),
-        )
-        // Dilepas: berganti bentuk, lalu memantul lewat titik awal dan mengendap.
-        shownInline = target
-        pull.animateTo(
-            0f,
-            androidx.compose.animation.core.spring(dampingRatio = 0.42f, stiffness = 210f),
-        )
     }
 
     // Hanya accessory (mini player) yang tertarik; tab dan Search tetap diam.
