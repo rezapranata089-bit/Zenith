@@ -47,6 +47,13 @@ import androidx.compose.ui.unit.dp
 /** Whether the liquid glass nav bar is turned on — see [AppSettings.liquidGlass]. */
 val LocalLiquidGlassEnabled = staticCompositionLocalOf { false }
 
+/**
+ * Whether the nav bar and mini player themselves are glass. Equals the Liquid Glass
+ * setting, while [LocalLiquidGlassEnabled] can also be on for every other surface
+ * ([AppSettings.glassOutsideNavBar]).
+ */
+val LocalNavBarGlass = staticCompositionLocalOf { false }
+
 /** The backdrop content (app UI) that a liquid glass surface samples from. */
 val LocalAppBackdrop = staticCompositionLocalOf<Backdrop> { error("No AppBackdrop provided") }
 

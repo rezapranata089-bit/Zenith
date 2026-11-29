@@ -267,6 +267,7 @@ fun SettingsScreen(
     val coverFluidAnimation by AppSettings.coverFluidAnimation.collectAsStateWithLifecycle()
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val liquidGlass by AppSettings.liquidGlass.collectAsStateWithLifecycle()
+    val glassOutsideNavBar by AppSettings.glassOutsideNavBar.collectAsStateWithLifecycle()
     val liquidGlassSupported = isGlassSupported()
     val lyricsBlur by AppSettings.lyricsBlur.collectAsStateWithLifecycle()
     val liquidFlow by AppSettings.liquidFlow.collectAsStateWithLifecycle()
@@ -1289,11 +1290,30 @@ fun SettingsScreen(
                     onClick = { AppSettings.setLiquidGlass(!liquidGlass) },
                 )
             }
+            // Only while Liquid Glass itself is off: glass stays on every surface
+            // except the nav bar and the mini player.
+            if (!liquidGlass && liquidGlassSupported) {
+                val glassOutsideTitle = stringResource(R.string.glass_outside_nav_bar)
+                row(glassOutsideTitle, "glass", "blur", "navbar", "kaca", "mini player") {
+                    SettingsRow(
+                        icon = SfIcons.AutoAwesome,
+                        title = glassOutsideTitle,
+                        subtitle = stringResource(R.string.glass_outside_nav_bar_subtitle),
+                        trailing = {
+                            IosSwitch(
+                                checked = glassOutsideNavBar,
+                                onCheckedChange = AppSettings::setGlassOutsideNavBar,
+                            )
+                        },
+                        onClick = { AppSettings.setGlassOutsideNavBar(!glassOutsideNavBar) },
+                    )
+                }
+            }
             // One line, like Direct Source Stream under Sources, and only while
             // Liquid Glass is on: it qualifies the glass rather than standing on
             // its own. Its own switch because it costs frames of its own. Reduce
             // dynamic blur turns it off.
-            if (liquidGlass && liquidGlassSupported) {
+            if ((liquidGlass || glassOutsideNavBar) && liquidGlassSupported) {
                 val glassSettingsTitle = stringResource(R.string.glass_settings)
                 row(
                     glassSettingsTitle,
@@ -3352,7 +3372,8 @@ private fun LiquidGlassSettingsContent() {
     val custom by AppSettings.glassCustom.collectAsStateWithLifecycle()
     val indicator by AppSettings.glassIndicator.collectAsStateWithLifecycle()
     val supported = isGlassSupported()
-    val active = liquidGlass && supported
+    val glassOutsideNavBar by AppSettings.glassOutsideNavBar.collectAsStateWithLifecycle()
+    val active = (liquidGlass || glassOutsideNavBar) && supported
     val lensActive = active && !frosted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
     val bar = GlassBarMetrics.layout
     val userPresets by AppSettings.glassUserPresets.collectAsStateWithLifecycle()

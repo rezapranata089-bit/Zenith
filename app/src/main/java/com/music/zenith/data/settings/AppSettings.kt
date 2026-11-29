@@ -960,6 +960,12 @@ object AppSettings {
     val liquidGlass = MutableStateFlow(false)
 
     /**
+     * Saat [liquidGlass] mati: efek kaca tetap dipakai di semua UI kecuali nav bar
+     * dan mini player, yang tetap memakai material non-glass.
+     */
+    val glassOutsideNavBar = MutableStateFlow(false)
+
+    /**
      * Menurunkan Liquid Glass menjadi frosted glass: tetap blur + tint + rim,
      * tetapi tanpa lensa refraksi, chromatic aberration, dan shadow. Jauh lebih
      * ringan di HP spek rendah. Hanya berlaku saat [liquidGlass] aktif.
@@ -1705,6 +1711,7 @@ object AppSettings {
         libraryLayout.value = HomeLayout.decode(prefs.getString(KEY_LIBRARY_LAYOUT, null))
         reduceDynamicBlur.value = prefs.getBoolean(KEY_REDUCE_BLUR, false)
         liquidGlass.value = prefs.getBoolean(KEY_LIQUID_GLASS, false)
+        glassOutsideNavBar.value = prefs.getBoolean(KEY_GLASS_OUTSIDE_NAV_BAR, false)
         frostedGlass.value = prefs.getBoolean(KEY_FROSTED_GLASS, false)
         val glassDefault = GlassPreset.DEFAULT
         glassClarity.value = GlassClarity(
@@ -2406,6 +2413,11 @@ object AppSettings {
     fun setLiquidGlass(value: Boolean) {
         liquidGlass.value = value
         prefs.edit().putBoolean(KEY_LIQUID_GLASS, value).apply()
+    }
+
+    fun setGlassOutsideNavBar(value: Boolean) {
+        glassOutsideNavBar.value = value
+        prefs.edit().putBoolean(KEY_GLASS_OUTSIDE_NAV_BAR, value).apply()
     }
 
     fun setFrostedGlass(value: Boolean) {
@@ -3694,6 +3706,7 @@ object AppSettings {
     private const val KEY_LIBRARY_LAYOUT = "library_layout"
     private const val KEY_REDUCE_BLUR = "reduce_dynamic_blur"
     private const val KEY_LIQUID_GLASS = "liquid_glass"
+    private const val KEY_GLASS_OUTSIDE_NAV_BAR = "glass_outside_nav_bar"
     private const val KEY_FROSTED_GLASS = "frosted_glass"
     private const val KEY_GLASS_CLARITY = "glass_clarity"
     private const val KEY_GLASS_CLARITY_LEVEL = "glass_clarity_level"

@@ -422,6 +422,8 @@
     <string name="reduce_dynamic_blur_subtitle">Swaps frosted glass for solid fills across the app</string>
     <string name="liquid_glass">Liquid Glass</string>
     <string name="liquid_glass_subtitle">Real refracting glass on the floating nav bar. Android 12+ only; uses more GPU.</string>
+    <string name="glass_outside_nav_bar">Glass Outside Nav Bar</string>
+    <string name="glass_outside_nav_bar_subtitle">Keep glass on every surface except the nav bar and mini player. Android 12+ only.</string>
     <string name="progressive_blur">Progressive Blur</string>
     <string name="frosted_glass">Lightweight Glass</string>
     <string name="glass_clarity">Glass clarity</string>

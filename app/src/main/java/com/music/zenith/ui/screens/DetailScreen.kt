@@ -2110,11 +2110,27 @@ private fun PageBackground(
                     animationSpec = tween(400),
                     label = "artistClipFade",
                 )
+                // A portrait clip is centre-cropped by the player, which cuts the
+                // top of the head off in this wider frame. Give it its natural
+                // height, pinned to the top, and let the frame clip the foot
+                // (already dissolved into the page) instead.
+                var clipAspect by remember(clip) { mutableFloatStateOf(0f) }
                 CanvasArtworkPlayer(
                     canvas = clip,
                     isPlaying = true,
+                    onAspectRatioChanged = { clipAspect = it },
                     modifier = Modifier
                         .matchParentSize()
+                        .clipToBounds()
+                        .layout { measurable, constraints ->
+                            val w = constraints.maxWidth
+                            val h = constraints.maxHeight
+                            val natural = if (clipAspect > 0f) (w / clipAspect).roundToInt() else h
+                            val placeable = measurable.measure(
+                                Constraints.fixed(w, natural.coerceAtLeast(h)),
+                            )
+                            layout(w, h) { placeable.placeRelative(0, 0) }
+                        }
                         .graphicsLayer { alpha = clipAlpha },
                     onRenderedChanged = {
                         clipShown = it

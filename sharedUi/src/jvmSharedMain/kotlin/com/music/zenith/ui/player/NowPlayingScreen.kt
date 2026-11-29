@@ -2431,6 +2431,15 @@ fun NowPlayingScreen(
     // Blur yang sedang tampil, dibaca ArtworkDissolve saat cover berganti sebagai
     // blur lama yang harus dilebur keluar bersama cover lamanya.
     SideEffect { dissolve.shownBlur = fullArtworkBlurImage }
+    // Blur yang sama dipinjamkan ke panel pemutar, supaya ia tetap ada di bawah isi
+    // player yang memudar saat expand/minimize. Mesh legacy punya tampilannya sendiri.
+    val blurDock = LocalPlayerDock.current
+    if (blurDock != null) {
+        SideEffect { blurDock.panelBlur = if (legacyMesh) null else fullArtworkBlurImage }
+        DisposableEffect(blurDock) {
+            onDispose { blurDock.panelBlur = null }
+        }
+    }
 
     // Docking into the mini player — see [PlayerDock]. Both shapes of the
     // player take part: the portrait sleeve morphs into the cover (see the

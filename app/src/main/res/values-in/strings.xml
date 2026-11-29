@@ -917,6 +917,8 @@
     <string name="liquid_glass">Kaca Cair</string>
 
     <string name="liquid_glass_subtitle">Efek kaca pada bilah navigasi. Khusus Android 12+.</string>
+    <string name="glass_outside_nav_bar">Kaca di Luar Bilah Navigasi</string>
+    <string name="glass_outside_nav_bar_subtitle">Efek kaca tetap dipakai di semua tampilan kecuali bilah navigasi dan mini player. Khusus Android 12+.</string>
 
     <string name="liquid_glass_unavailable">Memerlukan Android 12 atau yang lebih baru</string>
 

@@ -5,7 +5,7 @@
  * Zenith's own tabs, song model, transport and haptics are wired through it in
  * place of Echo's Screens routing and PlayerConnection.
  */
-@file:OptIn(ExperimentalSharedTransitionApi::class)
+@file:OptIn(ExperimentalSharedTransitionApi::class, ExperimentalHazeMaterialsApi::class)
 
 package com.music.zenith.ui.components
 
@@ -14,6 +14,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -55,7 +56,12 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.music.zenith.data.model.ROW_ART_PX
 import com.music.zenith.data.model.Song
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.music.zenith.data.settings.AppSettings
 import com.music.zenith.data.settings.GlassBarMetrics
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
+import dev.chrisbanes.haze.materials.HazeMaterials
 import com.music.zenith.data.model.artworkAt
 import com.music.zenith.playback.MusicOnlyPlayback
 import com.music.zenith.ui.components.floatingtabbar.FloatingTabBar
@@ -118,6 +124,10 @@ fun GlassNavBar(
     pull: MiniPlayerPull? = null,
     /** true = Search a circle of its own beside the pill; false = the last of the pill's tabs. */
     searchSeparate: Boolean = true,
+    /** true = liquid glass surfaces; false = Haze frosted / solid surfaces with the same fold and dock motion. */
+    glass: Boolean = true,
+    /** The page's Haze source, sampled by the surfaces when [glass] is false. */
+    hazeState: HazeState? = null,
     modifier: Modifier = Modifier,
 ) {
     // Held for the same reason [tabs] is. The glass factory below closes over
@@ -128,13 +138,17 @@ fun GlassNavBar(
     val contentColor = glassContentColor()
 // Tema gelap: aksen dicerahkan supaya tetap terbaca di atas glass yang memantulkan
 // cover cerah. Tema terang tidak berubah.
-val isDarkGlass = contentColor == Color.White
+val isDarkGlass = glass && contentColor == Color.White
 val selectedColor = if (isDarkGlass) {
     lerp(MaterialTheme.colorScheme.primary, Color.White, 0.06f)
 } else {
     MaterialTheme.colorScheme.primary
 }
-val unselectedColor = contentColor.copy(alpha = 0.88f)
+val unselectedColor = if (glass) {
+    contentColor.copy(alpha = 0.88f)
+} else {
+    MaterialTheme.colorScheme.onSurfaceVariant
+}
 val haptics = rememberHaptics()
     // Goyangan jelly pill now playing, dibagikan ke tab dan Search di sebelahnya.
     val jellyPush = remember { JellyPush() }
@@ -155,7 +169,11 @@ val haptics = rememberHaptics()
     // the three surfaces gets its own glass modifier and so its own shape cache.
     // The theme's own glass tint, as the liquid top bar has it — no white wash.
     val glassSurface: @Composable () -> Modifier = {
-        Modifier.liquidGlass(shape = pillShape, edgeDepth = bar.edgeDepth)
+        if (glass) {
+            Modifier.liquidGlass(shape = pillShape, edgeDepth = bar.edgeDepth)
+        } else {
+            navFrostModifier(pillShape, hazeState)
+        }
     }
 
     // Seberapa terbuka player (0..1), dibaca saat draw oleh tab bar untuk
@@ -233,7 +251,13 @@ val haptics = rememberHaptics()
             accessoryBackgroundColor = Color.Transparent,
             // Tema gelap: indikator digelapkan seperti Apple Music, bukan diangkat
             // putih, supaya ikon dan teks aktif yang cerah menonjol darinya.
-            indicatorColor = if (isDarkGlass) Color.Black.copy(alpha = 0.30f) else glassIndicatorColor(),
+            indicatorColor = if (!glass) {
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+            } else if (isDarkGlass) {
+                Color.Black.copy(alpha = 0.30f)
+            } else {
+                glassIndicatorColor()
+            },
             selectedContentColor = selectedColor,
         ),
         // Flat, because the glass is not. Every surface here already draws its
@@ -268,8 +292,8 @@ val haptics = rememberHaptics()
         ),
         // Held too: this is declared `Any?`, so a fresh list every pass is a
         // changed argument by identity and defeats skipping on its own.
-        contentKey = remember(selectedIndex, tabs, contentColor, selectedColor, searchSeparate) {
-            listOf(selectedIndex, tabs, contentColor, selectedColor, searchSeparate)
+        contentKey = remember(selectedIndex, tabs, contentColor, selectedColor, unselectedColor, searchSeparate, glass) {
+            listOf(selectedIndex, tabs, contentColor, selectedColor, unselectedColor, searchSeparate, glass)
         },
     ) {
         tabs.forEachIndexed { index, tab ->
@@ -596,6 +620,9 @@ fun GlassMiniPlayer(
     inlineDensity: Boolean = false,
     /** Drives the density blend directly (1 = inline, 0 = expanded); overrides the spring of [inlineDensity]. */
     inlineProgress: (() -> Float)? = null,
+    /** true = liquid glass surface; false = Haze frosted / solid surface. */
+    glass: Boolean = true,
+    hazeState: HazeState? = null,
     modifier: Modifier = Modifier,
 ) {
     val pillShape = remember { RoundedCornerShape(percent = 50) }
@@ -620,9 +647,44 @@ fun GlassMiniPlayer(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = (GlassBarMetrics.layout.tabIconSize + 20f).dp)
-                .then(Modifier.liquidGlass(shape = pillShape, edgeDepth = GlassBarMetrics.layout.edgeDepth)),
+                .then(
+                    if (glass) {
+                        Modifier.liquidGlass(shape = pillShape, edgeDepth = GlassBarMetrics.layout.edgeDepth)
+                    } else {
+                        navFrostModifier(pillShape, hazeState)
+                    },
+                ),
         )
     }
+}
+
+/**
+ * The non-glass material of the nav bar's surfaces: Haze frost over the page, or a
+ * solid fill under "reduce dynamic blur". Also what the player panel starts from
+ * when it grows out of the pill, so the two are the same surface and the hand-off
+ * does not jump between blur and solid.
+ */
+@OptIn(ExperimentalHazeMaterialsApi::class)
+@Composable
+internal fun navFrostModifier(
+    shape: androidx.compose.ui.graphics.Shape,
+    hazeState: HazeState?,
+): Modifier {
+    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val color = MaterialTheme.colorScheme.surface
+    return Modifier
+        .clip(shape)
+        .then(
+            if (reduceDynamicBlur || hazeState == null) {
+                Modifier.background(color)
+            } else {
+                Modifier.optimizedHazeEffect(
+                    state = hazeState,
+                    style = HazeMaterials.regular(color),
+                )
+            },
+        )
+        .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
 }
 
 /** The collapsed row's margin at either side of the screen, and its items' spacing. */

@@ -702,6 +702,17 @@ private fun SharedTransitionScope.InlineBar(
                     .chromePushSide(chromeProgress, -startSign, chromeSidePush)
                     .jellyPushSide(jellyPush, -startSign, sizes.inlineComponentSpacing)
                     .neighbourPull(neighbourPull, -startSign)
+                    // A circle split off the last tab has no twin in the expanded bar,
+                    // so it is not a shared element and would stay under the mini
+                    // player, which is lifted into the overlay. Lift it there too,
+                    // above the accessory, as the matched Search circle is.
+                    .then(
+                        if (scope.standaloneTab == null) {
+                            Modifier.renderInSharedTransitionScopeOverlay(zIndexInOverlay = 1f)
+                        } else {
+                            Modifier
+                        },
+                    )
             )
         }
     }
@@ -817,7 +828,7 @@ private fun SharedTransitionScope.StandaloneTabBody(
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val glassPill = isGlassSupported() && !reduceDynamicBlur &&
-        com.music.zenith.ui.components.LocalLiquidGlassEnabled.current
+        com.music.zenith.ui.components.LocalNavBarGlass.current
     val coroutineScope = rememberCoroutineScope()
     // Slower and softer than the tab pill: a Search tap lifts, holds and settles
     // over a longer, rounder spring rather than a quick pop.
@@ -1095,7 +1106,7 @@ private fun SharedTransitionScope.ExpandedTabs(
     // The lens samples the recorded page, and "reduce dynamic blur" stops that
     // recording. There the flat pill carries the whole motion on its own.
     val glassPill = isGlassSupported() && !reduceDynamicBlur &&
-        com.music.zenith.ui.components.LocalLiquidGlassEnabled.current
+        com.music.zenith.ui.components.LocalNavBarGlass.current
     val barGlass = rememberLayerBackdrop()
     val tabRow = rememberLayerBackdrop()
 

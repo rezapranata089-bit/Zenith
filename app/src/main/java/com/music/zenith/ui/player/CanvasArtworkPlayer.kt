@@ -73,6 +73,26 @@ import java.util.Locale
 private const val TAG = "CanvasArtworkPlayer"
 
 /**
+ * Where each clip last stopped, by URL. The Home card and the detail page build
+ * separate players for the same clip, so without this every hand-over between
+ * them restarts the loop from its first frame.
+ */
+internal object CanvasResume {
+    private const val MAX_ENTRIES = 24
+    private val positions = object : LinkedHashMap<String, Long>(32, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Long>): Boolean =
+            size > MAX_ENTRIES
+    }
+
+    fun save(url: String, positionMs: Long) {
+        if (positionMs <= 0L) return
+        synchronized(positions) { positions[url] = positionMs }
+    }
+
+    fun positionFor(url: String): Long = synchronized(positions) { positions[url] } ?: 0L
+}
+
+/**
  * How far the clip's bottom dissolve is lifted at the left and right edges,
  * as a share of the fade height. The centre keeps the video's bottom, so the
  * boundary reads as a V, as in Apple Music. Android 13+ only.
@@ -372,6 +392,7 @@ internal fun AndroidCanvasArtworkPlayer(
         player.addListener(listener)
         onDispose {
             player.removeListener(listener)
+            CanvasResume.save(url, player.currentPosition)
             // Not release(), which blocks the main thread until the decoder
             // has been torn down — 40-50ms, landing on the last frame of the
             // player closing. stop() hands the decoder back on the player's
@@ -400,7 +421,10 @@ internal fun AndroidCanvasArtworkPlayer(
         // first frame painted is that still and takes over from it unseen.
         val startAt = currentStartPositionMs
         gate.holdingStill = startAt > 0L
-        player.setMediaItem(item.build(), startAt)
+        player.setMediaItem(
+            item.build(),
+            if (startAt > 0L) startAt else CanvasResume.positionFor(url),
+        )
         player.prepare()
     }
 

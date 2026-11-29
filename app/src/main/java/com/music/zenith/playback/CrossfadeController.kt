@@ -3054,9 +3054,14 @@ class CrossfadeController(
     }
 
     private fun describeAutomix(player: ExoPlayer, item: MediaItem): String {
-        val base = describeAutomixBase(player, item)
         val nextIndex = player.nextMediaItemIndex
         val next = if (nextIndex == C.INDEX_UNSET) null else player.getMediaItemAt(nextIndex)
+        // A video row is never analysed or mixed, so say that instead of
+        // leaving the next song stuck on "waiting".
+        if (next != null && next.isVideoOrigin) {
+            return "Automix · next song is a video · not mixed (Automix not supported on video songs)"
+        }
+        val base = describeAutomixBase(player, item)
         val here = analysisSourceFor(item)
         val there = next?.let(analysisSourceFor)
         if (here == null && there == null) return base
