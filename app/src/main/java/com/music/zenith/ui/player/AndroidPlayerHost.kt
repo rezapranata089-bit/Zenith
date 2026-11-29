@@ -121,6 +121,16 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
 
     override fun forgetCanvas(song: Song) = CanvasRepository.forget(song)
 
+    override fun loadCanvasTuning(): String? =
+        app.getSharedPreferences("canvas_tuning", Context.MODE_PRIVATE).getString("values", null)
+
+    override fun saveCanvasTuning(text: String) {
+        app.getSharedPreferences("canvas_tuning", Context.MODE_PRIVATE)
+            .edit()
+            .putString("values", text)
+            .apply()
+    }
+
     override suspend fun canvasFor(song: Song): CanvasArtwork? = CanvasRepository.canvasFor(song)
 
     @Composable

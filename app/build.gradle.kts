@@ -49,6 +49,16 @@ val signatureApiKey: String = (
         ?: System.getenv("SIGNATURE_API_KEY")
         ?: ""
     ).trim()
+val analysisApiUrl: String = (
+    localProps.getProperty("ANALYSIS_API_URL")
+        ?: System.getenv("ANALYSIS_API_URL")
+        ?: ""
+    ).trim()
+val analysisApiKey: String = (
+    localProps.getProperty("ANALYSIS_API_KEY")
+        ?: System.getenv("ANALYSIS_API_KEY")
+        ?: ""
+    ).trim()
 
 // The key never reaches BuildConfig as one readable string: it is XOR-masked
 // and cut into three hex pieces. FrameTuning.budget() reverses it at runtime.
@@ -165,6 +175,8 @@ android {
         buildConfigField("String", "FRAME_B", "\"${signatureKeyParts[1]}\"")
         buildConfigField("String", "FRAME_C", "\"${signatureKeyParts[2]}\"")
         buildConfigField("String", "UPDATE_APK_PREFIX", "\"Zenith-\"")
+        buildConfigField("String", "ANALYSIS_API_URL", "\"${analysisApiUrl.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
+        buildConfigField("String", "ANALYSIS_API_KEY", "\"${analysisApiKey.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
         buildConfigField("String", "UPDATE_REPO", "\"${updateRepo.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
     }
 

@@ -1793,10 +1793,17 @@ fun NowPlayingScreen(
     SideEffect { CanvasFadeTuning.fullBleed.value = fullBleedArt }
     // Canvas Zenith punya set setelan fade dan kontrol sendiri.
     SideEffect {
-        CanvasFadeTuning.selectScope(
-            canvas?.source == CanvasSource.ZENITH || canvas?.source == CanvasSource.VIVI,
+        CanvasFadeTuning.selectCanvas(
+            key = when (canvas?.source) {
+                null -> "STATIC"
+                CanvasSource.ZENITH, CanvasSource.VIVI -> "ZENITH"
+                CanvasSource.APPLE -> "APPLE"
+                else -> "OTHER"
+            },
+            zenithOn = canvas?.source == CanvasSource.ZENITH || canvas?.source == CanvasSource.VIVI,
         )
     }
+    SideEffect { CanvasFadeTuning.appleClip.value = canvas?.source == CanvasSource.APPLE }
     SideEffect {
         CanvasFadeTuning.sourceLabel.value = canvas?.let {
             "${it.source.name} · ${it.url.substringAfter("://").substringBefore('/')}"
@@ -5160,6 +5167,18 @@ fun NowPlayingScreen(
                                             } else {
                                                 drawCropped(grabbed)
                                             }
+                                            return@drawWithContent
+                                        }
+                                        val meshSource = dissolve.meshBitmap
+                                        if (dissolve.meshReady && meshSource != null) {
+                                            dissolve.meshWarp.draw(
+                                                this,
+                                                meshSource,
+                                                dissolve.progress,
+                                                dissolve.direction,
+                                                dissolve.punch,
+                                                dissolve.seed,
+                                            )
                                             return@drawWithContent
                                         }
                                         drawContent()

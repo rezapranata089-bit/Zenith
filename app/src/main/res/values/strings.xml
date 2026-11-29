@@ -439,6 +439,15 @@
     <string name="glass_preset_save_current">Save current as preset</string>
     <string name="glass_preset_name">Preset name</string>
     <string name="glass_preset_delete_title">Delete preset</string>
+    <string name="glass_preset_share">Share preset</string>
+    <string name="glass_preset_copied">Preset code copied. Send it to anyone.</string>
+    <string name="glass_preset_import">Import preset from code</string>
+    <string name="glass_preset_import_hint">Paste preset code</string>
+    <string name="glass_preset_import_button">Import</string>
+    <string name="glass_preset_import_ok">Preset imported</string>
+    <string name="glass_preset_import_invalid">Invalid preset code</string>
+    <string name="glass_preset_import_full">Preset list is full</string>
+    <string name="glass_preset_paste">Paste</string>
     <string name="glass_preset_default">Default</string>
     <string name="glass_preset_default_subtitle">Zenith\'s default glass</string>
 

@@ -1449,6 +1449,15 @@
     <string name="glass_preset_save_current">Simpan pengaturan saat ini</string>
     <string name="glass_preset_name">Nama preset</string>
     <string name="glass_preset_delete_title">Hapus preset</string>
+    <string name="glass_preset_share">Bagikan preset</string>
+    <string name="glass_preset_copied">Kode preset disalin. Kirim ke siapa saja.</string>
+    <string name="glass_preset_import">Impor preset dari kode</string>
+    <string name="glass_preset_import_hint">Tempel kode preset</string>
+    <string name="glass_preset_import_button">Impor</string>
+    <string name="glass_preset_import_ok">Preset berhasil diimpor</string>
+    <string name="glass_preset_import_invalid">Kode preset tidak valid</string>
+    <string name="glass_preset_import_full">Daftar preset penuh</string>
+    <string name="glass_preset_paste">Tempel</string>
     <string name="glass_preset_default">Bawaan</string>
     <string name="glass_preset_default_subtitle">Tampilan kaca bawaan Zenith</string>
 

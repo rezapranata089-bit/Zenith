@@ -2522,6 +2522,46 @@ object AppSettings {
         setFrostedGlass(preset.frosted)
     }
 
+    enum class GlassImportResult { OK, INVALID, FULL }
+
+    private const val GLASS_SHARE_PREFIX = "zenith-glass:v1:"
+
+    /** Kode teks preset yang bisa ditempel di chat lalu diimpor orang lain. */
+    fun exportGlassUserPreset(preset: GlassUserPreset): String {
+        val json = glassUserPresetToJson(preset).toString()
+        val encoded = android.util.Base64.encodeToString(
+            json.toByteArray(Charsets.UTF_8),
+            android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING,
+        )
+        return GLASS_SHARE_PREFIX + encoded
+    }
+
+    /** Membaca kode hasil [exportGlassUserPreset] dan menambahkannya ke My presets. */
+    fun importGlassUserPreset(code: String): GlassImportResult {
+        val body = code.substringAfter(GLASS_SHARE_PREFIX, "").trim().takeWhile { !it.isWhitespace() }
+        if (body.isEmpty()) return GlassImportResult.INVALID
+        val parsed = runCatching {
+            val raw = android.util.Base64.decode(
+                body,
+                android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING,
+            )
+            glassUserPresetFromJson(org.json.JSONObject(String(raw, Charsets.UTF_8)))
+        }.getOrNull() ?: return GlassImportResult.INVALID
+        if (glassUserPresets.value.size >= GLASS_USER_PRESETS_MAX) return GlassImportResult.FULL
+        val base = parsed.name.trim().take(GLASS_USER_PRESET_NAME_MAX).ifEmpty { "Preset" }
+        var name = base
+        var counter = 2
+        while (glassUserPresets.value.any { it.name.equals(name, ignoreCase = true) }) {
+            val suffix = " ($counter)"
+            name = base.take(GLASS_USER_PRESET_NAME_MAX - suffix.length) + suffix
+            counter++
+        }
+        persistGlassUserPresets(
+            glassUserPresets.value + parsed.copy(id = java.util.UUID.randomUUID().toString(), name = name),
+        )
+        return GlassImportResult.OK
+    }
+
     fun deleteGlassUserPreset(id: String) {
         persistGlassUserPresets(glassUserPresets.value.filterNot { it.id == id })
     }
