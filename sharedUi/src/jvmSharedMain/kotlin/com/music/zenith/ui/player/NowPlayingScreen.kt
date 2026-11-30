@@ -296,6 +296,12 @@ private val ART_BOX_TOP_PAD = 8.dp
  * the (transparent) bar instead.
  */
 private val NAV_BAR_LAYOUT_CAP = 24.dp
+/** Window height the control deck's position was tuned on; shorter or equal screens are untouched. */
+private val TALL_SCREEN_BASE_HEIGHT = 780.dp
+/** Share of the extra height above the reference that goes under the controls. */
+private const val TALL_SCREEN_LIFT_FRACTION = 0.15f
+/** Upper limit of that lift, so tablets don't push the controls up too far. */
+private val TALL_SCREEN_MAX_LIFT = 32.dp
 /**
  * Share of the motion-artwork banner's height given over to its dissolve.
  *
@@ -3875,7 +3881,14 @@ fun NowPlayingScreen(
                         .padding(
                             bottom = WindowInsets.navigationBars.asPaddingValues()
                                 .calculateBottomPadding()
-                                .coerceAtMost(NAV_BAR_LAYOUT_CAP),
+                                .coerceAtMost(NAV_BAR_LAYOUT_CAP) +
+                                // Screens taller than the reference lift the controls a little.
+                                with(androidx.compose.ui.platform.LocalDensity.current) {
+                                    val height = androidx.compose.ui.platform.LocalWindowInfo.current
+                                        .containerSize.height.toDp()
+                                    ((height - TALL_SCREEN_BASE_HEIGHT) * TALL_SCREEN_LIFT_FRACTION)
+                                        .coerceIn(0.dp, TALL_SCREEN_MAX_LIFT)
+                                },
                         )
                         // Observe unclaimed taps across the whole Canvas. Buttons and
                         // the compact metadata row consume their own taps first; empty

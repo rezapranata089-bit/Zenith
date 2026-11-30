@@ -93,7 +93,58 @@ async function handleStart(msg) {
     await reply("Login code is invalid or expired.");
     return;
   }
-  const name = String(msg.from.first_name || msg.from.username || "user").slice(0, 60);
+  await tg("sendMessage", {
+    chat_id: msg.chat.id,
+    text: "Login request for the Zenith Canvas website.\nCode: " + code.slice(-4).toUpperCase() + "\n\nOnly confirm if YOU just tapped Sign in and the same code is shown on the website. If someone else sent you this link, press Cancel: confirming would sign THEM in as you.",
+    reply_markup: { inline_keyboard: [[{ text: "Confirm login", callback_data: "lg:" + code }, { text: "Cancel", callback_data: "lx:" + code }]] }
+  });
+}
+
+async function handleLogin(cb) {
+  const answer = (text) => tg("answerCallbackQuery", { callback_query_id: cb.id, text, show_alert: false });
+  const m = /^(lg|lx):([A-Za-z0-9_-]{8,40})$/.exec(String(cb.data || ""));
+  const msg = cb.message;
+  if (!m || !msg || !msg.chat || msg.chat.type !== "private" || String(msg.chat.id) !== String(cb.from.id)) {
+    await answer("Invalid action.");
+    return;
+  }
+  const finish = (text) => tg("editMessageText", { chat_id: msg.chat.id, message_id: msg.message_id, text, reply_markup: { inline_keyboard: [] } });
+  const code = m[2];
+  const token = await googleToken();
+  const headers = { Authorization: "Bearer " + token, "Content-Type": "application/json" };
+  if (m[1] === "lx") {
+    await fetch(FS + "/logins/" + code, { method: "DELETE", headers, signal: AbortSignal.timeout(8000) });
+    await answer("Cancelled.");
+    await finish("Login cancelled.");
+    return;
+  }
+  const member = await tg("getChatMember", { chat_id: process.env.TELEGRAM_CHAT_ID, user_id: cb.from.id });
+  if (!member.ok) {
+    await answer("Failed to verify account.");
+    return;
+  }
+  const status = member.result.status;
+  const isMember = status === "creator" || status === "administrator" || status === "member" ||
+    (status === "restricted" && member.result.is_member === true);
+  if (!isMember) {
+    await answer("You are not a member of the Zenith group.");
+    return;
+  }
+  const found = await fetch(FS + "/logins/" + code, { headers, signal: AbortSignal.timeout(8000) });
+  if (!found.ok) {
+    await answer("Login code is invalid or expired.");
+    await finish("Login code is invalid or expired.");
+    return;
+  }
+  const doc = await found.json();
+  const f = doc.fields || {};
+  const created = f.createdAt && f.createdAt.timestampValue ? Date.parse(f.createdAt.timestampValue) : 0;
+  if (!f.status || f.status.stringValue !== "pending" || !(Date.now() - created < 5 * 60 * 1000)) {
+    await answer("Login code is invalid or expired.");
+    await finish("Login code is invalid or expired.");
+    return;
+  }
+  const name = String(cb.from.first_name || cb.from.username || "user").slice(0, 60);
   const patch = await fetch(
     FS + "/logins/" + code + "?updateMask.fieldPaths=status&updateMask.fieldPaths=uid&updateMask.fieldPaths=name&currentDocument.exists=true",
     {
@@ -102,7 +153,7 @@ async function handleStart(msg) {
       body: JSON.stringify({
         fields: {
           status: { stringValue: "done" },
-          uid: { stringValue: String(msg.from.id) },
+          uid: { stringValue: String(cb.from.id) },
           name: { stringValue: name }
         }
       }),
@@ -110,7 +161,8 @@ async function handleStart(msg) {
     }
   );
   if (!patch.ok) throw new Error("firestore patch " + patch.status);
-  await reply("Login successful. Return to the Zenith Canvas page.");
+  await answer("Login confirmed.");
+  await finish("Login successful. Return to the Zenith Canvas page.");
 }
 
 async function handle(cb) {
@@ -259,7 +311,9 @@ module.exports = async (req, res) => {
   const cb = req.body && typeof req.body === "object" ? req.body.callback_query : null;
   if (cb) {
     try {
-      if (/^mt:(on|off)$/.test(String(cb.data || ""))) await handleMaintenance(cb);
+      const data = String(cb.data || "");
+      if (/^mt:(on|off)$/.test(data)) await handleMaintenance(cb);
+      else if (/^l[gx]:/.test(data)) await handleLogin(cb);
       else await handle(cb);
     } catch (error) {
       try {

@@ -526,7 +526,8 @@ function endLogin() {
 async function pollLogin(code) {
   const run = ++loginRun;
   const until = Date.now() + 5 * 60 * 1000;
-  loginState("busy", "Waiting for confirmation in Telegram...");
+  let failed = 0;
+  loginState("busy", "Waiting for confirmation in Telegram... Code: " + code.slice(-4).toUpperCase());
   while (run === loginRun && Date.now() < until) {
     await new Promise((r) => setTimeout(r, 2000));
     if (run !== loginRun) return;
@@ -539,10 +540,14 @@ async function pollLogin(code) {
         renderAuth();
         return;
       }
+      failed = 0;
     } catch (error) {
-      endLogin();
-      loginState("err", loginErrors[error.message] || "Login failed: " + error.message);
-      return;
+      failed += 1;
+      if (error.message === "login_expired" || error.message === "bad_code" || failed >= 5) {
+        endLogin();
+        loginState("err", loginErrors[error.message] || "Login failed: " + error.message);
+        return;
+      }
     }
   }
   if (run === loginRun) {
@@ -580,8 +585,8 @@ function liked() {
 }
 
 function norm(text) {
-  return text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+  return text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").normalize("NFC")
+    .replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
 }
 
 let current = "browse";
@@ -1081,13 +1086,13 @@ async function sendArtwork() {
     show("mine");
   } catch (error) {
     const known = {
-      limit_reached: "Daily upload limit reached (3 per day).",
+      limit_reached: "Daily upload limit reached (5 per day).",
       not_member: "Your account is not a member of the Zenith group.",
       login_required: "Sign in with Telegram first.",
       spec_invalid: "Image size does not match the requirements.",
       file_invalid: "Invalid image file.",
       bad_text: "Artist or album is missing or too long.",
-      duplicate: "You already uploaded one for this artist or album. Delete it first to replace it."
+      duplicate: "A signature or album logo for this artist or album already exists."
     };
     $("status").textContent = "Failed: " + (known[error.message] || error.message);
     $("send").disabled = false;
@@ -1314,7 +1319,7 @@ $("send").onclick = async () => {
       spec_invalid: "Video specifications do not match.",
       file_invalid: "Invalid video file.",
       bad_text: "Title, artist, or album is too long.",
-      duplicate: "You already uploaded a canvas for this song."
+      duplicate: "A canvas for this song already exists."
     };
     $("status").textContent = "Failed: " + (known[error.message] || error.message);
     $("send").disabled = false;
@@ -1324,7 +1329,7 @@ $("send").onclick = async () => {
 let feedItems = [];
 let feedLoaded = false;
 let feedGuest = true;
-const GUEST_FEED_LIMIT = 10;
+const FEED_LIMIT = 5;
 
 const feedObserver = new IntersectionObserver((entries) => {
   for (const e of entries) {
@@ -1428,10 +1433,11 @@ function renderFeed() {
   const feed = $("feed");
   feedObserver.disconnect();
   feed.innerHTML = "";
-  const all = feedItems.filter((i) => !q || norm((i.data.song || "") + " " + (i.data.artist || "")).includes(q));
+  const pool = isAdmin ? feedItems : feedItems.slice(0, FEED_LIMIT);
+  const all = pool.filter((i) => !q || norm((i.data.song || "") + " " + (i.data.artist || "")).includes(q));
   feedGuest = !session();
-  const locked = feedGuest && all.length > GUEST_FEED_LIMIT;
-  const list = locked ? all.slice(0, GUEST_FEED_LIMIT) : all;
+  const locked = !isAdmin && feedItems.length > FEED_LIMIT;
+  const list = all;
   $("findStatus").textContent = list.length ? "" : "No canvases yet.";
   for (const item of list) {
     const el = slide(item.id, item.data);
@@ -1448,14 +1454,10 @@ function gateSlide() {
   const inner = document.createElement("div");
   inner.className = "gateBox";
   const title = document.createElement("b");
-  title.textContent = "Want to see more canvases?";
+  title.textContent = "Preview limit reached";
   const sub = document.createElement("span");
-  sub.textContent = "Sign in with Telegram to unlock the full feed.";
-  const btn = document.createElement("button");
-  btn.className = "primary";
-  btn.textContent = "Sign in";
-  btn.onclick = () => show("mine");
-  inner.append(title, sub, btn);
+  sub.textContent = "Only the first " + FEED_LIMIT + " canvases are shown here.";
+  inner.append(title, sub);
   box.appendChild(inner);
   return box;
 }

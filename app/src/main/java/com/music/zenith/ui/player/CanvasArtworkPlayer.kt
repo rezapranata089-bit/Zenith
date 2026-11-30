@@ -54,6 +54,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import com.music.zenith.ui.graphics.FADE_CURVE_STOPS
 import com.music.zenith.ui.graphics.smootherStep
@@ -131,6 +132,22 @@ private const val LIVE_STILL_MAX_SIDE = 640
 
 /** How long after a clip leaves the screen its player is released — see its onDispose. */
 private const val DEFERRED_RELEASE_MS = 1_000L
+
+/**
+ * Canvas clips are 3 to 8 second loops. The stock load control keeps up to 50 s
+ * buffered, and with REPEAT_MODE_ONE that queues the same clip again and again,
+ * each loop holding its own copy of the samples (and an HLS loader) on the Java heap.
+ * Capped so a clip never holds more than about one loop ahead.
+ */
+private const val CANVAS_MIN_BUFFER_MS = 2_000
+private const val CANVAS_MAX_BUFFER_MS = 6_000
+private const val CANVAS_BUFFER_BYTES = 6 * 1024 * 1024
+
+@OptIn(UnstableApi::class)
+private fun canvasLoadControl(): DefaultLoadControl = DefaultLoadControl.Builder()
+    .setBufferDurationsMs(CANVAS_MIN_BUFFER_MS, CANVAS_MAX_BUFFER_MS, 500, 1_000)
+    .setTargetBufferBytes(CANVAS_BUFFER_BYTES)
+    .build()
 
 /** Sisi terpanjang frame yang diambil saat skip: cukup tajam untuk dianimasikan, murah dibaca dari GPU. */
 private const val LIVE_GRAB_PX = 720
@@ -341,6 +358,7 @@ internal fun AndroidCanvasArtworkPlayer(
 
     val player = remember {
         ExoPlayer.Builder(context)
+            .setLoadControl(canvasLoadControl())
             // Shares the app's one OkHttp client, as everything that fetches
             // over the network here does — and wrapped in CanvasCache so a
             // loop past the first is read off disk rather than re-fetched;
