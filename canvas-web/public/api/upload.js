@@ -1,5 +1,6 @@
 const crypto = require("crypto");
 const { guard } = require("./_guard");
+const { isMaintenance } = require("./_maintenance");
 
 const PROJECT_ID = "zenith-canvas-17133";
 const SUPABASE_URL = "https://ljckgisqhlypvszlckvf.supabase.co";
@@ -200,6 +201,7 @@ async function purgeStale() {
       removed += 1;
     }
     await purgeOrphans(headers, cutoff);
+    await purgeArtworks(headers);
   } catch (error) {}
 }
 
@@ -292,9 +294,243 @@ async function notifyGroup(docId, item) {
   } catch (error) {}
 }
 
+const ART_BUCKET = "artwork";
+const ART_MAX_BYTES = 1024 * 1024;
+const ART_SPEC = {
+  signature: { minW: 150, maxW: 2400, minH: 40, maxH: 1600, minAspect: 0.8, maxAspect: 10 },
+  album: { minW: 100, maxW: 2400, minH: 30, maxH: 1600, minAspect: 0.3, maxAspect: 12 }
+};
+
+// Same folding as the signature API, so keys line up on both sides.
+function fold(text) {
+  return String(text || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+    .replace(/[^\p{L}\p{N}]/gu, "");
+}
+
+async function artworkDuplicate(uid, key) {
+  const token = await googleToken();
+  const res = await fetch(FS + ":runQuery", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      structuredQuery: {
+        from: [{ collectionId: "artworks" }],
+        where: {
+          compositeFilter: {
+            op: "AND",
+            filters: [
+              { fieldFilter: { field: { fieldPath: "uid" }, op: "EQUAL", value: { stringValue: uid } } },
+              { fieldFilter: { field: { fieldPath: "key" }, op: "EQUAL", value: { stringValue: key } } }
+            ]
+          }
+        },
+        limit: 20
+      }
+    }),
+    signal: AbortSignal.timeout(8000)
+  });
+  if (!res.ok) throw new Error("firestore query " + res.status);
+  const rows = await res.json();
+  return rows.some((row) => {
+    const f = row.document && row.document.fields;
+    return f && !(f.status && f.status.stringValue === "rejected");
+  });
+}
+
+// Width and height come from the PNG header itself, never from the client.
+async function pngSize(url) {
+  const res = await fetch(url, { headers: { Range: "bytes=0-31" }, signal: AbortSignal.timeout(8000) });
+  if (!res.ok) return null;
+  const buf = Buffer.from(await res.arrayBuffer());
+  if (buf.length < 24 || buf.readUInt32BE(0) !== 0x89504e47 || buf.readUInt32BE(4) !== 0x0d0a1a0a ||
+      buf.toString("ascii", 12, 16) !== "IHDR") return null;
+  return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
+}
+
+// Rejected and never-approved artworks go away like canvases do.
+async function purgeArtworks(headers) {
+  const res = await fetch(FS + ":runQuery", {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      structuredQuery: {
+        from: [{ collectionId: "artworks" }],
+        where: { fieldFilter: { field: { fieldPath: "status" }, op: "NOT_EQUAL", value: { stringValue: "approved" } } },
+        limit: 100
+      }
+    }),
+    signal: AbortSignal.timeout(8000)
+  });
+  if (!res.ok) return;
+  const rows = await res.json();
+  let removed = 0;
+  for (const row of rows) {
+    if (removed >= 5) break;
+    const doc = row.document;
+    if (!doc) continue;
+    const f = doc.fields || {};
+    const created = f.createdAt && f.createdAt.timestampValue ? Date.parse(f.createdAt.timestampValue) : 0;
+    const rejected = f.status && f.status.stringValue === "rejected";
+    if (!created || created > Date.now() - (rejected ? REJECTED_TTL_MS : STALE_TTL_MS)) continue;
+    const name = (f.url && f.url.stringValue ? f.url.stringValue : "").split("/").pop();
+    if (!/^\d+-[0-9a-f-]{36}\.png$/.test(name)) continue;
+    const gone = await fetch(
+      "https://firestore.googleapis.com/v1/" + doc.name + "?currentDocument.updateTime=" + encodeURIComponent(doc.updateTime),
+      { method: "DELETE", headers, signal: AbortSignal.timeout(8000) }
+    );
+    if (!gone.ok) continue;
+    await fetch(SUPABASE_URL + "/storage/v1/object/" + ART_BUCKET + "/" + name, {
+      method: "DELETE",
+      headers: { apikey: process.env.SUPABASE_SECRET_KEY },
+      signal: AbortSignal.timeout(8000)
+    });
+    removed += 1;
+  }
+}
+
+async function notifyArtwork(docId, item) {
+  try {
+    const base = "https://api.telegram.org/bot" + process.env.TELEGRAM_BOT_TOKEN;
+    const label = item.kind === "album" ? "album logo" : "signature";
+    const text = "\uD83C\uDFA8 <b>New " + label + " awaiting approval</b>\n\n" +
+      "<b>Artist:</b> " + esc(item.artist) + "\n" +
+      (item.kind === "album" ? "<b>Album:</b> " + esc(item.album) + "\n" : "") +
+      "<b>Uploader:</b> " + esc(item.uname || "-") + "\n" +
+      "<b>Size:</b> " + item.width + "x" + item.height + "\n\n" +
+      '<a href="' + esc(item.url) + '">Open image</a>';
+    const common = {
+      chat_id: process.env.TELEGRAM_CHAT_ID,
+      parse_mode: "HTML",
+      reply_markup: {
+        inline_keyboard: [[
+          { text: "\u2705 Approve", callback_data: "oka:" + docId },
+          { text: "\u274C Reject", callback_data: "noa:" + docId }
+        ]]
+      }
+    };
+    if (process.env.TELEGRAM_THREAD_ID) common.message_thread_id = Number(process.env.TELEGRAM_THREAD_ID);
+    const send = async (method, extra) => {
+      const r = await fetch(base + "/" + method, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(Object.assign({}, common, extra)),
+        signal: AbortSignal.timeout(8000)
+      });
+      return r.json();
+    };
+    const sent = await send("sendPhoto", { photo: item.url, caption: text });
+    if (!sent.ok) await send("sendMessage", { text, disable_web_page_preview: false });
+  } catch (error) {}
+}
+
+async function artworkAction(body, session, used, res) {
+  const kind = body.kind;
+
+  if (body.action === "ticket") {
+    await purgeStale();
+    const name = session.uid + "-" + crypto.randomUUID() + ".png";
+    const r = await fetch(SUPABASE_URL + "/storage/v1/object/upload/sign/" + ART_BUCKET + "/" + name, {
+      method: "POST",
+      headers: { apikey: process.env.SUPABASE_SECRET_KEY, "Content-Type": "application/json" },
+      body: "{}",
+      signal: AbortSignal.timeout(8000)
+    });
+    if (!r.ok) throw new Error("supabase sign " + r.status);
+    const data = await r.json();
+    res.status(200).json({ name, uploadUrl: SUPABASE_URL + "/storage/v1" + data.url, remaining: DAILY_LIMIT - used });
+    return;
+  }
+
+  if (body.action === "submit") {
+    const name = String(body.name || "");
+    if (!new RegExp("^" + session.uid + "-[0-9a-f-]{36}\\.png$").test(name)) {
+      res.status(400).json({ error: "bad_file" });
+      return;
+    }
+    const artist = String(body.artist || "").trim();
+    const album = kind === "album" ? String(body.album || "").trim() : "";
+    if (!artist || artist.length >= 120 || (kind === "album" && (!album || album.length >= 120))) {
+      res.status(400).json({ error: "bad_text" });
+      return;
+    }
+    const key = kind + "|" + fold(album) + "|" + fold(artist);
+    if (await artworkDuplicate(session.uid, key)) {
+      res.status(409).json({ error: "duplicate" });
+      return;
+    }
+    const url = SUPABASE_URL + "/storage/v1/object/public/" + ART_BUCKET + "/" + name;
+    const head = await fetch(url, { method: "HEAD", signal: AbortSignal.timeout(8000) });
+    const size = Number(head.headers.get("content-length") || 0);
+    const type = head.headers.get("content-type") || "";
+    if (!head.ok || !size || size > ART_MAX_BYTES || !type.startsWith("image/png")) {
+      res.status(400).json({ error: "file_invalid" });
+      return;
+    }
+    const dims = await pngSize(url);
+    const spec = ART_SPEC[kind];
+    const aspect = dims ? dims.width / dims.height : 0;
+    if (!dims || dims.width < spec.minW || dims.width > spec.maxW || dims.height < spec.minH ||
+        dims.height > spec.maxH || aspect < spec.minAspect || aspect > spec.maxAspect) {
+      res.status(400).json({ error: "spec_invalid" });
+      return;
+    }
+    const token = await googleToken();
+    const logged = await fetch(FS + "/uploadLog", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        fields: {
+          uid: { stringValue: session.uid },
+          at: { timestampValue: new Date().toISOString() }
+        }
+      }),
+      signal: AbortSignal.timeout(8000)
+    });
+    if (!logged.ok) throw new Error("firestore log " + logged.status);
+    const created = await fetch(FS + "/artworks", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        fields: {
+          kind: { stringValue: kind },
+          artist: { stringValue: artist },
+          album: { stringValue: album },
+          key: { stringValue: key },
+          url: { stringValue: url },
+          format: { stringValue: "png" },
+          status: { stringValue: "pending" },
+          likes: { integerValue: "0" },
+          createdAt: { timestampValue: new Date().toISOString() },
+          size: { integerValue: String(size) },
+          width: { integerValue: String(dims.width) },
+          height: { integerValue: String(dims.height) },
+          specVersion: { integerValue: "1" },
+          uid: { stringValue: session.uid },
+          uname: { stringValue: String(session.name || "") }
+        }
+      }),
+      signal: AbortSignal.timeout(8000)
+    });
+    if (!created.ok) throw new Error("firestore create " + created.status);
+    const createdDoc = await created.json();
+    const docId = String(createdDoc.name || "").split("/").pop();
+    if (docId) {
+      await notifyArtwork(docId, { kind, artist, album, url, width: dims.width, height: dims.height, uname: session.name });
+    }
+    res.status(200).json({ ok: true });
+    return;
+  }
+
+  res.status(400).json({ error: "bad_action" });
+}
+
 module.exports = async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   if (!guard(req, res, "upload", 20, 60 * 1000)) return;
+  if (await isMaintenance(req)) {
+    res.status(503).json({ error: "maintenance" });
+    return;
+  }
   if (req.method !== "POST") {
     res.status(405).json({ error: "method_not_allowed" });
     return;
@@ -319,6 +555,11 @@ module.exports = async (req, res) => {
     const used = role === "admin" ? 0 : await recentUploads(session.uid);
     if (role !== "admin" && used >= DAILY_LIMIT) {
       res.status(429).json({ error: "limit_reached", limit: DAILY_LIMIT });
+      return;
+    }
+
+    if (body.kind === "signature" || body.kind === "album") {
+      await artworkAction(body, session, used, res);
       return;
     }
 

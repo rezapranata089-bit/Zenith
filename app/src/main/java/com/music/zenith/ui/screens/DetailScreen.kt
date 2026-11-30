@@ -316,7 +316,7 @@ private const val ARTIST_LOGO_WIDTH = 0.82f
 private val ABOUT_LOGO_HEIGHT = 56.dp
 
 /** A signature is drawn at this share of a title logo's size. */
-private const val SIGNATURE_SCALE = 0.7f
+private const val SIGNATURE_SCALE = 0.9f
 private const val ARTIST_LOGO_MAX_HEIGHT = 0.30f
 
 private const val LOGO_RETRIES = 2
