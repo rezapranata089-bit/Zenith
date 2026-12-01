@@ -44,6 +44,15 @@
   .feedSearch { position: absolute; top: calc(8px + env(safe-area-inset-top, 0px)); left: 14px; right: 14px; z-index: 5; }
   .feedSearch input { display: block; width: 100%; margin: 0; padding: 9px 14px 9px 38px; font: inherit; color: var(--text); border: 0; border-radius: 10px; outline: none; background: rgba(120,120,128,0.32) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239a9aab' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-3.5-3.5'/%3E%3C/svg%3E") no-repeat 12px center / 17px; backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
   .feedMsg { position: absolute; top: 50%; left: 0; right: 0; margin: 0; text-align: center; color: var(--muted); pointer-events: none; }
+  .seg.admSeg { position: absolute; top: calc(54px + env(safe-area-inset-top, 0px)); left: 14px; right: 14px; z-index: 5; grid-template-columns: repeat(4, 1fr); margin: 0; background: rgba(40,40,46,0.88); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+  .admList { position: absolute; inset: 0; z-index: 4; overflow-y: auto; overscroll-behavior: contain; padding: calc(100px + env(safe-area-inset-top, 0px)) 0 16px; background: #000; }
+  .admList .note { text-align: center; padding: 8px 16px; }
+  .admList .artCell { cursor: pointer; }
+  .admUsers { padding: 0 12px; }
+  .admUser { display: grid; grid-template-columns: 44px 1fr; gap: 12px; align-items: center; width: 100%; margin: 0 0 8px; padding: 10px 12px; border-radius: 14px; text-align: left; background: var(--card); }
+  .admUser i { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; font-style: normal; font-size: 18px; font-weight: 700; color: #fff; background: var(--accent); }
+  .admUser b { display: block; font-size: 15px; font-weight: 600; }
+  .admUser span { display: block; color: var(--muted); font-size: 12.5px; }
   .gateBox { position: relative; z-index: 2; display: grid; justify-items: center; gap: 10px; width: min(86%, 320px); text-align: center; }
   .gateBox b { font-size: 20px; font-weight: 700; }
   .gateBox span { color: var(--muted); font-size: 14px; }
@@ -185,6 +194,9 @@
   .drop.art.bgDark { background: #08080b; }
   .drop.art.bgCheck { background: repeating-conic-gradient(#34343a 0% 25%, #232328 0% 50%) 50% / 18px 18px; }
   .drop.art.bgLight { background: #f2f2f6; }
+  #artStage { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+  #artGifImg { inset: auto; padding: 0; object-fit: fill; max-width: none; pointer-events: none; }
+  #artGrid { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(rgba(255,255,255,0.4), rgba(255,255,255,0.4)) center / 1px 100% no-repeat, linear-gradient(rgba(255,255,255,0.4), rgba(255,255,255,0.4)) center / 100% 1px no-repeat; }
   .optCard { margin: 0 0 12px; border-radius: 12px; background: var(--card); overflow: hidden; }
   .optRow { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 14px; font-size: 14px; border-top: 0.5px solid var(--line); }
   .optRow:first-child { border-top: 0; }
@@ -247,6 +259,9 @@
       <input id="file" type="file" accept="video/mp4" hidden>
       <div id="artBox" hidden>
         <label id="artDrop" class="drop art bgCheck" for="artFile">
+          <img id="artGifImg" alt="" hidden>
+          <canvas id="artStage" hidden></canvas>
+          <div id="artGrid" hidden></div>
           <img id="artPreview" alt="" hidden>
           <div id="artDropHint" class="dropHint">
             <div class="plusBig">+</div>
@@ -263,6 +278,10 @@
         <label class="optRow keyRow" hidden><span>Remove background</span><input id="optBg" type="checkbox" checked></label>
         <label class="optRow keyRow" hidden><span>Strength</span><input id="optTol" type="range" min="0" max="100" value="35"></label>
         <label class="optRow keyRow" hidden><span>Inside letters too</span><input id="optHoles" type="checkbox"></label>
+        <div id="artEdit" hidden>
+          <label class="optRow"><span>Zoom</span><input id="optZoom" type="range" min="20" max="400" value="100"></label>
+          <div class="optRow"><span>Position</span><div class="chips"><button id="artCenter" type="button">Center</button><button id="artReset" type="button">Reset</button><button id="artGridBtn" type="button" class="on">Grid</button></div></div>
+        </div>
       </div>
       <p id="keyNote" class="hint"></p>
       <p id="artRules" class="hint" hidden></p>
@@ -283,6 +302,13 @@
 
   <section id="browse" hidden>
     <div class="feedSearch"><input id="qSearch" placeholder="Search title or artist"></div>
+    <div id="admSeg" class="seg admSeg" hidden>
+      <button type="button" class="on" data-mode="canvas">Canvas</button>
+      <button type="button" data-mode="signature">Signature</button>
+      <button type="button" data-mode="album">Logo</button>
+      <button type="button" data-mode="user">User</button>
+    </div>
+    <div id="admList" class="admList" hidden></div>
     <div id="feed" class="feed"></div>
     <p id="findStatus" class="feedMsg"></p>
   </section>
@@ -342,6 +368,8 @@
     </div>
     <p id="userStatus" class="note"></p>
     <div id="userList" class="grid"></div>
+    <div id="userArtTitle" class="secTitle" hidden>Signatures and album logos</div>
+    <div id="userArt"></div>
   </section>
 </main>
 
@@ -434,11 +462,13 @@ function session() {
 let isAdmin = false;
 
 function refreshRole() {
-  if (!session()) { isAdmin = false; return; }
+  if (!session()) { isAdmin = false; syncAdminSearch(); return; }
   api("mine", { action: "role" }).then((d) => {
     const next = !!(d && d.admin);
     if (next !== isAdmin) {
       isAdmin = next;
+      syncAdminSearch();
+      $("artFile").accept = "image/png,image/jpeg,image/webp,image/svg+xml" + (next ? ",image/gif" : "");
       if (feedLoaded) renderFeed();
     }
   }).catch(() => {});
@@ -668,10 +698,11 @@ let kind = "canvas";
 
 const ART_RULES = {
   signature: { minW: 150, maxW: 2400, minH: 40, maxH: 1600, minAspect: 0.8, maxAspect: 10 },
-  album: { minW: 100, maxW: 2400, minH: 30, maxH: 1600, minAspect: 0.3, maxAspect: 12 }
+  album: { minW: 100, maxW: 2400, minH: 30, maxH: 1600, minAspect: 1, maxAspect: 8 }
 };
 const ART_MAX_SIDE = 1600;
 const ART_MAX_BYTES = 1024 * 1024;
+const ART_GIF_MAX_BYTES = 3 * 1024 * 1024;
 const KIND_UI = {
   canvas: { title: "New Canvas", info: "Song info" },
   signature: {
@@ -691,7 +722,9 @@ const ART_ERRORS = {
   unreadable: "Image could not be read",
   scan: "This does not look like a signature on white paper. Use a clear scan or a transparent PNG.",
   empty: "No ink was found in the image",
-  sparse: "Almost nothing is drawn in this image. Use a bigger, bolder one."
+  sparse: "Almost nothing is drawn in this image. Use a bigger, bolder one.",
+  badgif: "This GIF could not be read",
+  gifadmin: "GIF upload is admin only for now"
 };
 
 // "A, B & C" -> "A": a signature belongs to one artist.
@@ -712,6 +745,10 @@ let artUrl = "";
 function setArtPreview(blob) {
   const img = $("artPreview");
   if (artUrl) { URL.revokeObjectURL(artUrl); artUrl = ""; }
+  $("artStage").hidden = true;
+  $("artGifImg").hidden = true;
+  $("artGrid").hidden = true;
+  $("artEdit").hidden = true;
   if (!blob) {
     img.removeAttribute("src");
     img.hidden = true;
@@ -974,6 +1011,8 @@ async function svgImage(file) {
 }
 
 async function processArtwork(file, forKind) {
+  const srcKey = [file.name, file.size, file.lastModified, forKind, artBgState.on, artBgState.tol, artBgState.holes].join("|");
+  if (forKind === "album" && artSrc && srcKey === artSrcKey) return composeArt();
   const img = isSvg(file) ? await svgImage(file) : await readImage(file);
   const sw = img.naturalWidth;
   const sh = img.naturalHeight;
@@ -995,7 +1034,34 @@ async function processArtwork(file, forKind) {
   const cropped = cropToInk(cv);
   if (!cropped) throw new Error("empty");
   if (cropped.coverage < 0.004) throw new Error("sparse");
+  if (forKind === "album") {
+    artSrc = cropped.canvas;
+    artSrcKey = srcKey;
+    return composeArt();
+  }
   return fitPng(cropped.canvas);
+}
+
+const isGif = (f) => f.type === "image/gif" || /\.gif$/i.test(f.name || "");
+
+// An album logo GIF is sent untouched so its animation survives; only the
+// header is read here. The server checks the real header again.
+async function gifInfo(file) {
+  if (!isAdmin) throw new Error("gifadmin");
+  const head = new Uint8Array(await file.slice(0, 10).arrayBuffer());
+  const sig = String.fromCharCode(...head.slice(0, 6));
+  if (head.length < 10 || (sig !== "GIF87a" && sig !== "GIF89a")) throw new Error("badgif");
+  const width = head[6] | (head[7] << 8);
+  const height = head[8] | (head[9] << 8);
+  if (!width || !height) throw new Error("badgif");
+  $("keyNote").textContent = "Background removal is skipped for animated GIFs. Drag to move, zoom in or out; parts outside the frame are cropped.";
+  const key = [file.name, file.size, file.lastModified].join("|");
+  if (!artGif || artGif.key !== key) {
+    if (artGif) URL.revokeObjectURL(artGif.url);
+    const fit = 0.96 * Math.min(16 / width, 9 / height);
+    artGif = { key, buf: await file.arrayBuffer(), w: width, h: height, url: URL.createObjectURL(file), zMin: Math.min(1, 1 / (fit * 150)) };
+  }
+  return composeGif();
 }
 
 function renderChecks(rows) {
@@ -1021,21 +1087,21 @@ $("artFile").onchange = async () => {
   if (!file) { setArtPreview(null); return; }
   $("status").textContent = "Processing...";
   try {
-    const out = await processArtwork(file, forKind);
+    const out = forKind === "album" && isGif(file) ? await gifInfo(file) : await processArtwork(file, forKind);
     if (forKind !== kind) return;
-    setArtPreview(out.blob);
+    if (forKind !== "album") setArtPreview(out.blob); else showArtStage(out.gif);
     const rules = ART_RULES[forKind];
     const aspect = out.width / out.height;
     const allOk = renderChecks([
-      ["Converted to PNG", true],
+      [out.gif ? "Animated GIF kept as is" : "Converted to PNG", true],
       ["Size " + out.width + "x" + out.height + " (width " + rules.minW + " to " + rules.maxW + ", height " + rules.minH + " to " + rules.maxH + ")",
         out.width >= rules.minW && out.width <= rules.maxW && out.height >= rules.minH && out.height <= rules.maxH],
       ["Shape " + aspect.toFixed(1) + " : 1 (" + rules.minAspect + " to " + rules.maxAspect + ")",
         aspect >= rules.minAspect && aspect <= rules.maxAspect],
-      ["File " + (out.blob.size / 1048576).toFixed(2) + " MB (max 1 MB)", out.blob.size <= ART_MAX_BYTES]
+      ["File " + (out.blob.size / 1048576).toFixed(2) + " MB (max " + (out.gif ? 3 : 1) + " MB)", out.blob.size <= (out.gif ? ART_GIF_MAX_BYTES : ART_MAX_BYTES)]
     ]);
     $("status").textContent = "";
-    if (allOk) { picked = { blob: out.blob, width: out.width, height: out.height }; updateSend(); }
+    if (allOk) { picked = { blob: out.blob, width: out.width, height: out.height, gif: !!out.gif }; updateSend(); }
   } catch (error) {
     if (forKind !== kind) return;
     setArtPreview(null);
@@ -1057,6 +1123,326 @@ function reprocessArt() {
 $("optBg").onchange = () => { artBgState.on = $("optBg").checked; reprocessArt(); };
 $("optTol").oninput = () => { artBgState.tol = Number($("optTol").value); reprocessArt(); };
 $("optHoles").onchange = () => { artBgState.holes = $("optHoles").checked; reprocessArt(); };
+
+// Album logo placement: the ink image sits on a fixed 16:9 transparent frame
+// that the user pans and zooms; the frame is what gets baked into the PNG.
+const artStage = $("artStage");
+const ART_FRAME_W = 1280;
+const ART_FRAME_H = 720;
+const ART_SNAP = 0.015;
+const artView = { x: 0, y: 0, z: 1 };
+let artSrc = null;
+let artSrcKey = "";
+let artGridOn = true;
+let artDrag = null;
+let artGif = null;
+let artIsGif = false;
+
+// A GIF is never re-encoded as a whole: the logical screen becomes a 16:9
+// frame and every frame is shifted. Only frames that poke outside the frame
+// (zoom in / pan past an edge) are cropped, so the animation stays intact.
+function gifLayout() {
+  const g = artGif;
+  const fit = 0.96 * Math.min(16 / g.w, 9 / g.h);
+  const z = Math.min(4, Math.max(artView.z, g.zMin));
+  const t = Math.min(150, Math.max(100 / 16, 1 / (z * fit)));
+  const fw = Math.ceil(16 * t);
+  const fh = Math.ceil(9 * t);
+  const ox = Math.round((fw - g.w) / 2 + artView.x * fw);
+  const oy = Math.round((fh - g.h) / 2 + artView.y * fh);
+  return { fw, fh, ox, oy };
+}
+
+function gifLzwDecode(data, mcs, total) {
+  const clear = 1 << mcs;
+  const eoi = clear + 1;
+  const prefix = new Int32Array(4096);
+  const suffix = new Uint8Array(4096);
+  const stack = new Uint8Array(4097);
+  const out = new Uint8Array(total);
+  for (let k = 0; k < clear; k++) suffix[k] = k;
+  let size = mcs + 1, mask = (1 << size) - 1, next = eoi + 1;
+  let prev = -1, first = 0, bits = 0, nbits = 0, o = 0, i = 0;
+  while (o < total) {
+    while (nbits < size) {
+      if (i >= data.length) return out;
+      bits |= data[i++] << nbits;
+      nbits += 8;
+    }
+    const code = bits & mask;
+    bits >>= size;
+    nbits -= size;
+    if (code === clear) { size = mcs + 1; mask = (1 << size) - 1; next = eoi + 1; prev = -1; continue; }
+    if (code === eoi) break;
+    if (prev === -1) { out[o++] = suffix[code]; prev = code; first = suffix[code]; continue; }
+    let sp = 0, cur = code;
+    if (code >= next) { stack[sp++] = first; cur = prev; }
+    while (cur >= clear) { stack[sp++] = suffix[cur]; cur = prefix[cur]; }
+    first = suffix[cur];
+    stack[sp++] = first;
+    while (sp > 0 && o < total) out[o++] = stack[--sp];
+    if (next < 4096) {
+      prefix[next] = prev;
+      suffix[next] = first;
+      next++;
+      if ((next & mask) === 0 && size < 12) { size++; mask = (1 << size) - 1; }
+    }
+    prev = code;
+  }
+  return out;
+}
+
+function gifLzwEncode(px, mcs) {
+  const clear = 1 << mcs;
+  const eoi = clear + 1;
+  const bytes = [];
+  let cur = 0, nb = 0, size = mcs + 1, next = eoi + 1;
+  const dict = new Map();
+  const emit = (code) => {
+    cur |= code << nb;
+    nb += size;
+    while (nb >= 8) { bytes.push(cur & 255); cur >>= 8; nb -= 8; }
+  };
+  emit(clear);
+  let w = px[0];
+  for (let i = 1; i < px.length; i++) {
+    const c = px[i];
+    const key = w * 256 + c;
+    const hit = dict.get(key);
+    if (hit !== undefined) { w = hit; continue; }
+    emit(w);
+    if (next < 4096) {
+      dict.set(key, next);
+      if (next === (1 << size) && size < 12) size++;
+      next++;
+    } else {
+      emit(clear);
+      dict.clear();
+      size = mcs + 1;
+      next = eoi + 1;
+    }
+    w = c;
+  }
+  emit(w);
+  if (next === (1 << size) && size < 12) size++;
+  emit(eoi);
+  if (nb > 0) bytes.push(cur & 255);
+  const out = [mcs];
+  for (let i = 0; i < bytes.length; i += 255) {
+    const n = Math.min(255, bytes.length - i);
+    out.push(n);
+    for (let j = 0; j < n; j++) out.push(bytes[i + j]);
+  }
+  out.push(0);
+  return out;
+}
+
+function drawGifPreview() {
+  if (!artGif) return;
+  const lay = gifLayout();
+  const img = $("artGifImg");
+  img.style.left = (lay.ox / lay.fw * 100) + "%";
+  img.style.top = (lay.oy / lay.fh * 100) + "%";
+  img.style.width = (artGif.w / lay.fw * 100) + "%";
+  img.style.height = (artGif.h / lay.fh * 100) + "%";
+}
+
+function patchGif(buf, lay) {
+  const d = new Uint8Array(buf);
+  const out = [];
+  const push = (arr) => { for (let i = 0; i < arr.length; i++) out.push(arr[i]); };
+  const head = Array.from(d.subarray(0, 13));
+  head[6] = lay.fw & 255; head[7] = lay.fw >> 8;
+  head[8] = lay.fh & 255; head[9] = lay.fh >> 8;
+  let p = 13;
+  if (d[10] & 0x80) {
+    const n = 3 * (1 << ((d[10] & 7) + 1));
+    push(head);
+    push(d.subarray(13, 13 + n));
+    p += n;
+  } else push(head);
+  let gce = null;
+  const skipBlocks = (q) => {
+    while (q < d.length && d[q]) q += d[q] + 1;
+    return q + 1;
+  };
+  const flushGce = () => { if (gce) { push(gce); gce = null; } };
+  while (p < d.length) {
+    const b = d[p];
+    if (b === 0x3b) break;
+    if (b === 0x21) {
+      const end = skipBlocks(p + 2);
+      if (d[p + 1] === 0xf9) { flushGce(); gce = Array.from(d.subarray(p, end)); }
+      else { flushGce(); push(d.subarray(p, end)); }
+      p = end;
+    } else if (b === 0x2c) {
+      const l = d[p + 1] | (d[p + 2] << 8);
+      const t = d[p + 3] | (d[p + 4] << 8);
+      const w = d[p + 5] | (d[p + 6] << 8);
+      const h = d[p + 7] | (d[p + 8] << 8);
+      const packed = d[p + 9];
+      const ctLen = packed & 0x80 ? 3 * (1 << ((packed & 7) + 1)) : 0;
+      const dataStart = p + 10 + ctLen;
+      const end = skipBlocks(dataStart + 1);
+      const L = l + lay.ox;
+      const T = t + lay.oy;
+      const cl = Math.max(0, L), ct = Math.max(0, T);
+      const cr = Math.min(lay.fw, L + w), cb = Math.min(lay.fh, T + h);
+      const ctab = d.subarray(p + 10, dataStart);
+      if (cl === L && ct === T && cr === L + w && cb === T + h) {
+        flushGce();
+        const desc = Array.from(d.subarray(p, p + 10));
+        desc[1] = L & 255; desc[2] = L >> 8; desc[3] = T & 255; desc[4] = T >> 8;
+        push(desc);
+        push(d.subarray(p + 10, end));
+      } else if (cr <= cl || cb <= ct) {
+        // Completely outside the frame: keep the timing with a 1x1 transparent pixel.
+        if (!gce) gce = [0x21, 0xf9, 4, 0, 0, 0, 0, 0];
+        gce[3] |= 1;
+        flushGce();
+        push([0x2c, 0, 0, 0, 0, 1, 0, 1, 0, packed & 0x87]);
+        push(ctab);
+        push(gifLzwEncode([0], 2));
+      } else {
+        const mcs = Math.max(2, d[dataStart]);
+        const bytes = [];
+        for (let q = dataStart + 1; q < end - 1; q += d[q] + 1) for (let j = 1; j <= d[q]; j++) bytes.push(d[q + j]);
+        const idx = gifLzwDecode(bytes, mcs, w * h);
+        const rowOf = new Int32Array(h);
+        if (packed & 0x40) {
+          let r = 0;
+          for (const [s, st] of [[0, 8], [4, 8], [2, 4], [1, 2]]) for (let y = s; y < h; y += st) rowOf[r++] = y;
+        } else for (let y = 0; y < h; y++) rowOf[y] = y;
+        const nw = cr - cl, nh = cb - ct;
+        const px = new Uint8Array(nw * nh);
+        const sx = cl - L, sy = ct - T;
+        for (let r = 0; r < h; r++) {
+          const y = rowOf[r] - sy;
+          if (y < 0 || y >= nh) continue;
+          px.set(idx.subarray(r * w + sx, r * w + sx + nw), y * nw);
+        }
+        flushGce();
+        push([0x2c, cl & 255, cl >> 8, ct & 255, ct >> 8, nw & 255, nw >> 8, nh & 255, nh >> 8, packed & 0xbf & ~0x40]);
+        push(ctab);
+        push(gifLzwEncode(px, mcs));
+      }
+      p = end;
+    } else break;
+  }
+  flushGce();
+  out.push(0x3b);
+  return Uint8Array.from(out);
+}
+
+function composeGif() {
+  const lay = gifLayout();
+  return { blob: new Blob([patchGif(artGif.buf, lay)], { type: "image/gif" }), width: lay.fw, height: lay.fh, gif: true };
+}
+
+function drawArtFrame(cv) {
+  if (artIsGif) {
+    if (cv === artStage) drawGifPreview();
+    return;
+  }
+  const ctx = cv.getContext("2d");
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  if (!artSrc) return;
+  const k = Math.min(cv.width * 0.96 / artSrc.width, cv.height * 0.96 / artSrc.height) * artView.z;
+  const w = artSrc.width * k;
+  const h = artSrc.height * k;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(artSrc, cv.width / 2 + artView.x * cv.width - w / 2, cv.height / 2 + artView.y * cv.height - h / 2, w, h);
+}
+
+function composeArt() {
+  const frame = document.createElement("canvas");
+  frame.width = ART_FRAME_W;
+  frame.height = ART_FRAME_H;
+  drawArtFrame(frame);
+  return fitPng(frame);
+}
+
+function showArtStage(gif) {
+  artIsGif = !!gif;
+  const gi = $("artGifImg");
+  if (artIsGif) {
+    if (gi.dataset.key !== artGif.key) { gi.src = artGif.url; gi.dataset.key = artGif.key; }
+    gi.hidden = false;
+    $("optZoom").min = Math.ceil(artGif.zMin * 100);
+    $("optZoom").max = 400;
+  } else {
+    gi.hidden = true;
+    $("optZoom").min = 20;
+    $("optZoom").max = 400;
+  }
+  if (artUrl) { URL.revokeObjectURL(artUrl); artUrl = ""; }
+  $("artPreview").hidden = true;
+  $("artDropHint").hidden = true;
+  artStage.width = ART_FRAME_W;
+  artStage.height = ART_FRAME_H;
+  artStage.hidden = false;
+  $("artGrid").hidden = !artGridOn;
+  $("artEdit").hidden = false;
+  drawArtFrame(artStage);
+}
+
+function setArtZoom(z) {
+  artView.z = Math.min(4, Math.max(artIsGif ? artGif.zMin : 0.2, z));
+  $("optZoom").value = Math.round(artView.z * 100);
+  drawArtFrame(artStage);
+  reprocessArt();
+}
+
+$("artFile").addEventListener("change", () => {
+  artView.x = 0;
+  artView.y = 0;
+  artView.z = 1;
+  $("optZoom").value = 100;
+});
+$("artDrop").addEventListener("click", (e) => {
+  if (!artStage.hidden && !e.target.closest(".swap")) e.preventDefault();
+});
+artStage.onpointerdown = (e) => {
+  artStage.setPointerCapture(e.pointerId);
+  artDrag = { px: e.clientX, py: e.clientY, x: artView.x, y: artView.y };
+};
+artStage.onpointermove = (e) => {
+  if (!artDrag) return;
+  const r = artStage.getBoundingClientRect();
+  const x = Math.max(-0.5, Math.min(0.5, artDrag.x + (e.clientX - artDrag.px) / r.width));
+  const y = Math.max(-0.5, Math.min(0.5, artDrag.y + (e.clientY - artDrag.py) / r.height));
+  artView.x = Math.abs(x) < ART_SNAP ? 0 : x;
+  artView.y = Math.abs(y) < ART_SNAP ? 0 : y;
+  drawArtFrame(artStage);
+};
+const artDragEnd = () => {
+  if (!artDrag) return;
+  artDrag = null;
+  reprocessArt();
+};
+artStage.onpointerup = artDragEnd;
+artStage.onpointercancel = artDragEnd;
+artStage.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  setArtZoom(artView.z * (e.deltaY < 0 ? 1.08 : 1 / 1.08));
+}, { passive: false });
+$("optZoom").oninput = () => setArtZoom(Number($("optZoom").value) / 100);
+$("artCenter").onclick = () => {
+  artView.x = 0;
+  artView.y = 0;
+  drawArtFrame(artStage);
+  reprocessArt();
+};
+$("artReset").onclick = () => {
+  artView.x = 0;
+  artView.y = 0;
+  setArtZoom(1);
+};
+$("artGridBtn").onclick = () => {
+  artGridOn = !artGridOn;
+  $("artGridBtn").classList.toggle("on", artGridOn);
+  $("artGrid").hidden = !artGridOn;
+};
 for (const chip of document.querySelectorAll("#bgChips button")) {
   chip.onclick = () => {
     for (const other of document.querySelectorAll("#bgChips button")) other.classList.toggle("on", other === chip);
@@ -1071,7 +1457,7 @@ async function sendArtwork() {
   $("send").disabled = true;
   $("status").textContent = "Uploading...";
   try {
-    const name = await uploadVideo(picked.blob, kind);
+    const name = await uploadVideo(picked.blob, kind, picked.gif);
     await api("upload", {
       action: "submit",
       kind,
@@ -1200,8 +1586,8 @@ function inspect(file) {
   });
 }
 
-async function uploadVideo(file, kind) {
-  const ticket = await api("upload", kind ? { action: "ticket", kind } : { action: "ticket" });
+async function uploadVideo(file, kind, gif) {
+  const ticket = await api("upload", kind ? { action: "ticket", kind, ext: gif ? "gif" : "png" } : { action: "ticket" });
   if (DEV && ticket.name === "dev.mp4") return ticket.name;
   if (!ticket.uploadUrl || !ticket.name) throw new Error("upload permission was not granted");
   const prog = $("prog");
@@ -1212,7 +1598,7 @@ async function uploadVideo(file, kind) {
     await new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
       xhr.open("PUT", ticket.uploadUrl);
-      xhr.setRequestHeader("Content-Type", kind ? "image/png" : "video/mp4");
+      xhr.setRequestHeader("Content-Type", kind ? (gif ? "image/gif" : "image/png") : "video/mp4");
       xhr.setRequestHeader("cache-control", "max-age=31536000");
       xhr.upload.onprogress = (e) => {
         if (!e.lengthComputable) return;
@@ -1446,7 +1832,147 @@ function renderFeed() {
   }
   if (locked) feed.appendChild(gateSlide());
 }
-$("qSearch").oninput = renderFeed;
+$("qSearch").oninput = () => {
+  if (admMode !== "canvas") { admSearchSoon(); return; }
+  renderFeed();
+};
+
+var admMode = "canvas";
+var admTimer = 0;
+var admRun = 0;
+
+const ADM_HINT = {
+  canvas: "Search title or artist",
+  signature: "Search signature by artist",
+  album: "Search album logo by artist or album",
+  user: "Search user by name or ID"
+};
+
+function syncAdminSearch() {
+  $("admSeg").hidden = !isAdmin;
+  if (!isAdmin && admMode && admMode !== "canvas") setAdmMode("canvas");
+}
+
+function setAdmMode(mode) {
+  admMode = mode;
+  admRun++;
+  clearTimeout(admTimer);
+  for (const b of document.querySelectorAll("#admSeg button")) b.classList.toggle("on", b.dataset.mode === mode);
+  $("qSearch").placeholder = ADM_HINT[mode];
+  $("qSearch").value = "";
+  $("admList").innerHTML = "";
+  $("admList").hidden = mode === "canvas";
+  $("feed").hidden = mode !== "canvas";
+  if (mode === "canvas") renderFeed();
+  else { $("findStatus").textContent = ""; admSearch(); }
+}
+
+for (const b of document.querySelectorAll("#admSeg button")) {
+  b.onclick = () => { if (b.dataset.mode !== admMode) setAdmMode(b.dataset.mode); };
+}
+
+function admSearchSoon() {
+  clearTimeout(admTimer);
+  admTimer = setTimeout(admSearch, 300);
+}
+
+function admNote(text) {
+  const p = document.createElement("p");
+  p.className = "note";
+  p.textContent = text;
+  return p;
+}
+
+async function admSearch() {
+  if (!isAdmin) return;
+  const run = ++admRun;
+  const mode = admMode;
+  const box = $("admList");
+  box.innerHTML = "";
+  box.appendChild(admNote("Searching..."));
+  try {
+    const data = await api("mine", { action: "find", type: mode, q: $("qSearch").value.trim() });
+    if (run !== admRun) return;
+    box.innerHTML = "";
+    const items = data.items || [];
+    if (!items.length) { box.appendChild(admNote("No results.")); return; }
+    box.appendChild(mode === "user" ? admUserList(items) : admArtGrid(items));
+  } catch (error) {
+    if (run !== admRun) return;
+    box.innerHTML = "";
+    box.appendChild(admNote("Failed to load: " + error.message));
+  }
+}
+
+function admUserList(items) {
+  const wrap = document.createElement("div");
+  wrap.className = "admUsers";
+  for (const u of items) {
+    const row = document.createElement("button");
+    row.type = "button";
+    row.className = "admUser";
+    const av = document.createElement("i");
+    av.textContent = (u.name || "Z").slice(0, 1).toUpperCase();
+    const txt = document.createElement("div");
+    const nm = document.createElement("b");
+    nm.textContent = u.name || u.uid;
+    const sub = document.createElement("span");
+    sub.textContent = "ID " + u.uid + " \u00B7 " + u.canvases + " canvases \u00B7 " + u.artworks + " images";
+    txt.append(nm, sub);
+    row.append(av, txt);
+    row.onclick = () => openUser(u.uid, u.name || "");
+    wrap.appendChild(row);
+  }
+  return wrap;
+}
+
+function admArtGrid(items, noOpen) {
+  const grid = document.createElement("div");
+  grid.className = "artGrid";
+  const labels = { approved: "Approved", pending: "Pending", rejected: "Rejected" };
+  for (const it of items) {
+    const cell = document.createElement("div");
+    cell.className = "artCell";
+    const img = document.createElement("img");
+    img.src = it.url;
+    img.alt = "";
+    img.loading = "lazy";
+    const cap = document.createElement("span");
+    cap.className = "artCap";
+    cap.textContent = (it.kind === "album" ? it.album + " \u00B7 " : "") + it.artist + (it.uname ? " \u00B7 @" + it.uname : "");
+    cell.append(img, cap);
+    if (it.status && it.status !== "approved") {
+      const badge = document.createElement("span");
+      badge.className = "badge " + it.status;
+      badge.textContent = labels[it.status] || it.status;
+      cell.appendChild(badge);
+    }
+    if (it.uid && !noOpen) cell.onclick = () => openUser(it.uid, it.uname || "");
+    const del = document.createElement("button");
+    del.className = "delBtn";
+    del.setAttribute("aria-label", "Delete");
+    del.textContent = "\u00D7";
+    del.onclick = async (e) => {
+      e.stopPropagation();
+      const sure = await askConfirm({
+        title: "Delete this image?",
+        text: "Admin action. It will be permanently removed.",
+        ok: "Delete"
+      });
+      if (!sure) return;
+      del.disabled = true;
+      try {
+        await api("mine", { action: "delete", id: it.id, coll: "artworks" });
+        cell.remove();
+      } catch (error) {
+        del.disabled = false;
+      }
+    };
+    cell.appendChild(del);
+    grid.appendChild(cell);
+  }
+  return grid;
+}
 
 function gateSlide() {
   const box = document.createElement("div");
@@ -1520,6 +2046,8 @@ async function openUser(uid, name) {
   $("userName").textContent = name || uid;
   $("userAvatar").textContent = (name || "Z").slice(0, 1).toUpperCase();
   $("userList").innerHTML = "";
+  $("userArt").innerHTML = "";
+  $("userArtTitle").hidden = true;
   $("userStatus").textContent = "Loading...";
   if ($("userView").hidden) history.pushState({ zc: current, user: 1 }, "");
   $("userView").hidden = false;
@@ -1579,6 +2107,13 @@ async function openUser(uid, name) {
       cell.appendChild(likeEl);
       $("userList").appendChild(cell);
     });
+    const arts = await api("mine", { action: "artworks", uid }).catch(() => ({ items: [] }));
+    if (run !== userRun) return;
+    const artItems = (arts.items || []).filter((i) => i.kind);
+    $("userArtTitle").hidden = !artItems.length;
+    $("userArt").innerHTML = "";
+    if (artItems.length) $("userArt").appendChild(admArtGrid(artItems, true));
+    if (!data.items.length && artItems.length) $("userStatus").textContent = artItems.length + " images";
   } catch (error) {
     if (run !== userRun) return;
     $("userStatus").textContent = "Failed to load: " + error.message;
@@ -1587,6 +2122,7 @@ async function openUser(uid, name) {
 
 function closeUser() {
   userRun++;
+  $("userArt").innerHTML = "";
   $("userView").hidden = true;
   $("userList").innerHTML = "";
   for (const v of document.querySelectorAll("#feed .slide video")) if (v.getAttribute("src")) v.play().catch(() => {});

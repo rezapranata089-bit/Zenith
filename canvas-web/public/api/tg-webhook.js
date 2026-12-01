@@ -202,8 +202,8 @@ async function handle(cb) {
   const original = String(msg.caption !== undefined ? msg.caption : msg.text || "");
   const edit = (suffix) => {
     const body = { chat_id: msg.chat.id, message_id: msg.message_id, reply_markup: { inline_keyboard: [] } };
-    if (msg.caption !== undefined) return tg("editMessageCaption", Object.assign(body, { caption: original + "\n\n" + suffix }));
-    return tg("editMessageText", Object.assign(body, { text: original + "\n\n" + suffix }));
+    if (msg.caption !== undefined) return tg("editMessageCaption", Object.assign(body, { caption: original + "\n\n" + suffix, caption_entities: msg.caption_entities }));
+    return tg("editMessageText", Object.assign(body, { text: original + "\n\n" + suffix, entities: msg.entities }));
   };
   if (current !== "pending") {
     await answer("Already processed.");
@@ -225,6 +225,14 @@ async function handle(cb) {
     }
   );
   if (!patch.ok) throw new Error("firestore patch " + patch.status);
+  if (coll === "artworks") {
+    await fetch(FS + "/meta/artworks?updateMask.fieldPaths=v", {
+      method: "PATCH",
+      headers,
+      body: JSON.stringify({ fields: { v: { stringValue: String(Date.now()) } } }),
+      signal: AbortSignal.timeout(8000)
+    }).catch(() => {});
+  }
   await answer(approve ? "Canvas approved." : "Canvas rejected.");
   await edit((approve ? "\u2705 Approved by " : "\u274C Rejected by ") + by);
 }
