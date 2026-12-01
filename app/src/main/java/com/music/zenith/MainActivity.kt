@@ -3473,6 +3473,11 @@ private fun ZenithApp(
                                 contentPadding = listPadding,
                                 listState = replayListState,
                                 landingPage = replayLandingPage,
+                                backdrop = pageBackdrop,
+                                onMenuOpenChange = { open ->
+                                    chartCountryMenuOpen = open
+                                    navBarScroll.frozen = open
+                                },
                             )
                         } else if (pageRoute == AppRoute.Spotify) {
                             SpotifyLibraryScreen(
@@ -4839,7 +4844,24 @@ private fun ZenithApp(
                             // three of its own controls — Apple Music leaves the
                             // profile off its album pages too. Nor on Listen
                             // together, where the pill is the server's round trip.
-                            if (!isReleaseDetail && route != AppRoute.ListenTogether) TopBarAccountButton(
+                            // Replay trades the account photo for Share, as Apple
+                            // Music does. It rides in the same glass pill as every
+                            // other top action.
+                            if (route == AppRoute.Replay) {
+                                IconButton(
+                                    onClick = {
+                                        replaySharePage = null
+                                        showReplayShare = true
+                                    },
+                                ) {
+                                    Icon(
+                                        SfIcons.Share,
+                                        contentDescription = stringResource(R.string.share_my_replay),
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
+                            }
+                            if (!isReleaseDetail && route != AppRoute.ListenTogether && route != AppRoute.Replay) TopBarAccountButton(
                                 // Offline the account request fails and `account` stays null;
                                 // the profile saved on the device (what the popup reads) stands in.
                                 account = account ?: googleAccounts

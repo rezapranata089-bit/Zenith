@@ -737,6 +737,13 @@
     </plurals>
     <string name="no_local_albums">Belum ada yang termasuk album atau playlist di sini. Unduh album atau playlist lengkap dan akan muncul di sini.</string>
     <string name="play_your_replay">Putar Replay Anda</string>
+    <string name="replay_minutes_amount">%1$s menit</string>
+    <string name="replay_head_since">Anda telah mendengarkan lebih dari %1$s sejak %2$s.</string>
+    <string name="replay_head_in">Anda telah mendengarkan lebih dari %1$s pada %2$s.</string>
+    <string name="replay_head_week">Anda telah mendengarkan lebih dari %1$s minggu ini.</string>
+    <string name="replay_section_artists">Artis teratas Anda · %1$s</string>
+    <string name="replay_section_songs">Lagu teratas Anda · %1$s</string>
+    <string name="replay_section_albums">Album teratas Anda · %1$s</string>
     <string name="counted_on_device_with_zenith">Dihitung di perangkat ini dengan Zenith</string>
     <string name="this_month">Bulan ini</string>
     <string name="this_year">Tahun ini</string>

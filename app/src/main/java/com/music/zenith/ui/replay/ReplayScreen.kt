@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,6 +26,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import com.music.zenith.ui.icons.SfIcons
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -35,11 +38,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -108,14 +120,17 @@ fun ReplayScreen(
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
     landingPage: ReplayStoryPage = ReplayStoryPage.INTRO,
+    /** What the period menu frosts over, and told when it opens so the host can take a still. */
+    backdrop: com.music.zenith.ui.components.backdrop.Backdrop? = null,
+    onMenuOpenChange: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     val summary = state.summary
-    val leadArtwork = summary?.songs?.firstOrNull()?.song?.thumbnailUrl
-    val palette = rememberArtworkColors(leadArtwork)
-    val topSongs = stringResource(R.string.top_songs)
-    val topArtists = stringResource(R.string.top_artists)
-    val topAlbums = stringResource(R.string.top_albums)
+    val menu = remember { ReplayPeriodMenuState() }
+    val periodLabel = summary?.localizedLabel(context).orEmpty()
+    val artistsTitle = stringResource(R.string.replay_section_artists, periodLabel)
+    val songsTitle = stringResource(R.string.replay_section_songs, periodLabel)
+    val albumsTitle = stringResource(R.string.replay_section_albums, periodLabel)
     val topGenres = stringResource(R.string.top_genres)
 
     // Library cards open this same page, but category cards should land on the
@@ -139,29 +154,10 @@ fun ReplayScreen(
         if (summary != null) landed = true
     }
 
-    Box(modifier.fillMaxSize()) {
-        MeshGradientBackground(palette = palette, trackKey = leadArtwork, animated = false)
-        // The mesh is built to sit behind a player, where the only thing over it
-        // is a handful of large controls. A page of ranked lists needs a good
-        // deal more separation than that, so most of it is put back under ink.
+    Box(modifier.fillMaxSize().replayMenuRoot(menu)) {
         val dark = isDarkMode()
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        if (dark) listOf(
-                            Color.Black.copy(alpha = 0.30f),
-                            Color.Black.copy(alpha = 0.72f),
-                            Color.Black.copy(alpha = 0.88f),
-                        ) else listOf(
-                            Color.White.copy(alpha = 0.25f),
-                            Color.White.copy(alpha = 0.65f),
-                            Color.White.copy(alpha = 0.82f),
-                        ),
-                    ),
-                ),
-        )
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
+        ReplayBackdrop(dark, listState)
 
         val textColor = if (dark) Color.White else Color.Black
         val textVariant = if (dark) Color.White.copy(alpha = 0.55f) else Color.Black.copy(alpha = 0.55f)
@@ -171,7 +167,7 @@ fun ReplayScreen(
             modifier = Modifier.fillMaxSize(),
             contentPadding = contentPadding,
         ) {
-            item("heading") { Heading(state, onPeriodChange, dark) }
+            item("heading") { Heading(state, Modifier.replayPeriodAnchor(menu, listState), dark) }
 
             when {
                 state.loading && summary == null -> item("loading") {
@@ -181,48 +177,41 @@ fun ReplayScreen(
                 }
                 summary == null || summary.isEmpty -> item("empty") { EmptyReplay(state.period, dark) }
                 else -> {
-                    item("cards") {
-                        ReplayCardRow(
-                            cards = summary.cards(context),
-                            onCardClick = onOpenStory,
-                        )
+                    item("play") {
+                        ReplayPlayButton { onOpenStory(ReplayStoryPage.INTRO) }
                     }
-                    item("open") {
-                        ReplayActionRow(ZenithIcons.Play, stringResource(R.string.play_your_replay), dark) {
-                            onOpenStory(ReplayStoryPage.INTRO)
+                    if (summary.artists.isNotEmpty()) {
+                        item("artists-title") {
+                            ReplaySectionHeader(artistsTitle, dark) { onOpenStory(ReplayStoryPage.ARTISTS) }
+                        }
+                        item("artists-row") {
+                            ArtistCarousel(summary.artistRows(ARTIST_CARD_COUNT)) { index ->
+                                summary.artists.getOrNull(index)?.let { onOpenArtist(it.browseId, it.title) }
+                            }
                         }
                     }
-
-                    chart(
-                        key = "songs",
-                        title = topSongs,
-                        rows = summary.songRows(CHART_LENGTH),
-                        dark = dark,
-                        onClick = { index ->
-                            summary.songs.getOrNull(index)?.let { onPlaySong(it.song) }
-                        },
-                    )
-                    chart(
-                        key = "artists",
-                        title = topArtists,
-                        rows = summary.artistRows(CHART_LENGTH),
-                        dark = dark,
-                        circular = true,
-                        onClick = { index ->
-                            val artist = summary.artists.getOrNull(index) ?: return@chart
-                            onOpenArtist(artist.browseId, artist.title)
-                        },
-                    )
-                    chart(
-                        key = "albums",
-                        title = topAlbums,
-                        rows = summary.albumRows(CHART_LENGTH),
-                        dark = dark,
-                        onClick = { index ->
-                            val album = summary.albums.getOrNull(index) ?: return@chart
-                            onOpenAlbum(album.browseId, album.title, album.subtitle, album.artworkUrl)
-                        },
-                    )
+                    if (summary.songs.isNotEmpty()) {
+                        item("songs-title") {
+                            ReplaySectionHeader(songsTitle, dark) { onOpenStory(ReplayStoryPage.SONGS) }
+                        }
+                        item("songs-row") {
+                            SongCarousel(summary.songRows(SONG_COUNT), dark) { index ->
+                                summary.songs.getOrNull(index)?.let { onPlaySong(it.song) }
+                            }
+                        }
+                    }
+                    if (summary.albums.isNotEmpty()) {
+                        item("albums-title") {
+                            ReplaySectionHeader(albumsTitle, dark) { onOpenStory(ReplayStoryPage.ALBUMS) }
+                        }
+                        item("albums-row") {
+                            AlbumCarousel(summary.albumRows(CHART_LENGTH * 2), dark) { index ->
+                                summary.albums.getOrNull(index)?.let {
+                                    onOpenAlbum(it.browseId, it.title, it.subtitle, it.artworkUrl)
+                                }
+                            }
+                        }
+                    }
                     if (summary.genres.isNotEmpty()) {
                         chart(
                             key = "genres",
@@ -242,47 +231,52 @@ fun ReplayScreen(
                     }
 
                     item("habits") { Habits(summary, dark) }
-                    item("share") {
-                        ReplayActionRow(
-                            SfIcons.Share,
-                            stringResource(R.string.share_my_replay),
-                            dark,
-                            onShare,
-                        )
-                    }
+                    item("end") { Spacer(Modifier.height(24.dp)) }
                 }
             }
         }
 
+        ReplayPeriodOverlay(
+            menu = menu,
+            listState = listState,
+            selected = state.period,
+            onSelect = onPeriodChange,
+            backdrop = backdrop,
+            onMenuOpenChange = onMenuOpenChange,
+        )
     }
 }
 
 // ── Heading ─────────────────────────────────────────────────────────────────
 
 @Composable
-private fun Heading(state: ReplayState, onPeriodChange: (ReplayPeriod) -> Unit, dark: Boolean) {
-    val context = LocalContext.current
+private fun Heading(
+    state: ReplayState,
+    periodAnchor: Modifier,
+    dark: Boolean,
+) {
     val textColor = if (dark) Color.White else Color.Black
     Column(Modifier.padding(horizontal = PAGE_GUTTER + 4.dp)) {
-        Spacer(Modifier.height(48.dp))
-        Text(
-            text = stringResource(R.string.replay),
-            style = MaterialTheme.typography.displayLarge,
-            fontWeight = FontWeight.W800,
-            color = textColor,
-        )
-        Text(
-            text = state.summary?.localizedLabel(context) ?: state.period.localizedChip(context),
-            style = MaterialTheme.typography.titleMedium,
-            color = textColor.copy(alpha = 0.6f),
-        )
-        Spacer(Modifier.height(14.dp))
-        PeriodPicker(state.period, onPeriodChange, dark)
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(R.string.replay),
+                style = MaterialTheme.typography.displayLarge.copy(fontSize = 40.sp, lineHeight = 46.sp),
+                fontWeight = FontWeight.W800,
+                color = textColor,
+                modifier = Modifier.weight(1f),
+            )
+            PeriodPicker(periodAnchor)
+        }
         if (state.period == ReplayPeriod.THIS_MONTH || state.period == ReplayPeriod.THIS_YEAR) {
             Spacer(Modifier.height(10.dp))
             AnchorStepper(state, textColor)
         }
-        Spacer(Modifier.height(18.dp))
+        state.summary?.takeIf { !it.isEmpty }?.let {
+            Spacer(Modifier.height(26.dp))
+            ReplayHeadline(it, dark)
+        }
+        Spacer(Modifier.height(22.dp))
     }
 }
 
@@ -295,21 +289,10 @@ private fun Heading(state: ReplayState, onPeriodChange: (ReplayPeriod) -> Unit, 
  * would make it a lie for the first thirty days of every month.
  */
 @Composable
-private fun PeriodPicker(selected: ReplayPeriod, onSelect: (ReplayPeriod) -> Unit, dark: Boolean) {
-    val context = LocalContext.current
-    val periods = ReplayPeriod.entries
-    val labels = periods.map { it.localizedTab(context) }
-    // The glass control reads light or dark off the theme's surface, so it is
-    // handed the page's own mode: the Replay page is dark or light as a whole.
-    MaterialTheme(
-        colorScheme = MaterialTheme.colorScheme.copy(surface = if (dark) Color.Black else Color.White),
-    ) {
-        GlassSegmentedControl(
-            options = labels,
-            selectedIndex = periods.indexOf(selected),
-            onSelect = { onSelect(periods[it]) },
-        )
-    }
+private fun PeriodPicker(anchor: Modifier) {
+    // The picker itself is [ReplayPeriodDropdown], drawn over the list by
+    // [ReplayPeriodOverlay]; this only keeps its place in the heading.
+    Spacer(anchor.size(width = 1.dp, height = PERIOD_PILL_HEIGHT))
 }
 
 // ── The cards ───────────────────────────────────────────────────────────────
@@ -347,17 +330,22 @@ private fun AnchorStepper(state: ReplayState, textColor: Color) {
 
 @Composable
 private fun StepButton(rotated: Boolean, enabled: Boolean, tint: Color, onClick: () -> Unit) {
-    Icon(
-        imageVector = SfIcons.ChevronRight,
-        contentDescription = null,
-        tint = tint.copy(alpha = if (enabled) 0.9f else 0.25f),
-        modifier = Modifier
-            .size(36.dp)
-            .clip(CircleShape)
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(8.dp)
-            .then(if (rotated) Modifier.rotate(180f) else Modifier),
-    )
+    Box(
+        Modifier
+            .size(30.dp)
+            .replayGlass(CircleShape, isDarkMode(), tintAlpha = 0.18f)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = SfIcons.ChevronRight,
+            contentDescription = null,
+            tint = tint.copy(alpha = if (enabled) 0.9f else 0.3f),
+            modifier = Modifier
+                .size(14.dp)
+                .then(if (rotated) Modifier.rotate(180f) else Modifier),
+        )
+    }
 }
 
 /**
@@ -401,14 +389,16 @@ internal fun ReplayCardRow(
  * Each preceding chart contributes its title, visible rows and trailing gap.
  */
 private fun replayChartIndex(summary: ReplaySummary, page: ReplayStoryPage): Int {
-    val songs = summary.songRows(CHART_LENGTH)
-    val artists = summary.artistRows(CHART_LENGTH)
-    fun span(rows: List<ReplayRow>): Int = if (rows.isEmpty()) 0 else rows.size + 2
+    val artists = summary.artists.isNotEmpty()
+    val songs = summary.songs.isNotEmpty()
+    // The heading and the play button come first; each chart after them is a
+    // title row plus one carousel row.
+    fun span(present: Boolean): Int = if (present) 2 else 0
 
     return when (page) {
-        ReplayStoryPage.SONGS -> 3
-        ReplayStoryPage.ARTISTS -> 3 + span(songs)
-        ReplayStoryPage.ALBUMS -> 3 + span(songs) + span(artists)
+        ReplayStoryPage.ARTISTS -> 2
+        ReplayStoryPage.SONGS -> 2 + span(artists)
+        ReplayStoryPage.ALBUMS -> 2 + span(artists) + span(songs)
         else -> 0
     }
 }
@@ -665,3 +655,397 @@ private fun EmptyReplay(period: ReplayPeriod, dark: Boolean) {
  * top ten is a list.
  */
 private const val CHART_LENGTH = 5
+
+private const val ARTIST_CARD_COUNT = 10
+private const val SONG_COUNT = 9
+private const val SONGS_PER_COLUMN = 3
+private const val CARD_IMAGE_PX = 640
+private val BACKDROP_HEIGHT = 640.dp
+private val ReplayTint = Color(0xFFB45CF0)
+
+/**
+ * The soft multicolour wash behind the top of the page, fading into the page
+ * colour. It scrolls away with the heading rather than staying fixed.
+ */
+@Composable
+private fun ReplayBackdrop(dark: Boolean, listState: LazyListState) {
+    val page = MaterialTheme.colorScheme.background
+    val strength = if (dark) 0.8f else 1f
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(BACKDROP_HEIGHT)
+            .graphicsLayer {
+                translationY = if (listState.firstVisibleItemIndex == 0) {
+                    -listState.firstVisibleItemScrollOffset.toFloat()
+                } else {
+                    -size.height
+                }
+            }
+            .drawBehind {
+                val w = size.width
+                val h = size.height
+                fun glow(color: Color, cx: Float, cy: Float, r: Float, a: Float) {
+                    drawRect(
+                        brush = Brush.radialGradient(
+                            colors = listOf(color.copy(alpha = a * strength), color.copy(alpha = 0f)),
+                            center = Offset(w * cx, h * cy),
+                            radius = w * r,
+                        ),
+                    )
+                }
+                glow(Color(0xFF6FE8C4), 0.00f, 0.03f, 0.85f, 1.00f)
+                glow(Color(0xFF3E9BF2), 0.42f, 0.00f, 0.70f, 0.90f)
+                glow(Color(0xFF5A4CF0), 0.92f, 0.08f, 0.85f, 1.00f)
+                glow(Color(0xFFA24DF0), 0.62f, 0.26f, 0.60f, 0.70f)
+                glow(Color(0xFFF0407A), 1.04f, 0.30f, 0.62f, 1.00f)
+                drawRect(
+                    Brush.linearGradient(
+                        0.45f to page.copy(alpha = 0f),
+                        1f to page.copy(alpha = if (dark) 0.8f else 0.95f),
+                        start = Offset(w, 0f),
+                        end = Offset(0f, h * 0.62f),
+                    ),
+                )
+                drawRect(Brush.verticalGradient(0.38f to page.copy(alpha = 0f), 0.82f to page))
+            },
+    )
+}
+
+@Composable
+private fun ReplayRoundButton(icon: ImageVector, dark: Boolean, onClick: () -> Unit) {
+    val textColor = if (dark) Color.White else Color.Black
+    Box(
+        Modifier
+            .size(44.dp)
+            .clip(CircleShape)
+            .background(ReplayTint.copy(alpha = if (dark) 0.34f else 0.26f))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = stringResource(R.string.share_my_replay),
+            tint = textColor,
+            modifier = Modifier.size(20.dp),
+        )
+    }
+}
+
+/** "You've listened for over N minutes since 2015." with the amount in bold. */
+@Composable
+private fun ReplayHeadline(summary: ReplaySummary, dark: Boolean) {
+    val context = LocalContext.current
+    val textColor = if (dark) Color.White else Color.Black
+    val amount = stringResource(R.string.replay_minutes_amount, formatMinutes(summary.totalMs))
+    val full = when (summary.period) {
+        ReplayPeriod.ALL_TIME -> stringResource(
+            R.string.replay_head_since,
+            amount,
+            summary.since?.take(4) ?: summary.anchor.year.toString(),
+        )
+        ReplayPeriod.THIS_WEEK -> stringResource(R.string.replay_head_week, amount)
+        else -> stringResource(R.string.replay_head_in, amount, summary.localizedLabel(context))
+    }
+    val text = remember(full, amount, textColor) {
+        buildAnnotatedString {
+            append(full)
+            val start = full.indexOf(amount)
+            if (start >= 0) {
+                addStyle(SpanStyle(color = textColor, fontWeight = FontWeight.W800), start, start + amount.length)
+            }
+        }
+    }
+    Text(
+        text = text,
+        style = MaterialTheme.typography.headlineLarge.copy(
+            fontSize = 36.sp,
+            lineHeight = 44.sp,
+            fontWeight = FontWeight.W700,
+            letterSpacing = (-0.5).sp,
+        ),
+        color = textColor.copy(alpha = 0.5f),
+    )
+}
+
+@Composable
+private fun ReplayPlayButton(onClick: () -> Unit) {
+    Row(
+        Modifier
+            .padding(horizontal = PAGE_GUTTER + 4.dp, vertical = 4.dp)
+            .fillMaxWidth()
+            .height(54.dp)
+            .replayGlass(CircleShape, isDarkMode(), tint = AccentRed, tintAlpha = 1f, sheen = 0.5f, wide = true)
+            .clickable(onClick = onClick),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = ZenithIcons.Play,
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(20.dp),
+        )
+        Spacer(Modifier.width(10.dp))
+        Text(
+            text = stringResource(R.string.play_your_replay),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.W700,
+            color = Color.White,
+        )
+    }
+}
+
+@Composable
+private fun ReplaySectionHeader(title: String, dark: Boolean, onClick: () -> Unit) {
+    val textColor = if (dark) Color.White else Color.Black
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(start = PAGE_GUTTER + 4.dp, end = PAGE_GUTTER + 4.dp, top = 28.dp, bottom = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp),
+            fontWeight = FontWeight.W700,
+            color = textColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        Icon(
+            imageVector = ZenithIcons.ChevronRight,
+            contentDescription = null,
+            tint = textColor.copy(alpha = 0.5f),
+            modifier = Modifier.padding(start = 4.dp).size(18.dp),
+        )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ArtistCarousel(rows: List<ReplayRow>, onClick: (Int) -> Unit) {
+    val cardWidth = minOf((LocalConfiguration.current.screenWidthDp * 0.6f).dp, 300.dp)
+    val rowState = rememberLazyListState()
+    LazyRow(
+        state = rowState,
+        contentPadding = PaddingValues(horizontal = PAGE_GUTTER + 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        flingBehavior = rememberSnapFlingBehavior(lazyListState = rowState),
+    ) {
+        items(rows, key = { it.key }) { row ->
+            ArtistCard(row, cardWidth) { onClick(row.rank - 1) }
+        }
+    }
+}
+
+@Composable
+private fun ArtistCard(row: ReplayRow, width: Dp, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .width(width)
+            .aspectRatio(0.75f)
+            .clip(RoundedCornerShape(26.dp))
+            .background(Color(0xFF1C1C1E))
+            .clickable(onClick = onClick),
+    ) {
+        if (row.artworkUrl != null) {
+            AsyncImage(
+                model = row.artworkUrl.artworkAt(CARD_IMAGE_PX),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            val hue = (row.title.hashCode().toFloat() % 360f + 360f) % 360f
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.linearGradient(
+                            listOf(Color.hsl(hue, 0.5f, 0.42f), Color.hsl((hue + 40f) % 360f, 0.55f, 0.28f)),
+                        ),
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = row.title.take(1).uppercase(),
+                    fontSize = 96.sp,
+                    fontWeight = FontWeight.W800,
+                    color = Color.White.copy(alpha = 0.35f),
+                )
+            }
+        }
+        if (row.artworkUrl != null) {
+            ReplayCardBottomBlur(
+                model = row.artworkUrl.artworkAt(CARD_IMAGE_PX),
+                cardWidth = width,
+                cardHeight = width / 0.75f,
+            )
+        }
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0.55f to Color.Transparent,
+                        0.78f to Color.Black.copy(alpha = 0.28f),
+                        1f to Color.Black.copy(alpha = 0.62f),
+                    ),
+                ),
+        )
+        Text(
+            text = row.rank.toString(),
+            style = MaterialTheme.typography.displayMedium.copy(
+                fontSize = 60.sp,
+                shadow = Shadow(color = Color.Black.copy(alpha = 0.35f), blurRadius = 16f),
+            ),
+            fontWeight = FontWeight.W800,
+            color = Color.White,
+            modifier = Modifier.align(Alignment.TopStart).padding(start = 18.dp, top = 8.dp),
+        )
+        Column(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .padding(start = 12.dp, end = 12.dp, bottom = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                text = row.title,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.W600,
+                color = Color.White,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = stringResource(R.string.replay_minutes_amount, grouped(row.ms / 60_000)),
+                style = MaterialTheme.typography.bodyLarge,
+                color = Color.White.copy(alpha = 0.85f),
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun SongCarousel(rows: List<ReplayRow>, dark: Boolean, onClick: (Int) -> Unit) {
+    val columns = rows.chunked(SONGS_PER_COLUMN)
+    val columnWidth = (LocalConfiguration.current.screenWidthDp - 72).dp
+    val rowState = rememberLazyListState()
+    LazyRow(
+        state = rowState,
+        contentPadding = PaddingValues(horizontal = PAGE_GUTTER + 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        flingBehavior = rememberSnapFlingBehavior(lazyListState = rowState),
+    ) {
+        items(columns, key = { it.first().key }) { column ->
+            Column(Modifier.width(columnWidth)) {
+                column.forEach { row ->
+                    SongRow(row, dark) { onClick(row.rank - 1) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SongRow(row: ReplayRow, dark: Boolean, onClick: () -> Unit) {
+    val context = LocalContext.current
+    val textColor = if (dark) Color.White else Color.Black
+    val shape = RoundedCornerShape(8.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = row.rank.toString(),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.W800,
+            color = textColor,
+            modifier = Modifier.width(30.dp),
+        )
+        if (row.artworkUrl != null) {
+            AsyncImage(
+                model = row.artworkUrl.artworkAt(ROW_ART_PX),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(56.dp).clip(shape),
+            )
+        } else {
+            InitialTile(row.title, 56.dp, shape)
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = row.title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.W600,
+                color = textColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = listOfNotNull(row.subtitle, context.replayCount(row.plays, R.plurals.replay_play_count))
+                    .joinToString(" · "),
+                style = MaterialTheme.typography.bodyMedium,
+                color = textColor.copy(alpha = 0.55f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun AlbumCarousel(rows: List<ReplayRow>, dark: Boolean, onClick: (Int) -> Unit) {
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = PAGE_GUTTER + 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        items(rows, key = { it.key }) { row ->
+            AlbumCard(row, 156.dp, dark) { onClick(row.rank - 1) }
+        }
+    }
+}
+
+@Composable
+private fun AlbumCard(row: ReplayRow, width: Dp, dark: Boolean, onClick: () -> Unit) {
+    val context = LocalContext.current
+    val textColor = if (dark) Color.White else Color.Black
+    val shape = RoundedCornerShape(14.dp)
+    Column(Modifier.width(width).clip(shape).clickable(onClick = onClick)) {
+        if (row.artworkUrl != null) {
+            AsyncImage(
+                model = row.artworkUrl.artworkAt(CARD_IMAGE_PX),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(width).clip(shape),
+            )
+        } else {
+            InitialTile(row.title, width, shape)
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = row.title,
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.W600,
+            color = textColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = row.subtitle ?: formatListening(context, row.ms),
+            style = MaterialTheme.typography.bodyMedium,
+            color = textColor.copy(alpha = 0.55f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}

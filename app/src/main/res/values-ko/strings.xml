@@ -987,6 +987,13 @@
     </plurals>
     <string name="no_local_albums">아직 앨범이나 플레이리스트에 속한 항목이 없어요. 앨범이나 플레이리스트 전체를 다운로드하면 여기에 표시돼요.</string>
     <string name="play_your_replay">Replay 재생</string>
+    <string name="replay_minutes_amount">%1$s분</string>
+    <string name="replay_head_since">%2$s부터 %1$s 넘게 들었어요.</string>
+    <string name="replay_head_in">%2$s에 %1$s 넘게 들었어요.</string>
+    <string name="replay_head_week">이번 주에 %1$s 넘게 들었어요.</string>
+    <string name="replay_section_artists">%1$s 인기 아티스트</string>
+    <string name="replay_section_songs">%1$s 인기 곡</string>
+    <string name="replay_section_albums">%1$s 인기 앨범</string>
     <string name="counted_on_device_with_zenith">Zenith로 이 기기에서 집계했어요</string>
     <string name="this_month">이번 달</string>
     <string name="replay_this_week">이번 주</string>

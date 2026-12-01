@@ -1152,6 +1152,13 @@
     </plurals>
     <string name="no_local_albums">Nothing here belongs to an album or playlist yet. Download a complete album or playlist and it will appear here.</string>
     <string name="play_your_replay">Play your Replay</string>
+    <string name="replay_minutes_amount">%1$s minutes</string>
+    <string name="replay_head_since">You\'ve listened for over %1$s since %2$s.</string>
+    <string name="replay_head_in">You\'ve listened for over %1$s in %2$s.</string>
+    <string name="replay_head_week">You\'ve listened for over %1$s this week.</string>
+    <string name="replay_section_artists">Your Top Artists of %1$s</string>
+    <string name="replay_section_songs">Your Top Songs of %1$s</string>
+    <string name="replay_section_albums">Your Top Albums of %1$s</string>
     <string name="counted_on_device_with_zenith">Counted on this device with Zenith</string>
     <string name="this_month">This month</string>
     <string name="replay_this_week">This week</string>
