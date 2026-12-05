@@ -661,11 +661,9 @@ private fun dockEase(t: Float): Float {
  * mini player selagi panel masih lebar.
  */
 private fun dockFlyEase(t: Float): Float {
-    // Matches Apple Music's ViewSwitcher threshold ((h - peekHeight) / (g - peekHeight)):
-    // the canvas reaches full width and height ahead of the sheet settling while
-    // rising smoothly with the expanding panel.
-    val x = (t / 0.65f).coerceIn(0f, 1f)
-    return (1f - (1f - x) * (1f - x)) * dockSmooth(x / DOCK_FLY_SOFT_START_AT)
+    // Matches Apple Music's l0$l.c(F) linear interpolation between mini-player
+    // artwork bounds and full-bleed player bounds during drag.
+    return t.coerceIn(0f, 1f)
 }
 
 /**
@@ -4752,7 +4750,7 @@ fun NowPlayingScreen(
                                 ((dockT() - VIDEO_HANDOFF_FROM) / (1f - VIDEO_HANDOFF_FROM)).coerceIn(0f, 1f),
                             )
                         }
-                        fun sleeveShown(): Float = bannerShown() * dockEase(dockT())
+                        fun sleeveShown(): Float = bannerShown() * (dockT() / 0.12f).coerceIn(0f, 1f)
                         fun sleeveCorner(): Dp {
                             val corner = 8.dp * (1f - sleeveShown())
                             val t = dockT()
