@@ -445,10 +445,10 @@ internal object ControlLayoutTuning {
      * volume tampil/lirik sembunyi, volume sembunyi/lirik tampil, volume sembunyi/lirik sembunyi.
      */
     private val DEFAULTS = arrayOf(
-        ControlProfile(transportTop = 24.10f, artExtra = 8.33f, titleExtra = 19.72f),
-        ControlProfile(transportTop = 21.25f, volumeBottom = 18.82f, artExtra = 20.89f, titleExtra = 41.11f),
-        ControlProfile(artExtra = -4.69f, titleExtra = 16.11f),
-        ControlProfile(artExtra = 20.89f, titleExtra = 41.72f),
+        ControlProfile(scrubTop = 0.00f, transportTop = 24.10f, transportBottom = 0.00f, volumeTop = 8.00f, volumeBottom = 12.00f, volumeSlot = 28.00f, actionsTop = 0.00f, bottomPad = 32.87f, titleSeparate = true, artExtra = 8.33f, titleExtra = 12.22f),
+        ControlProfile(scrubTop = 0.00f, transportTop = 21.25f, transportBottom = 0.00f, volumeTop = 8.00f, volumeBottom = 18.82f, volumeSlot = 28.00f, actionsTop = 0.00f, bottomPad = 32.87f, titleSeparate = true, artExtra = 20.89f, titleExtra = 31.94f),
+        ControlProfile(scrubTop = 0.00f, transportTop = 28.00f, transportBottom = 0.00f, volumeTop = 8.00f, volumeBottom = 12.00f, volumeSlot = 28.00f, actionsTop = 0.00f, bottomPad = 32.00f, titleSeparate = true, artExtra = -4.69f, titleExtra = 6.11f),
+        ControlProfile(scrubTop = 0.00f, transportTop = 28.00f, transportBottom = 0.00f, volumeTop = 8.00f, volumeBottom = 12.00f, volumeSlot = 28.00f, actionsTop = 0.00f, bottomPad = 32.78f, titleSeparate = true, artExtra = 20.89f, titleExtra = 33.06f),
     )
 
     private val profiles = Array(4) { mutableStateOf(DEFAULTS[it]) }
