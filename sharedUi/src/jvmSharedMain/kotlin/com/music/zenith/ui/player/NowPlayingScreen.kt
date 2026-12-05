@@ -661,10 +661,10 @@ private fun dockEase(t: Float): Float {
  * mini player selagi panel masih lebar.
  */
 private fun dockFlyEase(t: Float): Float {
-    // Quick through the middle so the cover fills the growing panel like Apple Music
-    // (pinned top-left, growing right and down), flat at both ends: a soft start off
-    // the mini player and zero speed on arrival, so it lands smoothly.
-    val x = t.coerceIn(0f, 1f)
+    // Matches Apple Music's ViewSwitcher threshold ((h - peekHeight) / (g - peekHeight)):
+    // the canvas reaches full width and height ahead of the sheet settling while
+    // rising smoothly with the expanding panel.
+    val x = (t / 0.65f).coerceIn(0f, 1f)
     return (1f - (1f - x) * (1f - x)) * dockSmooth(x / DOCK_FLY_SOFT_START_AT)
 }
 
@@ -4660,17 +4660,13 @@ fun NowPlayingScreen(
                             // awal buka / akhir tutup). Cover selalu di antara mini dan
                             // tujuan ini, jadi geraknya satu arah: tidak melewati tepi atas
                             // panel, tidak berhenti di layar lalu turun saat sheet menyusul.
-                            val cap = (mini.top + dockFrame.offset - rect.top).coerceAtLeast(0f)
-                            val unridden = (dockFrame.offset - cap).coerceAtLeast(0f) * (1f - p())
                             val open = dockT()
                             val base = if (heroMode) dockFlyEase(open) else dockCardEase(open)
                             val ease = base + (dockEaseThumb(open) - base) * p()
-                            // Card cover: both ends ride the sheet, so the cover is lifted with
-                            // the panel and then moves down to the card inside it. The banner
-                            // keeps its straight line on screen.
-                            val target = rect.translate(0f, if (heroMode) -unridden else 0f)
-                            // The panel's top rises from the pill's top edge, so that distance
-                            // (not the whole window's height) is how far the cover rides with it.
+                            // Both card and canvas move in panel-local coordinates from mini to
+                            // target, rising together with the sheet so the bottom backdrop stays
+                            // directly connected below the cover like Apple Music.
+                            val target = rect
                             val pillTravel = dock?.travel() ?: 0f
                             val riding = if (heroMode || pillTravel <= 0f) 0f else
                                 (dockFrame.offset - pillTravel).coerceAtMost(0f) * (1f - p())

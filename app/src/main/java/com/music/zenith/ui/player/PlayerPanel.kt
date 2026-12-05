@@ -85,8 +85,8 @@ private const val MINI_ROW_UNTIL = 0.2f
  * text half-visible on it.
  */
 private const val MINI_ROW_UNTIL_LIGHT = 0.1f
-private const val PANEL_FILL_UNTIL_LIGHT = 0.1f
-private const val PANEL_FILL_UNTIL_DARK = 0.2f
+private const val PANEL_FILL_UNTIL_LIGHT = 0.05f
+private const val PANEL_FILL_UNTIL_DARK = 0.06f
 
 /** Sisa jarak buka tempat rim terus memudar setelah fill polos menggantikan glass, supaya tidak terpotong. */
 private const val PANEL_RIM_FADE_SPAN = 0.4f
