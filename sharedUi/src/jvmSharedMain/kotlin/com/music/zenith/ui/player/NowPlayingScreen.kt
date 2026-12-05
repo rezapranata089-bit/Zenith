@@ -3357,7 +3357,10 @@ fun NowPlayingScreen(
                     legacyMesh && !canvasPanelMesh
                 val fullArtworkBackdropAlpha by animateFloatAsState(
                     targetValue = if (
-                        !legacyMeshBackdrop && !canvasPanelMesh && !spotifyFrameHold &&
+                        // Tetap penuh di bawah blur panel (canvasPanelMesh): panel naik di
+                        // atasnya, tidak bersilang. Dua lapisan setengah transparan yang
+                        // bertukar meninggalkan titik tembus yang terlihat sebagai blink.
+                        !legacyMeshBackdrop && !spotifyFrameHold &&
                         (tabletArtworkBackdrop || fullArtworkBlurImage != null) &&
                         (!spotifyCanvasPresentation || lyricsOpen || queueOpen || spotifyDefaultHold ||
                             mixing || crossfading || clipDimmed || dissolve.fullFrame != null)
@@ -3436,7 +3439,7 @@ fun NowPlayingScreen(
                         )
                     }
                 }
-                if (canvasMeshAlpha > 0.001f) {
+                if (canvasMeshAlpha > 0.001f || (canvasPanelMesh && !spotifyFrameOnly)) {
                     FullArtworkBlurBackdrop(
                         image = if (spotifyFrameOnly && !spotifyDefaultBackdrop) canvasPanelFrameBlur
                             else canvasPanelFrameBlur ?: fullArtworkBlurImage,
@@ -3447,7 +3450,15 @@ fun NowPlayingScreen(
                         } else {
                             canvasPanelFrame ?: fullArtworkSourceImage
                         },
-                        modifier = backdropDockFadeModifier.graphicsLayer { alpha = canvasMeshAlpha },
+                        modifier = backdropDockFadeModifier.graphicsLayer {
+                            // Non-Spotify: ikut progres panel (jari/animasi), bukan tween
+                            // waktu, supaya naik dan turun seirama dengan sambungan canvas.
+                            alpha = if (spotifyFrameOnly) {
+                                canvasMeshAlpha
+                            } else {
+                                smootherStep(p().coerceIn(0f, 1f))
+                            }
+                        },
                         appleMusicStyle = appleMusicBlur,
                     )
                 }
@@ -3488,7 +3499,25 @@ fun NowPlayingScreen(
                     val heldStrip = remember(canvas?.url) { arrayOfNulls<MotionStrip>(1) }
                     if (builtStrip != null) heldStrip[0] = builtStrip
                     val extensionStrip = builtStrip ?: heldStrip[0]
-                    val extensionTint = extensionStrip?.tint ?: Color.Black
+                    // Strip yang tampil: pergantian strip dilebur per frame (240 ms), dari
+                    // strip yang sedang tampil saat itu, jadi tidak ada lompatan warna.
+                    // Hanya dibaca di draw phase (drawBehind), tidak memicu recompose.
+                    val shownStrip = remember(canvas?.url) { mutableStateOf<MotionStrip?>(null) }
+                    LaunchedEffect(extensionStrip) {
+                        val next = extensionStrip ?: return@LaunchedEffect
+                        val from = shownStrip.value
+                        if (from == null || from === next) {
+                            shownStrip.value = next
+                            return@LaunchedEffect
+                        }
+                        val startNs = androidx.compose.runtime.withFrameNanos { it }
+                        while (true) {
+                            val nowNs = androidx.compose.runtime.withFrameNanos { it }
+                            val t = ((nowNs - startNs) / 1_000_000f / 240f).coerceIn(0f, 1f)
+                            shownStrip.value = blendMotionStrips(from, next, smootherStep(t))
+                            if (t >= 1f) break
+                        }
+                    }
                     Box(
                         Modifier
                             .fillMaxSize()
@@ -3499,11 +3528,17 @@ fun NowPlayingScreen(
                                 if (!docking()) drawLayer(extensionLayer)
                             }
                             .graphicsLayer {
-                                alpha = (1f - maxOf(p(), queueSlide.floatValue)).coerceIn(0f, 1f)
+                                // Kurva yang sama dengan blur panel di bawahnya (smootherStep(p)),
+                                // jadi sambungan dan backdrop bertukar seirama dengan jari.
+                                alpha = 1f - smootherStep(
+                                    maxOf(p(), queueSlide.floatValue).coerceIn(0f, 1f),
+                                )
                                 compositingStrategy = CompositingStrategy.Offscreen
                             }
                             .drawBehind {
-                                val image = extensionStrip?.image ?: fullArtworkBlurImage ?: return@drawBehind
+                                val liveStrip = shownStrip.value ?: extensionStrip
+                                val extensionTint = liveStrip?.tint ?: Color.Black
+                                val image = liveStrip?.image ?: fullArtworkBlurImage ?: return@drawBehind
                                 if (playerBounds.width <= 0 || image.width <= 0) return@drawBehind
                                 val dragging = docking() && dockFrame.sleeve.height > 0f
                                 val left = if (dragging) dockFrame.portalLeft else 0f
@@ -3533,7 +3568,7 @@ fun NowPlayingScreen(
                                 if (bottom - start < 1f || width < 1f) return@drawBehind
 
                                 // motion_blur: strip 1/8 terbawah, dicerminkan, lebar 1.25x.
-                                val stripHeight = if (extensionStrip != null) {
+                                val stripHeight = if (liveStrip != null) {
                                     image.height
                                 } else {
                                     (image.height / 8).coerceAtLeast(2).coerceAtMost(image.height)
@@ -3553,7 +3588,7 @@ fun NowPlayingScreen(
                                             ),
                                             colorFilter = androidx.compose.ui.graphics.ColorFilter.colorMatrix(
                                                 androidx.compose.ui.graphics.ColorMatrix().apply {
-                                                    setToSaturation(1.4f)
+                                                    setToSaturation(STRIP_SATURATION)
                                                 },
                                             ),
                                             filterQuality = FilterQuality.High,
@@ -3602,8 +3637,8 @@ fun NowPlayingScreen(
                                     drawRect(
                                         brush = Brush.verticalGradient(
                                             0f to Color.Transparent,
-                                            0.2f to Color(0xFF171717).copy(alpha = (0xB3 / 255f) * 0.2f),
-                                            1f to Color(0xFF171717).copy(alpha = 0xB3 / 255f),
+                                            0.2f to Color.Black.copy(alpha = 0.16f * 0.2f),
+                                            1f to Color.Black.copy(alpha = 0.16f),
                                             startY = coverBottom,
                                             endY = bottom,
                                         ),

@@ -56,15 +56,18 @@ internal fun buildMotionStrip(source: ImageBitmap?): MotionStrip? {
         val r = ((c shr 16) and 0xFF).toFloat()
         val g = ((c shr 8) and 0xFF).toFloat()
         val b = (c and 0xFF).toFloat()
-        // Tint dihitung setelah saturasi 1.4, seperti paint L0.c di L0.a.
+        // Tint dihitung dengan saturasi yang sama dengan gambar strip (STRIP_SATURATION),
+        // supaya warna dasar sambungan sama dengan tepi cover, tanpa pita yang lebih pekat.
         val lum = 0.213f * r + 0.715f * g + 0.072f * b
-        red += (lum + (r - lum) * 1.4f).coerceIn(0f, 255f) / 255f
-        green += (lum + (g - lum) * 1.4f).coerceIn(0f, 255f) / 255f
-        blue += (lum + (b - lum) * 1.4f).coerceIn(0f, 255f) / 255f
+        red += (lum + (r - lum) * STRIP_SATURATION).coerceIn(0f, 255f) / 255f
+        green += (lum + (g - lum) * STRIP_SATURATION).coerceIn(0f, 255f) / 255f
+        blue += (lum + (b - lum) * STRIP_SATURATION).coerceIn(0f, 255f) / 255f
     }
     val count = current.size.coerceAtLeast(1)
     fun shade(value: Float): Float {
-        val darkened = value / count * (1f - 0x59 / 255f)
+        // Hanya sedikit lebih gelap dari rata-rata strip (sebelumnya 35%), supaya
+        // sambungan menyatu dengan tepi cover, tidak tampak seperti blok yang lebih gelap.
+        val darkened = value / count * STRIP_TINT_KEEP
         return darkened + (1f - darkened) * (0x0A / 255f)
     }
     return MotionStrip(
@@ -74,6 +77,37 @@ internal fun buildMotionStrip(source: ImageBitmap?): MotionStrip? {
 }
 
 private fun packRgb(r: Int, g: Int, b: Int): Int = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+
+/**
+ * Campuran dua strip ([t] 0 = [from], 1 = [to]). Dipakai untuk melebur pergantian strip
+ * (frame cadangan ke frame klip, atau frame klip berikutnya) tanpa lompatan warna.
+ */
+internal fun blendMotionStrips(from: MotionStrip, to: MotionStrip, t: Float): MotionStrip {
+    if (t <= 0f) return from
+    if (t >= 1f) return to
+    val a = from.image.argbPixels()
+    val b = to.image.argbPixels()
+    if (a.size != b.size || from.image.width != to.image.width) return to
+    val out = IntArray(a.size)
+    for (i in a.indices) {
+        val x = a[i]
+        val y = b[i]
+        val r = (((x shr 16) and 0xFF) + ((((y shr 16) and 0xFF) - ((x shr 16) and 0xFF)) * t)).toInt()
+        val g = (((x shr 8) and 0xFF) + ((((y shr 8) and 0xFF) - ((x shr 8) and 0xFF)) * t)).toInt()
+        val bl = ((x and 0xFF) + (((y and 0xFF) - (x and 0xFF)) * t)).toInt()
+        out[i] = packRgb(r.coerceIn(0, 255), g.coerceIn(0, 255), bl.coerceIn(0, 255))
+    }
+    return MotionStrip(
+        image = imageBitmapOf(out, from.image.width, from.image.height),
+        tint = androidx.compose.ui.graphics.lerp(from.tint, to.tint, t),
+    )
+}
+
+/** Saturasi strip sambungan (1 = warna asli cover, tanpa pekat berlebih). */
+internal const val STRIP_SATURATION = 1.0f
+
+/** Bagian terang rata-rata strip yang dipertahankan pada tint dasar sambungan. */
+private const val STRIP_TINT_KEEP = 0.88f
 
 private const val STRIP_W = 140
 private const val STRIP_H = 18
