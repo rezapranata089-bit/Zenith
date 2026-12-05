@@ -2739,7 +2739,6 @@ fun NowPlayingScreen(
                         val portalScale = dockFrame.portalScale
                         scale(portalScale, portalScale, pivot = Offset.Zero) { drawLayer(sleeveLayer) }
                     }
-                    if (appleCanvasHero) drawLayer(extensionLayer)
                 }
                 // The title and menu stand above the artwork, whose dissolving
                 // foot would otherwise wash them out.
@@ -3462,14 +3461,9 @@ fun NowPlayingScreen(
                     Box(
                         Modifier
                             .fillMaxSize()
-                            .drawWithContent {
-                                extensionLayer.record { this@drawWithContent.drawContent() }
-                                // Selagi docking, portal player yang menggambarnya.
-                                if (!docking()) drawLayer(extensionLayer)
-                            }
                             .then(backdropDockFadeModifier)
                             .graphicsLayer {
-                                alpha = extensionAlpha
+                                alpha = minOf(extensionAlpha, 1f - queueSlide.floatValue)
                                 compositingStrategy = CompositingStrategy.Offscreen
                             }
                             .drawBehind {
@@ -3519,8 +3513,6 @@ fun NowPlayingScreen(
                                             filterQuality = FilterQuality.High,
                                         )
                                     }
-                                    drawRect(Color(0x59000000))
-                                    drawRect(Color(0x0AFFFFFF))
                                 }
 
                                 // Tepi atas sambungan mengikuti busur sagitta Apple Music L0$b (bentuk U/V halus, tanpa kolom).
@@ -3557,18 +3549,20 @@ fun NowPlayingScreen(
                                         size = Size(width, bottom - coverBottom),
                                     )
                                 }
-                                // motion_legibility_gradient (l0$h): #b3171717 dengan alpha [0.2, 0.0, 1.0] pada [0, 0.2, 1].
-                                drawRect(
-                                    brush = Brush.verticalGradient(
-                                        0f to Color(0xFF171717).copy(alpha = (0xB3 / 255f) * 0.2f),
-                                        0.2f to Color.Transparent,
-                                        1f to Color(0xFF171717).copy(alpha = 0xB3 / 255f),
-                                        startY = start,
-                                        endY = bottom,
-                                    ),
-                                    topLeft = Offset(left, start),
-                                    size = Size(width, bottom - start),
-                                )
+                                // motion_legibility_gradient (l0$h): mulai halus dari transparan di batas video.
+                                if (bottom - coverBottom >= 1f) {
+                                    drawRect(
+                                        brush = Brush.verticalGradient(
+                                            0f to Color.Transparent,
+                                            0.2f to Color(0xFF171717).copy(alpha = (0xB3 / 255f) * 0.2f),
+                                            1f to Color(0xFF171717).copy(alpha = 0xB3 / 255f),
+                                            startY = coverBottom,
+                                            endY = bottom,
+                                        ),
+                                        topLeft = Offset(left, coverBottom),
+                                        size = Size(width, bottom - coverBottom),
+                                    )
+                                }
                             },
                     )
                 }
