@@ -611,7 +611,7 @@ private const val CLIP_MIX_HOLD_MS = 2_000
 
 
 /** Seberapa jauh drag (0..1 dari mini ke penuh) saat cover sudah selebar panel dan menutup sudutnya. */
-private const val DOCK_COVER_FULL_AT = 0.6f
+private const val DOCK_COVER_FULL_AT = 0.85f
 
 
 
@@ -627,7 +627,7 @@ private fun dockEaseThumb(t: Float): Float {
 }
 
 /** Drag sejauh ini cover masih seukuran cover mini, supaya muat di panel yang baru setinggi pill. */
-private const val DOCK_COVER_START_AT = 0.05f
+private const val DOCK_COVER_START_AT = 0.15f
 
 /**
  * Di awal drag cover kartu ditahan di tengah tinggi panel (jarak atas dan bawah
@@ -3366,16 +3366,21 @@ fun NowPlayingScreen(
                             },
                             frozen = dockMoving || collapseStarted,
                             seam = {
-                                with(density) {
-                                    heroHeight.toPx() +
-                                        CanvasFadeTuning.offset().coerceAtLeast(0f).dp.toPx()
+                                if (docking() && dockFrame.sleeve.height > 0f) {
+                                    dockFrame.portalTop + dockFrame.sleeve.height
+                                } else {
+                                    with(density) {
+                                        heroHeight.toPx() +
+                                            CanvasFadeTuning.offset().coerceAtLeast(0f).dp.toPx()
+                                    }
                                 }
                             },
                             modifier = Modifier.graphicsLayer {
                                 // Follows the finger while the queue sleeve is dragged;
                                 // edgeAlpha still handles the button and lyrics.
                                 alpha = (1f - fullArtworkBackdropAlpha) *
-                                    minOf(edgeAlpha, 1f - queueSlide.floatValue)
+                                    minOf(edgeAlpha, 1f - queueSlide.floatValue) *
+                                    dockEase(dockT())
                             },
                         )
                     }
@@ -4673,8 +4678,7 @@ fun NowPlayingScreen(
                             // Vertical position leads the size a little, so the cover climbs
                             // toward the panel's top-left instead of hanging low in it. The
                             // lead is zero at both ends, so it still leaves and lands exactly.
-                            val lift = if (heroMode) 0.25f else 0f
-                            val lifted = ease + (1f - ease) * ease * lift * (1f - p())
+                            val lifted = ease
                             val left = start.left + (target.left - start.left) * ease
                             val right = start.right + (target.right - start.right) * ease
                             val height = start.height + (target.height - start.height) * ease
