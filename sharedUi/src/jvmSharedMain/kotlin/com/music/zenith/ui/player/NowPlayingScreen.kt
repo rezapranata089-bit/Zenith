@@ -662,10 +662,13 @@ private fun dockEase(t: Float): Float {
  * mini player selagi panel masih lebar.
  */
 private fun dockFlyEase(t: Float): Float {
-    // Matches Apple Music's l0$l.c(F) linear interpolation between mini-player
-    // artwork bounds and full-bleed player bounds during drag.
-    return t.coerceIn(0f, 1f)
+    // Seperti Apple Music: cover membesar linear dan sudah mencapai ukuran penuh
+    // di [DOCK_ART_FULL_AT], sisanya hanya ikut naik bersama panel.
+    return (t / DOCK_ART_FULL_AT).coerceIn(0f, 1f)
 }
+
+/** Seberapa jauh drag (0..1) saat cover sudah mencapai ukuran dan posisi akhirnya di panel. */
+private const val DOCK_ART_FULL_AT = 0.55f
 
 /**
  * The still card cover, Apple Music style: it stays on the mini player's cover through
@@ -4697,7 +4700,12 @@ fun NowPlayingScreen(
                             // panel, tidak berhenti di layar lalu turun saat sheet menyusul.
                             val open = dockT()
                             val fullBleedFlight = heroMode || bannerShare() > 0f
-                            val base = if (fullBleedFlight) dockFlyEase(open) else dockCardEase(open)
+                            // Hanya canvas yang penuh lebih awal; cover statis linear.
+                            val base = when {
+                                !fullBleedFlight -> dockCardEase(open)
+                                canvas != null -> dockFlyEase(open)
+                                else -> open.coerceIn(0f, 1f)
+                            }
                             val ease = base + (dockEaseThumb(open) - base) * p()
                             // Both card and canvas move in panel-local coordinates from mini to
                             // target, rising together with the sheet so the bottom backdrop stays
@@ -4743,18 +4751,16 @@ fun NowPlayingScreen(
                             // Slightly behind the panel's own progress (never ahead of it), so
                             // the cover always keeps a gap from the panel's top edge while it
                             // opens; zero at both ends, so it still leaves and lands exactly.
-                            val u = Math.pow(dockT().coerceIn(0f, 1f).toDouble(), DOCK_CARD_LAG.toDouble()).toFloat()
-                            val ox = anchor.x + boxLeftPx
-                            val oy = anchor.y + dockFrame.offset - bannerTopPx
-                            val from = mini.translate(ox, oy)
-                            // The sheet is fully open (offset 0) at the card's resting place.
-                            val to = rect.translate(anchor.x + boxLeftPx, anchor.y - bannerTopPx)
+                            // Cover statis: relatif terhadap panel dan linear sepanjang drag,
+                            // seperti CardView di Apple Music.
+                            val u = dockT().coerceIn(0f, 1f)
+                            val from = mini.translate(0f, (dockFrame.offset - dock.travel()).coerceAtMost(0f))
                             return Rect(
-                                from.left + (to.left - from.left) * u,
-                                from.top + (to.top - from.top) * u,
-                                from.right + (to.right - from.right) * u,
-                                from.bottom + (to.bottom - from.bottom) * u,
-                            ).translate(-ox, -oy)
+                                from.left + (rect.left - from.left) * u,
+                                from.top + (rect.top - from.top) * u,
+                                from.right + (rect.right - from.right) * u,
+                                from.bottom + (rect.bottom - from.bottom) * u,
+                            )
                         }
                         // The banner's dissolve, firmed up into the cover's hard edge as
                         // it docks.
@@ -4798,8 +4804,10 @@ fun NowPlayingScreen(
                             // Banner full-bleed tetap membulat selama di-drag, baru rata
                             // di ujung saat panel hampir menutupi layar.
                             if (bannerShown() > 0f) {
-                                val held = lerp(dock.miniArtCorner(), 14.dp, (t / 0.2f).coerceIn(0f, 1f))
-                                return held * (1f - ((t - 0.85f) / 0.15f).coerceIn(0f, 1f))
+                                // Sudutnya mengikuti sudut panel begitu cover selebar panel.
+                                val grow = if (canvas != null) dockFlyEase(t) else t.coerceIn(0f, 1f)
+                                val held = lerp(dock.miniArtCorner(), 20.dp, grow)
+                                return held * (1f - ((t - 0.9f) / 0.1f).coerceIn(0f, 1f))
                             }
                             return lerp(dock.miniArtCorner(), corner, t)
                         }
