@@ -2489,7 +2489,10 @@ fun NowPlayingScreen(
     // player yang memudar saat expand/minimize. Mesh legacy punya tampilannya sendiri.
     val blurDock = LocalPlayerDock.current
     if (blurDock != null) {
-        SideEffect { blurDock.panelBlur = if (legacyMesh) null else fullArtworkBlurImage }
+        SideEffect {
+            blurDock.panelBlur = if (legacyMesh) null else fullArtworkBlurImage
+            blurDock.panelBlurApple = appleMusicBlur
+        }
         DisposableEffect(blurDock) {
             onDispose { blurDock.panelBlur = null }
         }
@@ -3450,32 +3453,12 @@ fun NowPlayingScreen(
                         animationSpec = tween(durationMillis = 300),
                         label = "canvasExtension",
                     )
-                    // Warna rata-rata strip bawah (1/8) sesudah digelapkan, seperti L0.a.
-                    val extensionTint = remember(fullArtworkBlurImage) {
-                        val source = fullArtworkBlurImage ?: return@remember Color.Black
-                        val stripHeight = (source.height / 8).coerceAtLeast(2).coerceAtMost(source.height)
-                        val pixels = source.toPixelMap(
-                            startY = source.height - stripHeight,
-                            height = stripHeight,
-                        )
-                        var red = 0f
-                        var green = 0f
-                        var blue = 0f
-                        for (x in 0 until pixels.width) {
-                            for (y in 0 until pixels.height) {
-                                val color = pixels[x, y]
-                                red += color.red
-                                green += color.green
-                                blue += color.blue
-                            }
-                        }
-                        val count = (pixels.width * pixels.height).coerceAtLeast(1)
-                        fun shade(value: Float): Float {
-                            val darkened = value / count * (1f - 0x59 / 255f)
-                            return darkened + (1f - darkened) * (0x0A / 255f)
-                        }
-                        Color(shade(red), shade(green), shade(blue))
+                    // Strip bawah frame klip asli (bukan blur seluruh cover), di-blur sendiri
+                    // seperti L0.a Apple Music; tint dihitung dari strip yang sama.
+                    val extensionStrip = remember(canvasEdgeFrame, fullArtworkSourceImage, fullArtworkBlurImage) {
+                        buildMotionStrip(canvasEdgeFrame ?: fullArtworkSourceImage ?: fullArtworkBlurImage)
                     }
+                    val extensionTint = extensionStrip?.tint ?: Color.Black
                     Box(
                         Modifier
                             .fillMaxSize()
@@ -3490,7 +3473,7 @@ fun NowPlayingScreen(
                                 compositingStrategy = CompositingStrategy.Offscreen
                             }
                             .drawBehind {
-                                val image = fullArtworkBlurImage ?: return@drawBehind
+                                val image = extensionStrip?.image ?: fullArtworkBlurImage ?: return@drawBehind
                                 if (playerBounds.width <= 0 || image.width <= 0) return@drawBehind
                                 val dragging = docking() && dockFrame.sleeve.height > 0f
                                 val left = if (dragging) dockFrame.portalLeft else 0f
@@ -3510,8 +3493,11 @@ fun NowPlayingScreen(
                                 if (bottom - start < 1f || width < 1f) return@drawBehind
 
                                 // motion_blur: strip 1/8 terbawah, dicerminkan, lebar 1.25x.
-                                val stripHeight = (image.height / 8).coerceAtLeast(2)
-                                    .coerceAtMost(image.height)
+                                val stripHeight = if (extensionStrip != null) {
+                                    image.height
+                                } else {
+                                    (image.height / 8).coerceAtLeast(2).coerceAtMost(image.height)
+                                }
                                 val blurWidth = width * 1.25f
                                 val blurLeft = left - width * 0.125f
                                 clipRect(left, start, left + width, bottom) {

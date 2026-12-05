@@ -211,6 +211,9 @@ class PlayerDock {
      */
     var panelBlur by mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
 
+    /** Gaya blur [panelBlur]: sama dengan latar player utama (Apple Music blur), supaya tidak berganti saat drag. */
+    var panelBlurApple by mutableStateOf(false)
+
     /** From the panel's root, once placed: where its window starts on screen. */
     fun panelPlaced(coordinates: LayoutCoordinates) {
         windowOrigin = coordinates.localToScreen(Offset.Zero)

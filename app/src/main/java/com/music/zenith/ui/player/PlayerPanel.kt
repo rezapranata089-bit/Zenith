@@ -231,6 +231,7 @@ fun PlayerPanel(
                         modifier = Modifier
                             .windowSized(dock) { full }
                             .graphicsLayer { alpha = dock.panelFill(fillUntil) },
+                        appleMusicStyle = dock.panelBlurApple,
                     )
                 }
                 Box(
