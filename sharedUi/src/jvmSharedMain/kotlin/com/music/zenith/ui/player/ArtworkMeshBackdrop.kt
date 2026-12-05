@@ -652,6 +652,10 @@ private class SeamAlignedBlurPainter(
     private val seam: () -> Float,
     private val highQuality: Boolean = false,
 ) : androidx.compose.ui.graphics.painter.Painter() {
+    private val bottomEdgeColor: Color by lazy {
+        if (!highQuality) Color.Transparent else sampleBottomEdgeColor(image)
+    }
+
     override val intrinsicSize: androidx.compose.ui.geometry.Size =
         androidx.compose.ui.geometry.Size.Unspecified
 
@@ -675,35 +679,15 @@ private class SeamAlignedBlurPainter(
             filterQuality = if (highQuality) FilterQuality.High else FilterQuality.Low,
         )
         if (highQuality && seamY <= 1f) {
-            val edgeSrcY = (srcY + srcH * 0.82f).roundToInt().coerceIn(0, image.height - 1)
-            val edgeSrcH = (srcY + srcH - edgeSrcY).coerceAtLeast(1)
-            val blendStart = h * 0.36f
-            val blendEnd = h * 0.58f
-            val steps = 24
-            val stepH = (blendEnd - blendStart) / steps
-            for (i in 0 until steps) {
-                val t = (i + 1).toFloat() / steps
-                val smooth = t * t * (3f - 2f * t)
-                val topY = (blendStart + i * stepH).roundToInt()
-                val nextY = (blendStart + (i + 1) * stepH).roundToInt()
-                drawImage(
-                    image = image,
-                    srcOffset = IntOffset(srcX, edgeSrcY),
-                    srcSize = IntSize(srcW, edgeSrcH),
-                    dstOffset = IntOffset(0, topY),
-                    dstSize = IntSize(w.roundToInt(), (nextY - topY).coerceAtLeast(1)),
-                    alpha = smooth,
-                    filterQuality = FilterQuality.High,
-                )
-            }
-            val solidTop = blendEnd.roundToInt()
-            drawImage(
-                image = image,
-                srcOffset = IntOffset(srcX, edgeSrcY),
-                srcSize = IntSize(srcW, edgeSrcH),
-                dstOffset = IntOffset(0, solidTop),
-                dstSize = IntSize(w.roundToInt(), (h.roundToInt() - solidTop).coerceAtLeast(1)),
-                filterQuality = FilterQuality.High,
+            val edgeColor = bottomEdgeColor
+            drawRect(
+                brush = Brush.verticalGradient(
+                    0f to Color.Transparent,
+                    0.34f to Color.Transparent,
+                    0.50f to edgeColor.copy(alpha = 0.72f),
+                    0.62f to edgeColor.copy(alpha = 0.94f),
+                    1f to edgeColor,
+                ),
             )
         }
         if (seamY > 1f && seamY < h - 1f) {
@@ -764,6 +748,35 @@ private const val LIVE_BLUR_GAP_MS = 1_000L
 /** The shortest fade between two live frames. */
 private const val LIVE_FADE_MIN_MS = 80
 private const val FULL_BLUR_PASSES = 3
+private fun sampleBottomEdgeColor(image: ImageBitmap): Color {
+    val w = image.width
+    val h = image.height
+    if (w <= 0 || h <= 0) return FallbackBackdrop
+    val pixels = image.argbPixels()
+    val startY = (h * 0.92f).roundToInt().coerceIn(0, h - 1)
+    var rSum = 0L
+    var gSum = 0L
+    var bSum = 0L
+    var count = 0L
+    for (y in startY until h) {
+        val row = y * w
+        for (x in 0 until w) {
+            val c = pixels[row + x]
+            rSum += (c ushr 16) and 0xFF
+            gSum += (c ushr 8) and 0xFF
+            bSum += c and 0xFF
+            count++
+        }
+    }
+    if (count == 0L) return FallbackBackdrop
+    // Sedikit digelapkan seperti overlay LyricsBackgroundLayerView Apple Music
+    // agar teks putih dan kontrol di bawah tetap kontras dan pekat.
+    val r = ((rSum / count) * 0.72f).roundToInt().coerceIn(0, 255)
+    val g = ((gSum / count) * 0.72f).roundToInt().coerceIn(0, 255)
+    val b = ((bSum / count) * 0.78f).roundToInt().coerceIn(0, 255)
+    return Color(r, g, b)
+}
+
 private const val APPLE_MUSIC_BLUR_PASSES = 3
 private const val APPLE_MUSIC_BLUR_SATURATION = 1.05f
 
