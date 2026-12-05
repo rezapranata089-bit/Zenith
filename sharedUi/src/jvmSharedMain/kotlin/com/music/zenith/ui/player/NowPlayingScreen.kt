@@ -12,6 +12,7 @@ import com.music.zenith.sharedui.resources.*
 
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.toPixelMap
 import com.music.zenith.ui.components.TrackTextSwitch
 import com.music.zenith.ui.components.VideoThumbnails
 import androidx.compose.animation.AnimatedVisibility
@@ -117,6 +118,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.inset
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.animation.core.snap
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.BlendMode
@@ -3437,6 +3439,32 @@ fun NowPlayingScreen(
                         animationSpec = tween(durationMillis = 300),
                         label = "canvasExtension",
                     )
+                    // Warna rata-rata strip bawah (1/8) sesudah digelapkan, seperti L0.a.
+                    val extensionTint = remember(fullArtworkBlurImage) {
+                        val source = fullArtworkBlurImage ?: return@remember Color.Black
+                        val stripHeight = (source.height / 8).coerceAtLeast(2).coerceAtMost(source.height)
+                        val pixels = source.toPixelMap(
+                            startY = source.height - stripHeight,
+                            height = stripHeight,
+                        )
+                        var red = 0f
+                        var green = 0f
+                        var blue = 0f
+                        for (x in 0 until pixels.width) {
+                            for (y in 0 until pixels.height) {
+                                val color = pixels[x, y]
+                                red += color.red
+                                green += color.green
+                                blue += color.blue
+                            }
+                        }
+                        val count = (pixels.width * pixels.height).coerceAtLeast(1)
+                        fun shade(value: Float): Float {
+                            val darkened = value / count * (1f - 0x59 / 255f)
+                            return darkened + (1f - darkened) * (0x0A / 255f)
+                        }
+                        Color(shade(red), shade(green), shade(blue))
+                    }
                     Box(
                         Modifier
                             .fillMaxSize()
@@ -3452,43 +3480,83 @@ fun NowPlayingScreen(
                                 val left = if (dragging) dockFrame.portalLeft else 0f
                                 val top = if (dragging) dockFrame.portalTop else 0f
                                 val width = if (dragging) dockFrame.sleeve.width else size.width
+                                val bottom = if (dragging) top + dockFrame.sleeve.height else size.height
                                 val restHeight = if (canvasAspect > 0f && canvasAspect < 1f) {
                                     size.width / canvasAspect
                                 } else {
                                     (stillBottomPx().takeIf { it > 0f } ?: heroHeight.toPx()) +
                                         CanvasFadeTuning.offset().coerceAtLeast(0f).dp.toPx()
                                 }
-                                val coverHeight = restHeight * width / playerBounds.width
-                                // Sumbu cermin di awal pudar cover, supaya tidak ada garis.
-                                val overlap = coverHeight * stillFadeFraction() *
-                                    CanvasFadeTuning.effectiveHeight()
-                                val axis = top + coverHeight - overlap.coerceIn(0f, coverHeight * 0.5f)
-                                val imageHeight = width * image.height / image.width.toFloat()
-                                scale(1f, -1f, Offset(left + width / 2f, axis)) {
-                                    drawImage(
-                                        image = image,
-                                        dstOffset = IntOffset(
-                                            left.roundToInt(),
-                                            (axis - imageHeight).roundToInt(),
+                                val coverBottom = top + restHeight * width / playerBounds.width
+                                // player_motion_barrier_margin = -150dp
+                                val overlap = minOf(150.dp.toPx(), (coverBottom - top) * 0.5f)
+                                val start = coverBottom - overlap
+                                if (bottom - start < 1f || width < 1f) return@drawBehind
+
+                                // motion_blur: strip 1/8 terbawah, dicerminkan, lebar 1.25x.
+                                val stripHeight = (image.height / 8).coerceAtLeast(2)
+                                    .coerceAtMost(image.height)
+                                val blurWidth = width * 1.25f
+                                val blurLeft = left - width * 0.125f
+                                clipRect(left, start, left + width, bottom) {
+                                    scale(1f, -1f, Offset(left + width / 2f, (start + bottom) / 2f)) {
+                                        drawImage(
+                                            image = image,
+                                            srcOffset = IntOffset(0, image.height - stripHeight),
+                                            srcSize = IntSize(image.width, stripHeight),
+                                            dstOffset = IntOffset(blurLeft.roundToInt(), start.roundToInt()),
+                                            dstSize = IntSize(
+                                                blurWidth.roundToInt().coerceAtLeast(1),
+                                                (bottom - start).roundToInt().coerceAtLeast(1),
+                                            ),
+                                            colorFilter = androidx.compose.ui.graphics.ColorFilter.colorMatrix(
+                                                androidx.compose.ui.graphics.ColorMatrix().apply {
+                                                    setToSaturation(1.4f)
+                                                },
+                                            ),
+                                            filterQuality = FilterQuality.High,
+                                        )
+                                    }
+                                    drawRect(Color(0x59000000))
+                                    drawRect(Color(0x0AFFFFFF))
+                                }
+
+                                // Tepi atas sambungan muncul halus mengikuti busur.
+                                val sagitta = overlap / 2f
+                                val columns = 48
+                                for (column in 0 until columns) {
+                                    val x0 = (left + width * column / columns).roundToInt().toFloat()
+                                    val x1 = (left + width * (column + 1) / columns).roundToInt().toFloat()
+                                    val u = (column + 0.5f) / columns * 2f - 1f
+                                    val fadeTop = start + sagitta * u * u
+                                    drawRect(
+                                        brush = Brush.verticalGradient(
+                                            0f to Color.Transparent,
+                                            1f to Color.Black,
+                                            startY = fadeTop,
+                                            endY = fadeTop + sagitta,
                                         ),
-                                        dstSize = IntSize(
-                                            width.roundToInt().coerceAtLeast(1),
-                                            imageHeight.roundToInt().coerceAtLeast(1),
-                                        ),
-                                        filterQuality = FilterQuality.High,
+                                        topLeft = Offset(x0, start),
+                                        size = Size(x1 - x0, bottom - start),
+                                        blendMode = BlendMode.DstIn,
                                     )
                                 }
-                                // Ujung bawah sambungan melebur ke latar bersama.
-                                drawRect(
-                                    brush = Brush.verticalGradient(
-                                        0f to Color.Black,
-                                        0.4f to Color.Black,
-                                        1f to Color.Transparent,
-                                        startY = axis,
-                                        endY = axis + imageHeight * 0.85f,
-                                    ),
-                                    blendMode = BlendMode.DstIn,
-                                )
+
+                                // motion_color_gradient_overlay: mulai di batas bawah video.
+                                if (bottom - coverBottom >= 1f) {
+                                    drawRect(
+                                        brush = Brush.verticalGradient(
+                                            0f to Color.Transparent,
+                                            0.7f to extensionTint.copy(alpha = 204f / 255f),
+                                            0.9f to extensionTint.copy(alpha = 242f / 255f),
+                                            1f to extensionTint,
+                                            startY = coverBottom,
+                                            endY = coverBottom + (bottom - coverBottom) * 0.4f,
+                                        ),
+                                        topLeft = Offset(left, coverBottom),
+                                        size = Size(width, bottom - coverBottom),
+                                    )
+                                }
                             },
                     )
                 }
