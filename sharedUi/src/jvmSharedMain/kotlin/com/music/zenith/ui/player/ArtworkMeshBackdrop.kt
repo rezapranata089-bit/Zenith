@@ -683,9 +683,9 @@ private class SeamAlignedBlurPainter(
             drawRect(
                 brush = Brush.verticalGradient(
                     0f to Color.Transparent,
-                    0.34f to Color.Transparent,
-                    0.50f to edgeColor.copy(alpha = 0.72f),
-                    0.62f to edgeColor.copy(alpha = 0.94f),
+                    0.40f to Color.Transparent,
+                    0.54f to edgeColor.copy(alpha = 0.75f),
+                    0.66f to edgeColor.copy(alpha = 0.96f),
                     1f to edgeColor,
                 ),
             )
@@ -731,9 +731,10 @@ private val FullArtworkScrim = Brush.verticalGradient(
 )
 
 private val AppleMusicArtworkScrim = Brush.verticalGradient(
-    0f to Color.Black.copy(alpha = 0.20f),
-    0.55f to Color.Black.copy(alpha = 0.42f),
-    1f to Color.Black.copy(alpha = 0.62f),
+    0f to Color.Transparent,
+    0.45f to Color.Black.copy(alpha = 0.04f),
+    0.75f to Color.Black.copy(alpha = 0.12f),
+    1f to Color.Black.copy(alpha = 0.20f),
 )
 
 /** Drawn only until an artwork has been read — never a colour anyone chose. */
@@ -769,11 +770,9 @@ private fun sampleBottomEdgeColor(image: ImageBitmap): Color {
         }
     }
     if (count == 0L) return FallbackBackdrop
-    // Sedikit digelapkan seperti overlay LyricsBackgroundLayerView Apple Music
-    // agar teks putih dan kontrol di bawah tetap kontras dan pekat.
-    val r = ((rSum / count) * 0.72f).roundToInt().coerceIn(0, 255)
-    val g = ((gSum / count) * 0.72f).roundToInt().coerceIn(0, 255)
-    val b = ((bSum / count) * 0.78f).roundToInt().coerceIn(0, 255)
+    val r = (rSum / count).toInt().coerceIn(0, 255)
+    val g = (gSum / count).toInt().coerceIn(0, 255)
+    val b = (bSum / count).toInt().coerceIn(0, 255)
     return Color(r, g, b)
 }
 
