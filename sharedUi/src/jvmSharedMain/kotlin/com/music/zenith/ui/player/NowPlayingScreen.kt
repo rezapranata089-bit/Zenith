@@ -4533,14 +4533,19 @@ fun NowPlayingScreen(
                             val share = bannerShare()
                             if (share == 0f) return card
                             val banner = with(density) {
+                                val dockPackageHeight = if (docking() && (heroMode || share > 0f) && p() <= 0f && playerBounds.height > 0) {
+                                    playerBounds.height.toFloat()
+                                } else {
+                                    (stillBottomPx().takeIf { it > 0f } ?: heroHeight.roundToPx().toFloat()) +
+                                        CanvasFadeTuning.offset().coerceAtLeast(0f).dp.toPx()
+                                }
                                 Rect(
                                     offset = Offset(-(playerBounds.width - boxWidthPx) / 2f, bannerTopPx.toFloat()),
                                     // A portrait clip's still is as tall as the clip
                                     // is, from the same top edge.
                                     size = Size(
                                         playerBounds.width.toFloat(),
-                                        (stillBottomPx().takeIf { it > 0f } ?: heroHeight.roundToPx().toFloat()) +
-                                            CanvasFadeTuning.offset().coerceAtLeast(0f).dp.toPx(),
+                                        dockPackageHeight,
                                     ),
                                 )
                             }
@@ -4978,6 +4983,28 @@ fun NowPlayingScreen(
                                             fadeFraction = stillFadeFraction(),
                                             shown = shown,
                                         )
+                                    }
+                                    val fullBleedFlight = heroMode || bannerShare() > 0f
+                                    if (docking() && fullBleedFlight && p() <= 0f) {
+                                        currentFullArtworkBlurImage.value?.let { blurImg ->
+                                            val scale = maxOf(size.width / blurImg.width, size.height / blurImg.height)
+                                            val srcW = (size.width / scale).roundToInt().coerceIn(1, blurImg.width)
+                                            val srcH = (size.height / scale).roundToInt().coerceIn(1, blurImg.height)
+                                            val srcX = (blurImg.width - srcW) / 2
+                                            val srcY = (blurImg.height - srcH) / 2
+                                            drawImage(
+                                                image = blurImg,
+                                                srcOffset = IntOffset(srcX, srcY),
+                                                srcSize = IntSize(srcW, srcH),
+                                                dstOffset = IntOffset.Zero,
+                                                dstSize = IntSize(
+                                                    size.width.roundToInt().coerceAtLeast(1),
+                                                    size.height.roundToInt().coerceAtLeast(1),
+                                                ),
+                                                filterQuality = FilterQuality.High,
+                                                blendMode = BlendMode.DstOver,
+                                            )
+                                        }
                                     }
                                 },
                         ) {
