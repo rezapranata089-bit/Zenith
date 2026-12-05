@@ -266,29 +266,9 @@ fun FullArtworkBlurBackdrop(
                     .graphicsLayer { alpha = clipOverlayAlpha().coerceIn(0f, 1f) },
             )
         }
-        val backdropMotion = rememberInfiniteTransition(label = "appleMusicBackdropMotion")
-        val rotLayer1 by backdropMotion.animateFloat(
-            initialValue = 0f,
-            targetValue = 360f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 120_000, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart,
-            ),
-            label = "backdropRot1",
-        )
-        val rotLayer2 by backdropMotion.animateFloat(
-            initialValue = 360f,
-            targetValue = 0f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 90_000, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart,
-            ),
-            label = "backdropRot2",
-        )
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .clipToBounds()
                 .graphicsLayer {
                     alpha = if (outgoing != null) progress().coerceIn(0f, 1f) else 1f
                 },
@@ -338,40 +318,22 @@ fun FullArtworkBlurBackdrop(
                 incoming = null
             }
             base?.let { bitmap ->
-                if (seam() <= 1f) {
-                    RotatingBlurLayers(
-                        bitmap = bitmap,
-                        rot1 = { rotLayer1 },
-                        rot2 = { rotLayer2 },
-                        alpha = { 1f },
-                    )
-                } else {
-                    val painter = remember(bitmap, seam) { SeamAlignedBlurPainter(bitmap, seam) }
-                    Image(
-                        painter = painter,
-                        contentDescription = null,
-                        contentScale = ContentScale.FillBounds,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
+                val painter = remember(bitmap, seam) { SeamAlignedBlurPainter(bitmap, seam) }
+                Image(
+                    painter = painter,
+                    contentDescription = null,
+                    contentScale = ContentScale.FillBounds,
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
             incoming?.let { bitmap ->
-                if (seam() <= 1f) {
-                    RotatingBlurLayers(
-                        bitmap = bitmap,
-                        rot1 = { rotLayer1 },
-                        rot2 = { rotLayer2 },
-                        alpha = { incomingAlpha.value },
-                    )
-                } else {
-                    val painter = remember(bitmap, seam) { SeamAlignedBlurPainter(bitmap, seam) }
-                    Image(
-                        painter = painter,
-                        contentDescription = null,
-                        contentScale = ContentScale.FillBounds,
-                        modifier = Modifier.fillMaxSize().graphicsLayer { alpha = incomingAlpha.value },
-                    )
-                }
+                val painter = remember(bitmap, seam) { SeamAlignedBlurPainter(bitmap, seam) }
+                Image(
+                    painter = painter,
+                    contentDescription = null,
+                    contentScale = ContentScale.FillBounds,
+                    modifier = Modifier.fillMaxSize().graphicsLayer { alpha = incomingAlpha.value },
+                )
             }
         }
 
@@ -726,9 +688,9 @@ private class SeamAlignedBlurPainter(
 
 /** The shade over the blurred cover, deepening toward the controls at the foot. */
 private val FullArtworkScrim = Brush.verticalGradient(
-    0f to Color.Black.copy(alpha = 0.16f),
-    0.55f to Color.Black.copy(alpha = 0.28f),
-    1f to Color.Black.copy(alpha = 0.44f),
+    0f to Color.Black.copy(alpha = 0.20f),
+    0.55f to Color.Black.copy(alpha = 0.42f),
+    1f to Color.Black.copy(alpha = 0.62f),
 )
 
 /** Drawn only until an artwork has been read — never a colour anyone chose. */
@@ -741,52 +703,9 @@ private const val FULL_BLUR_SOURCE_PX = 128
 private const val LIVE_BLUR_GAP_MS = 1_000L
 
 /** The shortest fade between two live frames. */
-@Composable
-private fun RotatingBlurLayers(
-    bitmap: ImageBitmap,
-    rot1: () -> Float,
-    rot2: () -> Float,
-    alpha: () -> Float,
-) {
-    Canvas(Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha() }) {
-        val w = size.width
-        val h = size.height
-        if (w <= 0f || h <= 0f) return@Canvas
-        val side = kotlin.math.hypot(w.toDouble(), h.toDouble()).toFloat() * 1.15f
-        val dst = IntSize(side.roundToInt(), side.roundToInt())
-        val left = ((w - side) / 2f).roundToInt()
-        val top = ((h - side) / 2f).roundToInt()
-        val src = IntSize(bitmap.width, bitmap.height)
-        val center = Offset(w / 2f, h / 2f)
-
-        withTransform({ rotate(rot1(), pivot = center) }) {
-            drawImage(
-                image = bitmap,
-                srcSize = src,
-                dstOffset = IntOffset(left, top),
-                dstSize = dst,
-                filterQuality = FilterQuality.High,
-            )
-        }
-        withTransform({
-            translate(w * 0.06f, -h * 0.05f)
-            rotate(rot2(), pivot = center)
-        }) {
-            drawImage(
-                image = bitmap,
-                srcSize = src,
-                dstOffset = IntOffset(left, top),
-                dstSize = dst,
-                alpha = 0.45f,
-                filterQuality = FilterQuality.High,
-            )
-        }
-    }
-}
-
 private const val LIVE_FADE_MIN_MS = 80
 private const val FULL_BLUR_PASSES = 4
-private const val BLUR_SATURATION_BOOST = 2.0f
+private const val BLUR_SATURATION_BOOST = 1.08f
 
 /** A handful of recent covers; each entry is only 64 KiB at 128x128 ARGB. */
 private val fullBlurCache = object : LinkedHashMap<String, ImageBitmap>(0, 0.75f, true) {
