@@ -2182,7 +2182,6 @@ fun NowPlayingScreen(
     val appleCanvasHero = canvas != null && heroMode && canvas.source != CanvasSource.SPOTIFY &&
         appleMusicBlur && !legacyMesh
     heroClipGeometry.fade = when {
-        appleCanvasHero -> 0f
         clipPortrait -> clipFadeFraction
         else -> HERO_FADE_FRACTION
     }
@@ -3637,17 +3636,7 @@ fun NowPlayingScreen(
                             else smootherStep(p().coerceIn(0f, 1f))
                         }
                         // Fade bawah klip hero menghilang bertahap seiring klip memenuhi layar.
-                        val fadeScale: () -> Float = if (appleCanvasHero) {
-                            // Gaya Apple Music: diam tanpa pudar (sambungan blur yang
-                            // menutup tepi bawah). Begitu drag/collapse mulai, pudar
-                            // naik cepat selagi sambungan memudar, supaya tepi bawah
-                            // tidak pernah flat tanpa blur.
-                            ({
-                                val c = p().coerceIn(0f, 1f)
-                                smootherStep((c / 0.15f).coerceIn(0f, 1f)) *
-                                    (if (growBox) 1f - smootherStep(c) else 1f)
-                            })
-                        } else if (growBox) {
+                        val fadeScale: () -> Float = if (growBox) {
                             ({ 1f - smootherStep(p().coerceIn(0f, 1f)) })
                         } else {
                             ({ 1f })
@@ -3750,14 +3739,11 @@ fun NowPlayingScreen(
                             },
                             onCoverChanged = { canvasCover.floatValue = it },
                             bottomFade = when {
+                                // Gaya Apple Music ikut pudar bawah seperti mode lain: klip,
+                                // frame still, dan sleeve memakai pudar yang sama, jadi tepi
+                                // bawah tidak pernah flat saat salah satunya bergantian tampil.
+                                // Sambungan blur menjadi warna di bawah pudar itu.
                                 clipFullscreen -> 0f
-                                appleCanvasHero -> if (clipFillsPanels) {
-                                    0f
-                                } else if (clipPortrait) {
-                                    clipFadeFraction
-                                } else {
-                                    HERO_FADE_FRACTION
-                                }
                                 growBox -> HERO_FADE_FRACTION
                                 clipPortrait -> clipFadeFraction
                                 clipFillsPanels -> 0f
@@ -5227,20 +5213,15 @@ fun NowPlayingScreen(
                                             style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()),
                                         )
                                     }
-                                    // Gaya Apple Music: diam tanpa pudar (sambungan blur yang
-                                    // menutup tepi bawah), lalu pudar naik cepat begitu cover
-                                    // bergerak, seirama dengan sambungan yang memudar.
-                                    val maskShown = if (appleCanvasHero) {
-                                        shown * smootherStep((p() / 0.15f).coerceIn(0f, 1f))
-                                    } else {
-                                        shown
-                                    }
-                                    if (maskShown > 0f) {
+                                    if (shown > 0f) {
                                         // Mask yang sama dengan klip hidup (CanvasFadeTuning).
+                                        // Selalu aktif, termasuk gaya Apple Music: sleeve berada
+                                        // di atas sambungan blur, jadi tanpa pudar tepinya flat
+                                        // selama frame still menggantikan klip.
                                         drawTunedFadeMask(
                                             endY = dockCoverHeight(size.width, size.height),
                                             fadeFraction = stillFadeFraction(),
-                                            shown = maskShown,
+                                            shown = shown,
                                         )
                                     }
                                     // Tidak ada blur kedua di sini: bagian yang dipudarkan
