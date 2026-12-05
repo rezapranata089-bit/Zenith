@@ -1026,8 +1026,13 @@ private fun SlidingPlayerDeck(
  * dan hasil R8-nya ditolak verifier ART (VerifyError). Jangan dijadikan inline.
  */
 @Composable
-private fun BoxScope.PlayerBoxSlice(content: @Composable BoxScope.() -> Unit) {
-    content()
+private fun BoxScope.PlayerBoxSlice(
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    Box(modifier = modifier.fillMaxSize()) {
+        content()
+    }
 }
 
 /**
@@ -2676,7 +2681,7 @@ fun NowPlayingScreen(
 
     // The player's own end of the docking, for whichever shape it takes: where
     // it sits on screen, the fade, and the artwork drawn over that fade.
-    val dockHost: Modifier = Modifier
+    val dockHostBase: Modifier = Modifier
         .then(
             if (dock != null) {
                 Modifier.onGloballyPositioned { coordinates ->
@@ -2736,13 +2741,10 @@ fun NowPlayingScreen(
 
             }
         }
-        // Never quite zero while docking. A layer at alpha 0 is skipped
-        // outright, children and all — and the sleeve records itself for
-        // the draw above from inside it, so for the last stretch of the
-        // way home the cover went on being drawn from a stale recording,
-        // bigger and higher than the bar's. One step of 255 is nothing to
-        // look at and keeps the subtree drawing.
-        .graphicsLayer { alpha = if (docking()) dockFade().coerceAtLeast(DOCK_FADE_FLOOR) else 1f }
+    val dockUiFadeModifier = Modifier.graphicsLayer {
+        alpha = if (docking()) dockFade().coerceAtLeast(DOCK_FADE_FLOOR) else 1f
+    }
+    val dockHost: Modifier = dockHostBase.then(dockUiFadeModifier)
 
     // Every secondary line and glyph in the player — artist, timestamps,
     // quality badge, the lyrics/output/queue row — reads this rather than a
@@ -3225,11 +3227,14 @@ fun NowPlayingScreen(
                 )
             }
         } else {
+            val backdropDockFadeModifier = Modifier.graphicsLayer {
+                alpha = if (docking()) (dockT() / 0.12f).coerceIn(DOCK_FADE_FLOOR, 1f) else 1f
+            }
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .onSizeChanged { playerBounds = it }
-                    .then(dockHost)
+                    .then(dockHostBase)
                     .background(
                         if (fullArtworkBlurImage == null || legacyMesh) Color.Black else Color.Transparent,
                     ),
@@ -3411,17 +3416,17 @@ fun NowPlayingScreen(
                         } else {
                             canvasPanelFrame ?: fullArtworkSourceImage
                         },
-                        modifier = Modifier.graphicsLayer { alpha = canvasMeshAlpha },
+                        modifier = backdropDockFadeModifier.graphicsLayer { alpha = canvasMeshAlpha },
                         appleMusicStyle = appleMusicBlur,
                     )
                 }
                 fullArtworkBlurContent(
-                    Modifier.graphicsLayer { alpha = fullArtworkBackdropAlpha },
+                    backdropDockFadeModifier.graphicsLayer { alpha = fullArtworkBackdropAlpha },
                 )
 
                 // Mount once, behind the controls. A known portrait aspect changes the
                 // invisible view to full-player bounds before its first frame is shown.
-                PlayerBoxSlice {
+                PlayerBoxSlice(modifier = dockUiFadeModifier) {
                 if (heroMode && heroHeight > 0.dp) {
                     heroClipMounted?.let { clip ->
                         val stillStart = remember(clip.url) { stillAtMount() }
@@ -3929,7 +3934,7 @@ fun NowPlayingScreen(
                     )
                 }
 
-                PlayerBoxSlice {
+                PlayerBoxSlice(modifier = dockUiFadeModifier) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -4629,7 +4634,8 @@ fun NowPlayingScreen(
                             // masih tumbuh dari pill. Cover hanya diangkat sebesar bagian yang
                             // melewati tepi bawah (0 di mini player dan di posisi akhir), jadi
                             // jalurnya tetap mulus dan mendarat pas di tujuan.
-                            val kept = if (dock == null || heroMode || playerBounds.height <= 0) {
+                            val fullBleedFlight = heroMode || bannerShare() > 0f
+                            val kept = if (dock == null || fullBleedFlight || playerBounds.height <= 0) {
                                 rect
                             } else {
                                 val panel = dock.panelBounds(
@@ -4645,7 +4651,7 @@ fun NowPlayingScreen(
                             // panel's top edge while the panel opens, so it sits neither on the
                             // top nor on the left. Eased in off the mini player's cover and out
                             // again before landing, so it still arrives exactly on its place.
-                            val topMargin = if (dock == null || heroMode || playerBounds.height <= 0) {
+                            val topMargin = if (dock == null || fullBleedFlight || playerBounds.height <= 0) {
                                 0f
                             } else {
                                 val panel = dock.panelBounds(
@@ -4684,14 +4690,15 @@ fun NowPlayingScreen(
                             // tujuan ini, jadi geraknya satu arah: tidak melewati tepi atas
                             // panel, tidak berhenti di layar lalu turun saat sheet menyusul.
                             val open = dockT()
-                            val base = if (heroMode) dockFlyEase(open) else dockCardEase(open)
+                            val fullBleedFlight = heroMode || bannerShare() > 0f
+                            val base = if (fullBleedFlight) dockFlyEase(open) else dockCardEase(open)
                             val ease = base + (dockEaseThumb(open) - base) * p()
                             // Both card and canvas move in panel-local coordinates from mini to
                             // target, rising together with the sheet so the bottom backdrop stays
                             // directly connected below the cover like Apple Music.
                             val target = rect
                             val pillTravel = dock?.travel() ?: 0f
-                            val riding = if (heroMode || pillTravel <= 0f) 0f else
+                            val riding = if (fullBleedFlight || pillTravel <= 0f) 0f else
                                 (dockFrame.offset - pillTravel).coerceAtMost(0f) * (1f - p())
                             val start = mini.translate(0f, riding)
                             // Vertical position leads the size a little, so the cover climbs
