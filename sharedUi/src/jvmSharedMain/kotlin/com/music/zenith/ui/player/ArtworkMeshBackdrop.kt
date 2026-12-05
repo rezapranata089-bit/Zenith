@@ -240,8 +240,8 @@ private fun rememberAppleMusicMotionFrame(
         }
         if (viewWidthPx <= 0 || viewHeightPx <= 0 || src.width < 2 || src.height < 2) return@LaunchedEffect
 
-        // Match Apple Music's ~24x downscale with 1.3x overscan border.
-        val bw = ((viewWidthPx * MOTION_OVERSCAN) / MOTION_DOWNSCALE).roundToInt().coerceIn(48, 128)
+        // Match Apple Music's 24x downscale with 1.3x overscan border.
+        val bw = ((viewWidthPx * MOTION_OVERSCAN) / MOTION_DOWNSCALE).roundToInt().coerceIn(48, 96)
         val bh = ((viewHeightPx * MOTION_OVERSCAN) / MOTION_DOWNSCALE).roundToInt().coerceIn(48, 160)
         val cropW = (bw / MOTION_OVERSCAN).roundToInt().coerceIn(1, bw)
         val cropH = (bh / MOTION_OVERSCAN).roundToInt().coerceIn(1, bh)
@@ -270,7 +270,8 @@ private fun rememberAppleMusicMotionFrame(
         val pixels = IntArray(bw * bh)
         val scratch = IntArray(bw * bh)
         val cropped = IntArray(cropW * cropH)
-        val blurRadius = (minOf(bw, bh) / 4).coerceAtLeast(6)
+        // Match Apple Music's Toolkit.blur(..., 25) on ~59x127 downscaled canvas.
+        val blurRadius = (minOf(bw, bh) * 0.42f).roundToInt().coerceAtLeast(12)
         val startMs = System.nanoTime() / 1_000_000L
 
         while (isActive) {
@@ -561,9 +562,10 @@ fun FullArtworkBlurBackdrop(
                 base = next
                 incoming = null
             }
+            val useEdgeRamp = appleMusicStyle && motionFrame == null
             base?.let { bitmap ->
-                val painter = remember(bitmap, seam, appleMusicStyle) {
-                    SeamAlignedBlurPainter(bitmap, seam, highQuality = appleMusicStyle)
+                val painter = remember(bitmap, seam, appleMusicStyle, useEdgeRamp) {
+                    SeamAlignedBlurPainter(bitmap, seam, highQuality = appleMusicStyle, edgeRamp = useEdgeRamp)
                 }
                 Image(
                     painter = painter,
@@ -573,8 +575,8 @@ fun FullArtworkBlurBackdrop(
                 )
             }
             incoming?.let { bitmap ->
-                val painter = remember(bitmap, seam, appleMusicStyle) {
-                    SeamAlignedBlurPainter(bitmap, seam, highQuality = appleMusicStyle)
+                val painter = remember(bitmap, seam, appleMusicStyle, useEdgeRamp) {
+                    SeamAlignedBlurPainter(bitmap, seam, highQuality = appleMusicStyle, edgeRamp = useEdgeRamp)
                 }
                 Image(
                     painter = painter,
@@ -879,9 +881,10 @@ private class SeamAlignedBlurPainter(
     private val image: ImageBitmap,
     private val seam: () -> Float,
     private val highQuality: Boolean = false,
+    private val edgeRamp: Boolean = highQuality,
 ) : androidx.compose.ui.graphics.painter.Painter() {
     private val bottomEdgeColor: Color by lazy {
-        if (!highQuality) Color.Transparent else sampleBottomEdgeColor(image)
+        if (!edgeRamp) Color.Transparent else sampleBottomEdgeColor(image)
     }
 
     override val intrinsicSize: androidx.compose.ui.geometry.Size =
@@ -906,7 +909,7 @@ private class SeamAlignedBlurPainter(
             dstSize = IntSize(w.roundToInt(), coverH.roundToInt().coerceAtLeast(1)),
             filterQuality = if (highQuality) FilterQuality.High else FilterQuality.Low,
         )
-        if (highQuality && seamY <= 1f) {
+        if (edgeRamp && seamY <= 1f) {
             // Implementasi Apple Music L0$b + L0$c:
             // Busur RadialGradient (sagitta) untuk lengkungan kanan-kiri + Bitmap scale 1.25x,
             // lalu diramp menggunakan stop [0, 0.4, 0.7, 0.9] dengan warna tepi bawah cover.
@@ -1020,7 +1023,7 @@ private const val FULL_BLUR_PASSES = 3
 
 /** Apple Music `LyricsBackgroundLayerView` motion blur constants. */
 private const val MOTION_OVERSCAN = 1.3f
-private const val MOTION_DOWNSCALE = 20f
+private const val MOTION_DOWNSCALE = 24f
 private const val MOTION_SATURATION = 2.5f
 private const val MOTION_FRAME_DELAY_MS = 42L
 
