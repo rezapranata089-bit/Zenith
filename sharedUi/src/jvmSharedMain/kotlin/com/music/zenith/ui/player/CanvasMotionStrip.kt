@@ -19,47 +19,48 @@ internal fun buildMotionStrip(source: ImageBitmap?): MotionStrip? {
     val h = source.height
     val pixels = source.argbPixels()
     val rows = (h / 8).coerceAtLeast(2).coerceAtMost(h)
-    val outW = minOf(w, 24)
-    val outH = minOf(rows, 6)
-    val top = h - rows
-    var current = IntArray(outW * outH)
+    val top = (h - rows).toFloat()
+    // Seperti L0.a: strip 1/8 bawah dari bitmap ~viewW/8 x viewH/16 (sekitar 140x18).
+    val outW = STRIP_W
+    val outH = STRIP_H
+    val current = IntArray(outW * outH)
     for (oy in 0 until outH) {
-        val y0 = top + oy * rows / outH
-        val y1 = (top + (oy + 1) * rows / outH).coerceIn(y0 + 1, h)
+        val sy = (top + (oy + 0.5f) / outH * rows - 0.5f).coerceIn(top, (h - 1).toFloat())
+        val y0 = sy.toInt()
+        val y1 = (y0 + 1).coerceAtMost(h - 1)
+        val fy = sy - y0
         for (ox in 0 until outW) {
-            val x0 = ox * w / outW
-            val x1 = ((ox + 1) * w / outW).coerceIn(x0 + 1, w)
-            var r = 0
-            var g = 0
-            var b = 0
-            var n = 0
-            for (y in y0 until y1) {
-                for (x in x0 until x1) {
-                    val c = pixels[y * w + x]
-                    r += (c shr 16) and 0xFF
-                    g += (c shr 8) and 0xFF
-                    b += c and 0xFF
-                    n++
-                }
+            val sx = ((ox + 0.5f) / outW * w - 0.5f).coerceIn(0f, (w - 1).toFloat())
+            val x0 = sx.toInt()
+            val x1 = (x0 + 1).coerceAtMost(w - 1)
+            val fx = sx - x0
+            fun ch(shift: Int): Int {
+                val a = ((pixels[y0 * w + x0] shr shift) and 0xFF) * (1f - fx) +
+                    ((pixels[y0 * w + x1] shr shift) and 0xFF) * fx
+                val b = ((pixels[y1 * w + x0] shr shift) and 0xFF) * (1f - fx) +
+                    ((pixels[y1 * w + x1] shr shift) and 0xFF) * fx
+                return (a * (1f - fy) + b * fy).toInt().coerceIn(0, 255)
             }
-            n = n.coerceAtLeast(1)
-            current[oy * outW + ox] = (0xFF shl 24) or ((r / n) shl 16) or ((g / n) shl 8) or (b / n)
+            current[oy * outW + ox] = packRgb(ch(16), ch(8), ch(0))
         }
     }
-    var scratch = IntArray(current.size)
-    val radiusX = (outW / 6).coerceAtLeast(2)
-    val radiusY = 1
+    val scratch = IntArray(current.size)
     repeat(3) {
-        stripBlurPass(current, scratch, outW, outH, radiusX, horizontal = true)
-        stripBlurPass(scratch, current, outW, outH, radiusY, horizontal = false)
+        stripBlurPass(current, scratch, outW, outH, STRIP_BLUR_RADIUS, horizontal = true)
+        stripBlurPass(scratch, current, outW, outH, STRIP_BLUR_RADIUS, horizontal = false)
     }
     var red = 0f
     var green = 0f
     var blue = 0f
     for (c in current) {
-        red += ((c shr 16) and 0xFF) / 255f
-        green += ((c shr 8) and 0xFF) / 255f
-        blue += (c and 0xFF) / 255f
+        val r = ((c shr 16) and 0xFF).toFloat()
+        val g = ((c shr 8) and 0xFF).toFloat()
+        val b = (c and 0xFF).toFloat()
+        // Tint dihitung setelah saturasi 1.4, seperti paint L0.c di L0.a.
+        val lum = 0.213f * r + 0.715f * g + 0.072f * b
+        red += (lum + (r - lum) * 1.4f).coerceIn(0f, 255f) / 255f
+        green += (lum + (g - lum) * 1.4f).coerceIn(0f, 255f) / 255f
+        blue += (lum + (b - lum) * 1.4f).coerceIn(0f, 255f) / 255f
     }
     val count = current.size.coerceAtLeast(1)
     fun shade(value: Float): Float {
@@ -71,6 +72,14 @@ internal fun buildMotionStrip(source: ImageBitmap?): MotionStrip? {
         tint = Color(shade(red), shade(green), shade(blue)),
     )
 }
+
+private fun packRgb(r: Int, g: Int, b: Int): Int = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+
+private const val STRIP_W = 140
+private const val STRIP_H = 18
+
+/** Setara RenderScript blur radius 25: tiga pass box radius 10 (sigma sekitar 10). */
+private const val STRIP_BLUR_RADIUS = 10
 
 private fun stripBlurPass(
     src: IntArray,

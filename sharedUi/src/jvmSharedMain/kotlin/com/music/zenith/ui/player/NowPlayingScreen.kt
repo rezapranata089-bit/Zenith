@@ -3558,6 +3558,18 @@ fun NowPlayingScreen(
                                         topLeft = Offset(left, coverBottom),
                                         size = Size(width, bottom - coverBottom),
                                     )
+                                    // motion_legibility_gradient: #171717 @70% (b3), alpha 0 -> 0.2 -> 1.0.
+                                    drawRect(
+                                        brush = Brush.verticalGradient(
+                                            0f to Color.Transparent,
+                                            0.2f to Color(0xFF171717).copy(alpha = 0.7f * 0.2f),
+                                            1f to Color(0xFF171717).copy(alpha = 0.7f),
+                                            startY = coverBottom,
+                                            endY = bottom,
+                                        ),
+                                        topLeft = Offset(left, coverBottom),
+                                        size = Size(width, bottom - coverBottom),
+                                    )
                                 }
                             },
                     )
