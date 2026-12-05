@@ -273,7 +273,7 @@ fun PlayerPanel(
                             .fillMaxWidth()
                             .height(rowHeight)
                             .graphicsLayer {
-                                alpha = (1f - dock.openFraction() / rowUntil).coerceIn(0f, 1f)
+                                alpha = kotlin.math.exp(-300.0 * dock.openFraction().toDouble()).toFloat().coerceIn(0f, 1f)
                             },
                     )
                 }

@@ -705,7 +705,7 @@ private const val PANEL_FRAME_GRAB_ATTEMPTS = 8
 private const val CANVAS_PANEL_DIM = 0.35f
 
 /** How far the static card cover trails the panel's progress while docking; 1 = in step, higher = more gap. */
-private const val DOCK_CARD_LAG = 1.25f
+private const val DOCK_CARD_LAG = 1.0f
 
 /** Share of the dock travel after which a music video's picture fades in over the flying still. */
 private const val VIDEO_HANDOFF_FROM = 0.88f
@@ -2516,9 +2516,11 @@ fun NowPlayingScreen(
         animationSpec = if (dockMoving) tween(90) else tween(durationMillis = 280, delayMillis = 40),
         label = "playerHeaderReveal",
     )
-    // The rest of the player gets out of the way a little ahead of the artwork,
-    // so the cover lands on the bar rather than on a ghost of the player.
-    val dockFade: () -> Float = { ((dockT() - DOCK_FADE_LEAD) / (DOCK_FADE_FULL - DOCK_FADE_LEAD)).coerceIn(0f, 1f) }
+    // Logarithmic fade matching Apple Music's player UI transition curve.
+    val dockFade: () -> Float = {
+        val t = dockT()
+        if (t <= 0f) 0f else kotlin.math.max(0f, (kotlin.math.ln(t.toDouble()) * 0.5 + 1.0).toFloat()).coerceIn(0f, 1f)
+    }
     // Deck Spotify Canvas memudar lebih awal saat player menutup, supaya bar progres
     // dan lirik tidak terpotong keras oleh tepi bawah panel selagi masih solid.
     // Dibaca di graphicsLayer (draw phase), jadi tidak recompose per frame.
@@ -4681,10 +4683,7 @@ fun NowPlayingScreen(
                             // A gentle bow downwards through the middle of the flight, zero at both
                             // ends, so the card cover is not hugging the panel's top edge on its way
                             // yet still lands exactly. Same curve as size and slide, so it stays in step.
-                            val bow = if (heroMode) 0f else {
-                                target.height * 0.10f * 4f * ease * (1f - ease) * (1f - p())
-                            }
-                            val top = start.top + (target.top - start.top) * lifted + bow
+                            val top = start.top + (target.top - start.top) * lifted
                             return Rect(left, top, right, top + height)
                         }
                         // Static card cover: one straight line on screen from the mini

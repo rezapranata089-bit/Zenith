@@ -4,6 +4,10 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -20,6 +24,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -261,9 +266,29 @@ fun FullArtworkBlurBackdrop(
                     .graphicsLayer { alpha = clipOverlayAlpha().coerceIn(0f, 1f) },
             )
         }
+        val backdropMotion = rememberInfiniteTransition(label = "appleMusicBackdropMotion")
+        val rotLayer1 by backdropMotion.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 120_000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "backdropRot1",
+        )
+        val rotLayer2 by backdropMotion.animateFloat(
+            initialValue = 360f,
+            targetValue = 0f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 90_000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "backdropRot2",
+        )
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .clipToBounds()
                 .graphicsLayer {
                     alpha = if (outgoing != null) progress().coerceIn(0f, 1f) else 1f
                 },
@@ -313,22 +338,40 @@ fun FullArtworkBlurBackdrop(
                 incoming = null
             }
             base?.let { bitmap ->
-                val painter = remember(bitmap, seam) { SeamAlignedBlurPainter(bitmap, seam) }
-                Image(
-                    painter = painter,
-                    contentDescription = null,
-                    contentScale = ContentScale.FillBounds,
-                    modifier = Modifier.fillMaxSize(),
-                )
+                if (seam() <= 1f) {
+                    RotatingBlurLayers(
+                        bitmap = bitmap,
+                        rot1 = { rotLayer1 },
+                        rot2 = { rotLayer2 },
+                        alpha = { 1f },
+                    )
+                } else {
+                    val painter = remember(bitmap, seam) { SeamAlignedBlurPainter(bitmap, seam) }
+                    Image(
+                        painter = painter,
+                        contentDescription = null,
+                        contentScale = ContentScale.FillBounds,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             }
             incoming?.let { bitmap ->
-                val painter = remember(bitmap, seam) { SeamAlignedBlurPainter(bitmap, seam) }
-                Image(
-                    painter = painter,
-                    contentDescription = null,
-                    contentScale = ContentScale.FillBounds,
-                    modifier = Modifier.fillMaxSize().graphicsLayer { alpha = incomingAlpha.value },
-                )
+                if (seam() <= 1f) {
+                    RotatingBlurLayers(
+                        bitmap = bitmap,
+                        rot1 = { rotLayer1 },
+                        rot2 = { rotLayer2 },
+                        alpha = { incomingAlpha.value },
+                    )
+                } else {
+                    val painter = remember(bitmap, seam) { SeamAlignedBlurPainter(bitmap, seam) }
+                    Image(
+                        painter = painter,
+                        contentDescription = null,
+                        contentScale = ContentScale.FillBounds,
+                        modifier = Modifier.fillMaxSize().graphicsLayer { alpha = incomingAlpha.value },
+                    )
+                }
             }
         }
 
@@ -646,7 +689,7 @@ private class SeamAlignedBlurPainter(
             srcSize = IntSize(srcW, srcH),
             dstOffset = IntOffset.Zero,
             dstSize = IntSize(w.roundToInt(), coverH.roundToInt().coerceAtLeast(1)),
-            filterQuality = FilterQuality.Low,
+            filterQuality = FilterQuality.High,
         )
         if (seamY > 1f && seamY < h - 1f) {
             // Only the last row or two: the colour below the seam has to be the colour
@@ -698,8 +741,52 @@ private const val FULL_BLUR_SOURCE_PX = 128
 private const val LIVE_BLUR_GAP_MS = 1_000L
 
 /** The shortest fade between two live frames. */
+@Composable
+private fun RotatingBlurLayers(
+    bitmap: ImageBitmap,
+    rot1: () -> Float,
+    rot2: () -> Float,
+    alpha: () -> Float,
+) {
+    Canvas(Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha() }) {
+        val w = size.width
+        val h = size.height
+        if (w <= 0f || h <= 0f) return@Canvas
+        val side = kotlin.math.hypot(w.toDouble(), h.toDouble()).toFloat() * 1.15f
+        val dst = IntSize(side.roundToInt(), side.roundToInt())
+        val left = ((w - side) / 2f).roundToInt()
+        val top = ((h - side) / 2f).roundToInt()
+        val src = IntSize(bitmap.width, bitmap.height)
+        val center = Offset(w / 2f, h / 2f)
+
+        withTransform({ rotate(rot1(), pivot = center) }) {
+            drawImage(
+                image = bitmap,
+                srcSize = src,
+                dstOffset = IntOffset(left, top),
+                dstSize = dst,
+                filterQuality = FilterQuality.High,
+            )
+        }
+        withTransform({
+            translate(w * 0.06f, -h * 0.05f)
+            rotate(rot2(), pivot = center)
+        }) {
+            drawImage(
+                image = bitmap,
+                srcSize = src,
+                dstOffset = IntOffset(left, top),
+                dstSize = dst,
+                alpha = 0.45f,
+                filterQuality = FilterQuality.High,
+            )
+        }
+    }
+}
+
 private const val LIVE_FADE_MIN_MS = 80
-private const val FULL_BLUR_PASSES = 3
+private const val FULL_BLUR_PASSES = 4
+private const val BLUR_SATURATION_BOOST = 2.0f
 
 /** A handful of recent covers; each entry is only 64 KiB at 128x128 ARGB. */
 private val fullBlurCache = object : LinkedHashMap<String, ImageBitmap>(0, 0.75f, true) {
@@ -747,11 +834,22 @@ private fun ImageBitmap.boxBlurred(passes: Int): ImageBitmap {
     if (width < 2 || height < 2) return this
     var source = argbPixels()
     var target = IntArray(source.size)
-    val radius = (minOf(width, height) / 12).coerceAtLeast(2)
+    val radius = (minOf(width, height) / 4).coerceAtLeast(6)
 
     repeat(passes) {
         boxBlurPass(source, target, width, height, radius, horizontal = true)
         boxBlurPass(target, source, width, height, radius, horizontal = false)
+    }
+    for (i in source.indices) {
+        val c = source[i]
+        val r = (c ushr 16) and 0xFF
+        val g = (c ushr 8) and 0xFF
+        val b = c and 0xFF
+        val lum = 0.213f * r + 0.715f * g + 0.072f * b
+        val sr = (lum + (r - lum) * BLUR_SATURATION_BOOST).roundToInt().coerceIn(0, 255)
+        val sg = (lum + (g - lum) * BLUR_SATURATION_BOOST).roundToInt().coerceIn(0, 255)
+        val sb = (lum + (b - lum) * BLUR_SATURATION_BOOST).roundToInt().coerceIn(0, 255)
+        source[i] = argb(sr, sg, sb)
     }
     return imageBitmapOf(source, width, height)
 }
