@@ -3588,7 +3588,8 @@ fun NowPlayingScreen(
                                             ),
                                             colorFilter = androidx.compose.ui.graphics.ColorFilter.colorMatrix(
                                                 androidx.compose.ui.graphics.ColorMatrix().apply {
-                                                    setToSaturation(STRIP_SATURATION)
+                                                    // Saturasi dan overlay sudah dibakar ke strip (buildMotionStrip).
+                                                    setToSaturation(1f)
                                                 },
                                             ),
                                             filterQuality = FilterQuality.High,

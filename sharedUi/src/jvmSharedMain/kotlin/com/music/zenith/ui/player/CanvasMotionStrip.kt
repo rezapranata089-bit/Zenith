@@ -44,35 +44,57 @@ internal fun buildMotionStrip(source: ImageBitmap?): MotionStrip? {
             current[oy * outW + ox] = packRgb(ch(16), ch(8), ch(0))
         }
     }
+    // L0.c: saturasi 1.4 dipasang saat strip digambar ke bitmap kecil, sebelum blur.
+    for (i in current.indices) {
+        val c = current[i]
+        val r = ((c shr 16) and 0xFF).toFloat()
+        val g = ((c shr 8) and 0xFF).toFloat()
+        val b = (c and 0xFF).toFloat()
+        val lum = 0.213f * r + 0.715f * g + 0.072f * b
+        current[i] = packRgb(
+            (lum + (r - lum) * STRIP_SATURATION + 0.5f).toInt().coerceIn(0, 255),
+            (lum + (g - lum) * STRIP_SATURATION + 0.5f).toInt().coerceIn(0, 255),
+            (lum + (b - lum) * STRIP_SATURATION + 0.5f).toInt().coerceIn(0, 255),
+        )
+    }
     val scratch = IntArray(current.size)
     repeat(3) {
         stripBlurPass(current, scratch, outW, outH, STRIP_BLUR_RADIUS, horizontal = true)
         stripBlurPass(scratch, current, outW, outH, STRIP_BLUR_RADIUS, horizontal = false)
     }
+    // L0.a Apple Music: setelah blur, dua warna dilukis ke bitmap strip itu sendiri
+    // (res 0x7f0602b6 = #59000000, lalu 0x7f0602b7 = #0Affffff). Tint gradasi adalah
+    // rata-rata bitmap yang sudah jadi, jadi strip dan tint selalu satu warna dan
+    // tidak ada pita terang di bawah cover.
     var red = 0f
     var green = 0f
     var blue = 0f
-    for (c in current) {
-        val r = ((c shr 16) and 0xFF).toFloat()
-        val g = ((c shr 8) and 0xFF).toFloat()
-        val b = (c and 0xFF).toFloat()
-        // Tint dihitung dengan saturasi yang sama dengan gambar strip (STRIP_SATURATION),
-        // supaya warna dasar sambungan sama dengan tepi cover, tanpa pita yang lebih pekat.
-        val lum = 0.213f * r + 0.715f * g + 0.072f * b
-        red += (lum + (r - lum) * STRIP_SATURATION).coerceIn(0f, 255f) / 255f
-        green += (lum + (g - lum) * STRIP_SATURATION).coerceIn(0f, 255f) / 255f
-        blue += (lum + (b - lum) * STRIP_SATURATION).coerceIn(0f, 255f) / 255f
+    for (i in current.indices) {
+        val c = current[i]
+        var r = ((c shr 16) and 0xFF).toFloat()
+        var g = ((c shr 8) and 0xFF).toFloat()
+        var b = (c and 0xFF).toFloat()
+        val keep = 1f - 0x59 / 255f
+        r *= keep
+        g *= keep
+        b *= keep
+        val lift = 0x0A / 255f
+        r += (255f - r) * lift
+        g += (255f - g) * lift
+        b += (255f - b) * lift
+        current[i] = packRgb(
+            (r + 0.5f).toInt().coerceIn(0, 255),
+            (g + 0.5f).toInt().coerceIn(0, 255),
+            (b + 0.5f).toInt().coerceIn(0, 255),
+        )
+        red += r / 255f
+        green += g / 255f
+        blue += b / 255f
     }
     val count = current.size.coerceAtLeast(1)
-    fun shade(value: Float): Float {
-        // Hanya sedikit lebih gelap dari rata-rata strip (sebelumnya 35%), supaya
-        // sambungan menyatu dengan tepi cover, tidak tampak seperti blok yang lebih gelap.
-        val darkened = value / count * STRIP_TINT_KEEP
-        return darkened + (1f - darkened) * (0x0A / 255f)
-    }
     return MotionStrip(
         image = imageBitmapOf(current, outW, outH),
-        tint = Color(shade(red), shade(green), shade(blue)),
+        tint = Color(red / count, green / count, blue / count),
     )
 }
 
@@ -103,11 +125,8 @@ internal fun blendMotionStrips(from: MotionStrip, to: MotionStrip, t: Float): Mo
     )
 }
 
-/** Saturasi strip sambungan (1 = warna asli cover, tanpa pekat berlebih). */
-internal const val STRIP_SATURATION = 1.0f
-
-/** Bagian terang rata-rata strip yang dipertahankan pada tint dasar sambungan. */
-private const val STRIP_TINT_KEEP = 0.88f
+/** Saturasi strip sambungan, sama dengan ColorMatrix L0.c Apple Music. */
+internal const val STRIP_SATURATION = 1.4f
 
 private const val STRIP_W = 140
 private const val STRIP_H = 18
