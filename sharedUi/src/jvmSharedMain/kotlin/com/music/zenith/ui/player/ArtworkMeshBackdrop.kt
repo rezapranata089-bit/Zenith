@@ -26,8 +26,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
@@ -679,13 +682,53 @@ private class SeamAlignedBlurPainter(
             filterQuality = if (highQuality) FilterQuality.High else FilterQuality.Low,
         )
         if (highQuality && seamY <= 1f) {
+            // Implementasi Apple Music L0$b + L0$c:
+            // Busur RadialGradient (sagitta) untuk lengkungan kanan-kiri + Bitmap scale 1.25x,
+            // lalu diramp menggunakan stop [0, 0.4, 0.7, 0.9] dengan warna tepi bawah cover.
             val edgeColor = bottomEdgeColor
+            val y0 = h * 0.42f
+            val sagitta = (w * 0.06f).coerceAtLeast(1f)
+            val arcRadius = (w * w) / (8f * sagitta) + sagitta / 2f
+            val fadeSpan = sagitta * 2.2f
+            val maskRadius = arcRadius + fadeSpan * 0.35f
+            val innerStop = ((maskRadius - fadeSpan) / maskRadius).coerceIn(0f, 0.98f)
+            val arcCenter = Offset(w / 2f, y0 + maskRadius)
+
+            val srcEdgeY = (srcY + srcH * 0.80f).roundToInt().coerceIn(0, image.height - 1)
+            val srcEdgeH = (srcY + srcH - srcEdgeY).coerceAtLeast(1)
+            val dstW = (w * 1.25f).roundToInt().coerceAtLeast(1)
+            val dstX = (-0.125f * w).roundToInt()
+            val dstTop = (y0 - sagitta).roundToInt()
+
+            drawIntoCanvas { canvas ->
+                canvas.saveLayer(androidx.compose.ui.geometry.Rect(0f, 0f, w, h), Paint())
+                drawImage(
+                    image = image,
+                    srcOffset = IntOffset(srcX, srcEdgeY),
+                    srcSize = IntSize(srcW, srcEdgeH),
+                    dstOffset = IntOffset(dstX, dstTop),
+                    dstSize = IntSize(dstW, (h.roundToInt() - dstTop).coerceAtLeast(1)),
+                    filterQuality = FilterQuality.High,
+                )
+                drawRect(
+                    brush = Brush.radialGradient(
+                        0f to Color.Black,
+                        innerStop to Color.Black,
+                        1f to Color.Transparent,
+                        center = arcCenter,
+                        radius = maskRadius,
+                    ),
+                    blendMode = BlendMode.DstIn,
+                )
+                canvas.restore()
+            }
             drawRect(
                 brush = Brush.verticalGradient(
                     0f to Color.Transparent,
                     0.40f to Color.Transparent,
-                    0.54f to edgeColor.copy(alpha = 0.75f),
-                    0.66f to edgeColor.copy(alpha = 0.96f),
+                    0.56f to edgeColor.copy(alpha = 0.80f),
+                    0.74f to edgeColor.copy(alpha = 0.95f),
+                    0.90f to edgeColor,
                     1f to edgeColor,
                 ),
             )
@@ -777,7 +820,7 @@ private fun sampleBottomEdgeColor(image: ImageBitmap): Color {
 }
 
 private const val APPLE_MUSIC_BLUR_PASSES = 3
-private const val APPLE_MUSIC_BLUR_SATURATION = 1.05f
+private const val APPLE_MUSIC_BLUR_SATURATION = 1.4f
 
 /** A handful of recent covers; each entry is only 64 KiB at 128x128 ARGB. */
 private val fullBlurCache = object : LinkedHashMap<String, ImageBitmap>(0, 0.75f, true) {
@@ -834,7 +877,7 @@ private fun ImageBitmap.boxBlurred(
     var source = argbPixels()
     var target = IntArray(source.size)
     val radius = if (wideRadius) {
-        (minOf(width, height) / 10).coerceAtLeast(4)
+        (minOf(width, height) / 16).coerceAtLeast(4)
     } else {
         (minOf(width, height) / 12).coerceAtLeast(2)
     }
