@@ -320,7 +320,7 @@ private fun rememberAppleMusicMotionFrame(
             }
 
             // 5x5 mesh warp (L.M1..M5)
-            warpedCanvas.drawVertices(meshVertices, BlendMode.Src, meshPaint)
+            warpedCanvas.drawVertices(meshVertices, BlendMode.Modulate, meshPaint)
 
             // Blur + crop 1.3x overscan border off the main thread
             val nextFrame = withContext(Dispatchers.Default) {
@@ -366,7 +366,7 @@ private fun rememberMotionVertices(normalized: FloatArray, width: Float, height:
         vertexMode = VertexMode.Triangles,
         positions = positions,
         textureCoordinates = texCoords,
-        colors = emptyList(),
+        colors = List(positions.size) { Color.White },
         indices = indices,
     )
 }
