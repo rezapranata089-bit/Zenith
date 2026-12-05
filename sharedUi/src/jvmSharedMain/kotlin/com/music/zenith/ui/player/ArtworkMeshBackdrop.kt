@@ -674,6 +674,38 @@ private class SeamAlignedBlurPainter(
             dstSize = IntSize(w.roundToInt(), coverH.roundToInt().coerceAtLeast(1)),
             filterQuality = if (highQuality) FilterQuality.High else FilterQuality.Low,
         )
+        if (highQuality && seamY <= 1f) {
+            val edgeSrcY = (srcY + srcH * 0.82f).roundToInt().coerceIn(0, image.height - 1)
+            val edgeSrcH = (srcY + srcH - edgeSrcY).coerceAtLeast(1)
+            val blendStart = h * 0.36f
+            val blendEnd = h * 0.58f
+            val steps = 24
+            val stepH = (blendEnd - blendStart) / steps
+            for (i in 0 until steps) {
+                val t = (i + 1).toFloat() / steps
+                val smooth = t * t * (3f - 2f * t)
+                val topY = (blendStart + i * stepH).roundToInt()
+                val nextY = (blendStart + (i + 1) * stepH).roundToInt()
+                drawImage(
+                    image = image,
+                    srcOffset = IntOffset(srcX, edgeSrcY),
+                    srcSize = IntSize(srcW, edgeSrcH),
+                    dstOffset = IntOffset(0, topY),
+                    dstSize = IntSize(w.roundToInt(), (nextY - topY).coerceAtLeast(1)),
+                    alpha = smooth,
+                    filterQuality = FilterQuality.High,
+                )
+            }
+            val solidTop = blendEnd.roundToInt()
+            drawImage(
+                image = image,
+                srcOffset = IntOffset(srcX, edgeSrcY),
+                srcSize = IntSize(srcW, edgeSrcH),
+                dstOffset = IntOffset(0, solidTop),
+                dstSize = IntSize(w.roundToInt(), (h.roundToInt() - solidTop).coerceAtLeast(1)),
+                filterQuality = FilterQuality.High,
+            )
+        }
         if (seamY > 1f && seamY < h - 1f) {
             // Only the last row or two: the colour below the seam has to be the colour
             // the cover ended on, or the join shows as a line across the screen.
@@ -732,8 +764,8 @@ private const val LIVE_BLUR_GAP_MS = 1_000L
 /** The shortest fade between two live frames. */
 private const val LIVE_FADE_MIN_MS = 80
 private const val FULL_BLUR_PASSES = 3
-private const val APPLE_MUSIC_BLUR_PASSES = 4
-private const val APPLE_MUSIC_BLUR_SATURATION = 1.08f
+private const val APPLE_MUSIC_BLUR_PASSES = 3
+private const val APPLE_MUSIC_BLUR_SATURATION = 1.05f
 
 /** A handful of recent covers; each entry is only 64 KiB at 128x128 ARGB. */
 private val fullBlurCache = object : LinkedHashMap<String, ImageBitmap>(0, 0.75f, true) {
@@ -790,7 +822,7 @@ private fun ImageBitmap.boxBlurred(
     var source = argbPixels()
     var target = IntArray(source.size)
     val radius = if (wideRadius) {
-        (minOf(width, height) / 4).coerceAtLeast(6)
+        (minOf(width, height) / 10).coerceAtLeast(4)
     } else {
         (minOf(width, height) / 12).coerceAtLeast(2)
     }
