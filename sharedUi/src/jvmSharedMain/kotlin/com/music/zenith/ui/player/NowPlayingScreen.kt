@@ -2418,6 +2418,12 @@ fun NowPlayingScreen(
             playerPrewarmStage >= 1,
         appleMusicStyle = appleMusicBlur,
     )
+    val fullArtworkSourceImage = rememberFullArtworkSourceImage(
+        imageUrl = mixIncomingArt ?: remoteArt,
+        artPx = ART_PX,
+        prepare = !legacyMesh || landscape || tabletArtworkBackdrop || lyricsOpen || queueOpen ||
+            playerPrewarmStage >= 1,
+    )
     // Palet mesh legacy dihitung di level layar, bukan di dalam blok mesh: state-nya
     // tidak hilang saat blok mesh keluar-masuk composition, dan palet sudah siap
     // (tercache) sebelum mesh pertama kali digambar.
@@ -2430,6 +2436,10 @@ fun NowPlayingScreen(
     // between the portrait and landscape players; only the cached bitmap
     // changes when the artwork preparation above completes for another song.
     val currentFullArtworkBlurImage = rememberUpdatedState(fullArtworkBlurImage)
+    val currentFullArtworkSourceImage = rememberUpdatedState(fullArtworkSourceImage)
+    val currentHasLiveCanvasFrame = rememberUpdatedState(
+        canvasFrame != null && !legacyMesh && !mixing && !crossfading && !clipDimmed && dissolve.outgoing == null,
+    )
     // Always zero: the main player uses the same full-screen centre-cropped blur as
     // lyrics and queue. A non-zero seam cropped the blur to the banner and stretched
     // its last row down the screen, which made the area under the cover a flat strip.
@@ -2442,6 +2452,7 @@ fun NowPlayingScreen(
         movableContentOf<Modifier> { backdropModifier ->
             FullArtworkBlurBackdrop(
                 image = currentFullArtworkBlurImage.value,
+                motionSource = if (currentHasLiveCanvasFrame.value) null else currentFullArtworkSourceImage.value,
                 modifier = backdropModifier,
                 outgoing = dissolve.heldBlur,
                 progress = { dissolve.progress },

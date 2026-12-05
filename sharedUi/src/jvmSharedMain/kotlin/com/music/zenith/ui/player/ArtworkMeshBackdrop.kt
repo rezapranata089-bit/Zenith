@@ -28,16 +28,28 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Canvas as ComposeCanvas
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.ImageShader
 import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.VertexMode
+import androidx.compose.ui.graphics.Vertices
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import coil3.compose.LocalPlatformContext
 import com.music.zenith.ui.graphics.argbPixels
 import com.music.zenith.ui.graphics.forPixelAccess
@@ -59,6 +71,7 @@ import com.music.zenith.data.model.PLAYER_ART_MEMORY_CACHE_KEY_EXTRA
 import com.music.zenith.data.model.artworkAt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import kotlin.math.floor
 import kotlin.math.roundToInt
@@ -165,10 +178,197 @@ fun rememberFullArtworkBlurImage(
                 saturationBoost = if (appleMusicStyle) APPLE_MUSIC_BLUR_SATURATION else 1f,
             )
         }
+        fullRawArtCache[imageUrl] = bitmap
         cache[imageUrl] = blurred
         image = blurred
     }
     return image
+}
+
+/**
+ * Unblurred 128px copy of the artwork for Apple Music's moving 3-layer blur
+ * backdrop when a track has no motion canvas.
+ */
+@Composable
+fun rememberFullArtworkSourceImage(
+    imageUrl: String?,
+    artPx: Int = CARD_ART_PX,
+    prepare: Boolean = true,
+): ImageBitmap? {
+    val context = LocalPlatformContext.current
+    var image by remember { mutableStateOf(imageUrl?.let(fullRawArtCache::get)) }
+
+    LaunchedEffect(imageUrl, artPx, prepare) {
+        imageUrl?.let(fullRawArtCache::get)?.let {
+            image = it
+            return@LaunchedEffect
+        }
+        if (!prepare || imageUrl == null) return@LaunchedEffect
+        val request = ImageRequest.Builder(context)
+            .data(imageUrl.artworkAt(artPx))
+            .size(FULL_BLUR_SOURCE_PX)
+            .forPixelAccess()
+            .build()
+        val result = SingletonImageLoader.get(context).execute(request)
+        val bitmap = (result as? SuccessResult)?.image?.toImageBitmap() ?: return@LaunchedEffect
+        fullRawArtCache[imageUrl] = bitmap
+        image = bitmap
+    }
+    return image
+}
+
+/**
+ * Renders one frame of Apple Music's `LyricsBackgroundLayerView` motion blur:
+ * 3 overlapping copies of [source] (2.5x saturation) rotating at 120s (-360°),
+ * 90s (+360°), and 70s (+360°), warped through one of the 5x5 mesh presets
+ * (`M1..M5`), heavily blurred, and cropped to remove the 1.3x overscan border.
+ */
+@Composable
+private fun rememberAppleMusicMotionFrame(
+    source: ImageBitmap?,
+    viewWidthPx: Int,
+    viewHeightPx: Int,
+): ImageBitmap? {
+    var frame by remember { mutableStateOf<ImageBitmap?>(null) }
+    val density = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
+
+    LaunchedEffect(source, viewWidthPx, viewHeightPx) {
+        val src = source ?: run {
+            frame = null
+            return@LaunchedEffect
+        }
+        if (viewWidthPx <= 0 || viewHeightPx <= 0 || src.width < 2 || src.height < 2) return@LaunchedEffect
+
+        // Match Apple Music's ~24x downscale with 1.3x overscan border.
+        val bw = ((viewWidthPx * MOTION_OVERSCAN) / MOTION_DOWNSCALE).roundToInt().coerceIn(48, 128)
+        val bh = ((viewHeightPx * MOTION_OVERSCAN) / MOTION_DOWNSCALE).roundToInt().coerceIn(48, 160)
+        val cropW = (bw / MOTION_OVERSCAN).roundToInt().coerceIn(1, bw)
+        val cropH = (bh / MOTION_OVERSCAN).roundToInt().coerceIn(1, bh)
+        val cropX = ((bw - cropW) / 2f).roundToInt().coerceIn(0, bw - cropW)
+        val cropY = ((bh - cropH) / 2f).roundToInt().coerceIn(0, bh - cropH)
+
+        val maxDim = (maxOf(bw, bh) * MOTION_OVERSCAN).roundToInt().coerceAtLeast(2)
+        val maxDimF = maxDim.toFloat()
+        val dx = (bw - maxDimF) / 2f
+        val dy = (bh - maxDimF) / 2f
+
+        val meshPreset = APPLE_MOTION_MESHES[(src.hashCode() and 0x7FFFFFFF) % APPLE_MOTION_MESHES.size]
+        val meshVertices = rememberMotionVertices(meshPreset, bw.toFloat(), bh.toFloat())
+        val satFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(MOTION_SATURATION) })
+
+        val compositeBmp = ImageBitmap(bw, bh)
+        val compositeCanvas = ComposeCanvas(compositeBmp)
+        val warpedBmp = ImageBitmap(bw, bh)
+        val warpedCanvas = ComposeCanvas(warpedBmp)
+        val drawScope = CanvasDrawScope()
+        val meshPaint = Paint().apply {
+            shader = ImageShader(compositeBmp, TileMode.Mirror, TileMode.Mirror)
+            filterQuality = FilterQuality.Low
+        }
+
+        val pixels = IntArray(bw * bh)
+        val scratch = IntArray(bw * bh)
+        val cropped = IntArray(cropW * cropH)
+        val blurRadius = (minOf(bw, bh) / 4).coerceAtLeast(6)
+        val startMs = System.nanoTime() / 1_000_000L
+
+        while (isActive) {
+            val elapsedMs = (System.nanoTime() / 1_000_000L) - startMs
+            val angle1 = -360f * ((elapsedMs % 120_000L) / 120_000f)
+            val angle2 = 360f * ((elapsedMs % 90_000L) / 90_000f)
+            val angle3 = 360f * ((elapsedMs % 70_000L) / 70_000f)
+
+            drawScope.draw(density, layoutDirection, compositeCanvas, Size(bw.toFloat(), bh.toFloat())) {
+                // Layer 1: 120s counter-clockwise
+                withTransform({
+                    translate(dx, dy)
+                    rotate(angle1, pivot = Offset(maxDimF / 2f, maxDimF / 2f))
+                }) {
+                    drawImage(
+                        image = src,
+                        dstSize = IntSize(maxDim, maxDim),
+                        colorFilter = satFilter,
+                        filterQuality = FilterQuality.Low,
+                    )
+                }
+                // Layer 2: 90s clockwise, shifted top-left (-0.95w, -0.7h)
+                withTransform({
+                    translate(dx - 0.95f * bw, dy - 0.7f * bh)
+                    rotate(angle2, pivot = Offset(maxDimF / 2f, maxDimF / 2f))
+                }) {
+                    drawImage(
+                        image = src,
+                        dstSize = IntSize(maxDim, maxDim),
+                        colorFilter = satFilter,
+                        filterQuality = FilterQuality.Low,
+                    )
+                }
+                // Layer 3: 70s clockwise, shifted bottom (-0.5w, +0.7h) and rotated around canvas center
+                withTransform({
+                    rotate(angle3, pivot = Offset(bw / 2f, bh / 2f))
+                    translate(dx - 0.5f * bw, dy + 0.7f * bh)
+                    rotate(angle3, pivot = Offset(maxDimF / 2f, maxDimF / 2f))
+                }) {
+                    drawImage(
+                        image = src,
+                        dstSize = IntSize(maxDim, maxDim),
+                        colorFilter = satFilter,
+                        filterQuality = FilterQuality.Low,
+                    )
+                }
+            }
+
+            // 5x5 mesh warp (L.M1..M5)
+            warpedCanvas.drawVertices(meshVertices, BlendMode.Src, meshPaint)
+
+            // Blur + crop 1.3x overscan border off the main thread
+            val nextFrame = withContext(Dispatchers.Default) {
+                warpedBmp.readPixels(pixels)
+                repeat(FULL_BLUR_PASSES) {
+                    boxBlurPass(pixels, scratch, bw, bh, blurRadius, horizontal = true)
+                    boxBlurPass(scratch, pixels, bw, bh, blurRadius, horizontal = false)
+                }
+                for (row in 0 until cropH) {
+                    System.arraycopy(pixels, (cropY + row) * bw + cropX, cropped, row * cropW, cropW)
+                }
+                imageBitmapOf(cropped, cropW, cropH)
+            }
+            frame = nextFrame
+            delay(MOTION_FRAME_DELAY_MS)
+        }
+    }
+    return frame
+}
+
+private fun rememberMotionVertices(normalized: FloatArray, width: Float, height: Float): Vertices {
+    val positions = ArrayList<Offset>(36)
+    val texCoords = ArrayList<Offset>(36)
+    for (row in 0..5) {
+        for (col in 0..5) {
+            val idx = (row * 6 + col) * 2
+            positions.add(Offset(normalized[idx] * width, normalized[idx + 1] * height))
+            texCoords.add(Offset((col / 5f) * width, (row / 5f) * height))
+        }
+    }
+    val indices = ArrayList<Int>(5 * 5 * 6)
+    for (row in 0 until 5) {
+        for (col in 0 until 5) {
+            val tl = row * 6 + col
+            val tr = tl + 1
+            val bl = tl + 6
+            val br = bl + 1
+            indices.add(tl); indices.add(tr); indices.add(bl)
+            indices.add(tr); indices.add(br); indices.add(bl)
+        }
+    }
+    return Vertices(
+        vertexMode = VertexMode.Triangles,
+        positions = positions,
+        textureCoordinates = texCoords,
+        colors = emptyList(),
+        indices = indices,
+    )
 }
 
 /** Blur cover diam yang sudah tersimpan untuk [url] (tanpa memuat apa pun), atau null. */
@@ -236,6 +436,11 @@ fun FullArtworkBlurBackdrop(
     image: ImageBitmap?,
     modifier: Modifier = Modifier,
     /**
+     * Unblurred artwork for Apple Music's moving 3-layer swirl when no live
+     * canvas frame is driving the backdrop.
+     */
+    motionSource: ImageBitmap? = null,
+    /**
      * Blur cover yang sedang dipudarkan. Selama ada, ia tetap tergambar di
      * bawah [image] dan [image] masuk mengikuti [progress], jadi blur bawah
      * berganti dengan jam yang sama dengan cover di atasnya.
@@ -260,7 +465,20 @@ fun FullArtworkBlurBackdrop(
     clipOverlayAlpha: () -> Float = { 0f },
     appleMusicStyle: Boolean = false,
 ) {
-    Box(modifier = modifier.fillMaxSize().background(FallbackBackdrop)) {
+    var viewSize by remember { mutableStateOf(IntSize.Zero) }
+    val motionFrame = rememberAppleMusicMotionFrame(
+        source = if (appleMusicStyle) motionSource else null,
+        viewWidthPx = viewSize.width,
+        viewHeightPx = viewSize.height,
+    )
+    val activeImage = motionFrame ?: image
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(FallbackBackdrop)
+            .onSizeChanged { viewSize = it },
+    ) {
         if (outgoing != null) {
             val outgoingPainter = remember(outgoing, seam, appleMusicStyle) {
                 SeamAlignedBlurPainter(outgoing, seam, highQuality = appleMusicStyle)
@@ -298,13 +516,13 @@ fun FullArtworkBlurBackdrop(
             // one stays opaque beneath. A Crossfade fades both out and in together, so
             // midway neither fully covers the dark backdrop and every refresh dipped
             // the light: a dark pulse each second while a clip plays.
-            var base by remember { mutableStateOf(image) }
+            var base by remember { mutableStateOf(activeImage) }
             var incoming by remember { mutableStateOf<ImageBitmap?>(null) }
             val incomingAlpha = remember { Animatable(0f) }
             val lastChangeNs = remember { longArrayOf(0L) }
             val outgoingNow by rememberUpdatedState(outgoing)
-            LaunchedEffect(image) {
-                val next = image ?: return@LaunchedEffect
+            LaunchedEffect(activeImage) {
+                val next = activeImage ?: return@LaunchedEffect
                 if (next === base || next === incoming) return@LaunchedEffect
                 // Dissolve baru mulai: blur tujuan langsung dipasang, karena alpha
                 // lapisan ini sudah mengikuti progres mix (warna berubah merata).
@@ -318,6 +536,12 @@ fun FullArtworkBlurBackdrop(
                 lastChangeNs[0] = now
                 if (base == null) {
                     base = next
+                    return@LaunchedEffect
+                }
+                if (motionFrame != null && next === motionFrame && gapMs < LIVE_BLUR_GAP_MS) {
+                    // Continuous ~24fps Apple Music swirl: swap directly without per-frame tween overhead.
+                    base = next
+                    incoming = null
                     return@LaunchedEffect
                 }
                 incoming?.let { base = it }
@@ -792,6 +1016,59 @@ private const val LIVE_BLUR_GAP_MS = 1_000L
 /** The shortest fade between two live frames. */
 private const val LIVE_FADE_MIN_MS = 80
 private const val FULL_BLUR_PASSES = 3
+
+/** Apple Music `LyricsBackgroundLayerView` motion blur constants. */
+private const val MOTION_OVERSCAN = 1.3f
+private const val MOTION_DOWNSCALE = 20f
+private const val MOTION_SATURATION = 2.5f
+private const val MOTION_FRAME_DELAY_MS = 42L
+
+private val APPLE_MOTION_MESHES = arrayOf(
+    floatArrayOf(
+        0.0f, 0.0f, 0.2f, 0.0f, 0.4f, 0.0f, 0.6f, 0.0f, 0.8f, 0.0f, 1.0f, 0.0f,
+        0.0f, 0.2f, -0.0933f, 0.4f, 0.4f, 0.2f, 0.6f, 0.2f, 0.3653f, 0.1335f, 1.0f, 0.2f,
+        0.0f, 0.4f, 0.4232f, 0.359f, 0.3429f, 0.5349f, 0.6f, 0.4f, 0.832f, 0.4148f, 1.0f, 0.4f,
+        0.0f, 0.6f, 0.2f, 0.6f, 0.2293f, 0.7775f, 0.7829f, 0.5595f, 0.6514f, 0.7302f, 1.0f, 0.6f,
+        0.0f, 0.8f, 0.2f, 0.8f, 0.28f, 0.9195f, 0.4773f, 0.8f, 0.8f, 0.8f, 1.0f, 0.8f,
+        0.0f, 1.0f, 0.6514f, 1.1073f, 0.4f, 1.0f, 1.0f, 1.0317f, 1.0f, 1.1302f, 1.0f, 1.0f,
+    ),
+    floatArrayOf(
+        0.0f, 0.0f, 0.2f, 0.0f, 0.4f, 0.0f, 0.6f, 0.0f, 0.8f, 0.0f, 1.0f, 0.0f,
+        0.0f, 0.2f, 0.3265f, 0.3839f, 0.4f, 0.2f, 0.462f, 0.3424f, 0.683f, 0.2797f, 1.0f, 0.2f,
+        0.0f, 0.4f, 0.2f, 0.4f, 0.4f, 0.4f, 0.6f, 0.4903f, 0.6574f, 0.4903f, 1.1357f, 0.4f,
+        -0.1173f, 0.4597f, 0.3771f, 0.4384f, 0.6415f, 0.5947f, 0.8254f, 0.6935f, 0.9334f, 0.5862f, 1.0f, 0.6f,
+        -0.0437f, 0.6533f, 0.2f, 0.6618f, 0.683f, 0.7362f, 0.8139f, 0.833f, 0.9104f, 0.8085f, 1.0f, 0.8f,
+        0.0f, 1.0f, 0.2f, 1.0f, 0.4f, 1.0f, 0.6f, 1.0f, 0.8f, 1.0f, 1.0f, 1.0f,
+    ),
+    floatArrayOf(
+        0.0f, 0.0f, 0.2f, 0.0f, 0.4f, 0.0f, 0.7465f, -0.0935f, 0.9702f, -0.0872f, 1.5935f, -0.0308f,
+        -0.1675f, 0.2878f, 0.7185f, 0.3087f, 0.5952f, 0.0728f, 0.7823f, 0.0815f, 0.9318f, 0.301f, 1.1369f, 0.3756f,
+        0.0f, 0.4f, 0.3295f, 0.4607f, 0.7823f, 0.3087f, 0.7465f, 0.365f, 0.9514f, 0.4305f, 1.1514f, 0.4424f,
+        0.0f, 0.6f, 0.2f, 0.6f, 0.3295f, 0.4424f, 0.5703f, 0.5f, 0.7887f, 0.4847f, 1.0f, 0.6f,
+        0.0f, 0.8f, 0.2414f, 0.7926f, 0.0418f, 0.7303f, 0.5952f, 0.4688f, 0.9433f, 0.6929f, 1.0f, 0.8f,
+        0.0f, 1.0f, 0.2f, 1.0f, 0.4f, 1.0f, 0.6f, 1.0f, 0.8f, 1.0f, 1.0f, 1.0f,
+    ),
+    floatArrayOf(
+        -0.1739f, -0.0461f, 0.0712f, -0.0699f, 0.4773f, -0.0551f, 0.5871f, -0.0342f, 0.8f, 0.0f, 1.0f, 0.0f,
+        -0.1192f, 0.0943f, 0.1034f, 0.0661f, 0.3712f, 0.1801f, 0.6161f, 0.2997f, 0.8f, 0.2f, 1.0f, 0.2f,
+        -0.2158f, 0.2997f, 0.1034f, 0.1515f, 0.3712f, 0.2244f, 0.6676f, 0.3435f, 0.8f, 0.3911f, 1.2928f, 0.4824f,
+        0.0f, 0.6f, 0.4225f, 0.5539f, 0.8283f, 0.5345f, 0.6676f, 0.4601f, 0.9739f, 0.4542f, 1.4767f, 0.5345f,
+        0.0f, 0.8f, 0.2f, 0.8f, 0.6512f, 0.8179f, 0.6f, 0.8f, 1.2928f, 0.7271f, 1.6892f, 0.9235f,
+        0.0f, 1.0f, 0.2f, 1.0f, 0.4f, 1.0f, 0.6f, 1.0f, 0.8f, 1.0f, 1.0f, 1.0f,
+    ),
+    floatArrayOf(
+        -0.2351f, -0.0967f, 0.2135f, -0.1414f, 0.9221f, -0.0908f, 0.9221f, -0.0685f, 1.3027f, 0.0253f, 1.2351f, 0.1786f,
+        -0.3768f, 0.1851f, 0.2f, 0.2f, 0.6615f, 0.3146f, 0.9543f, 0.0f, 0.6969f, 0.1911f, 1.0f, 0.2f,
+        0.0f, 0.4f, 0.2f, 0.4f, 0.0776f, 0.2318f, 0.6f, 0.4f, 0.6615f, 0.3851f, 1.0f, 0.4f,
+        0.0f, 0.6f, 0.1291f, 0.6f, 0.4f, 0.6f, 0.4f, 0.4304f, 0.4264f, 0.5792f, 1.2029f, 0.8188f,
+        -0.1192f, 1.0f, 0.6f, 0.8f, 0.4264f, 0.8104f, 0.6f, 0.8f, 0.8f, 0.8f, 1.0f, 0.8f,
+        0.0f, 1.0f, 0.0776f, 1.0283f, 0.4f, 1.0f, 0.6f, 1.0f, 0.8f, 1.0f, 1.1868f, 1.0283f,
+    ),
+)
+
+private val fullRawArtCache = object : LinkedHashMap<String, ImageBitmap>(0, 0.75f, true) {
+    override fun removeEldestEntry(eldest: Map.Entry<String, ImageBitmap>) = size > 8
+}
 private fun sampleBottomEdgeColor(image: ImageBitmap): Color {
     val w = image.width
     val h = image.height
