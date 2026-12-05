@@ -3405,7 +3405,15 @@ fun NowPlayingScreen(
                     FullArtworkBlurBackdrop(
                         image = if (spotifyFrameOnly && !spotifyDefaultBackdrop) canvasPanelFrameBlur
                             else canvasPanelFrameBlur ?: fullArtworkBlurImage,
+                        motionSource = if (!appleMusicBlur) {
+                            null
+                        } else if (spotifyFrameOnly && !spotifyDefaultBackdrop) {
+                            canvasPanelFrame
+                        } else {
+                            canvasPanelFrame ?: fullArtworkSourceImage
+                        },
                         modifier = Modifier.graphicsLayer { alpha = canvasMeshAlpha },
+                        appleMusicStyle = appleMusicBlur,
                     )
                 }
                 fullArtworkBlurContent(
