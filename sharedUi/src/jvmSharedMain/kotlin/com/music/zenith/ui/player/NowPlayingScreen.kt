@@ -812,6 +812,8 @@ private class DockFrame {
     var titleRow: LayoutCoordinates? = null
     /** The handle strip at the top, as last placed — drawn above the flying artwork too. */
     var strip: LayoutCoordinates? = null
+    /** The bottom controls deck, as last placed — drawn above the blur extension while docking. */
+    var controls: LayoutCoordinates? = null
 }
 
 /**
@@ -2695,6 +2697,8 @@ fun NowPlayingScreen(
     val titleLayer = rememberGraphicsLayer()
     // The handle strip (grabber, origin caption, status-bar scrim), likewise.
     val stripLayer = rememberGraphicsLayer()
+    // The bottom controls deck, recorded while docking so it stays above the blur extension.
+    val controlsLayer = rememberGraphicsLayer()
 
     // The player's own end of the docking, for whichever shape it takes: where
     // it sits on screen, the fade, and the artwork drawn over that fade.
@@ -2739,6 +2743,7 @@ fun NowPlayingScreen(
                         val portalScale = dockFrame.portalScale
                         scale(portalScale, portalScale, pivot = Offset.Zero) { drawLayer(sleeveLayer) }
                     }
+                    if (appleCanvasHero) drawLayer(extensionLayer)
                 }
                 // The title and menu stand above the artwork, whose dissolving
                 // foot would otherwise wash them out.
@@ -2754,6 +2759,12 @@ fun NowPlayingScreen(
                     val at = titleHost.localPositionOf(stripAt, Offset.Zero)
                     stripLayer.alpha = ((dockT() - DOCK_TITLE_GONE) / DOCK_TITLE_SOLID_SPAN).coerceIn(0f, 1f)
                     translate(at.x, at.y) { drawLayer(stripLayer) }
+                }
+                val controlsAt = dockFrame.controls?.takeIf { it.isAttached }
+                if (controlsAt != null && titleHost != null && controlsLayer.size.width > 0) {
+                    val at = titleHost.localPositionOf(controlsAt, Offset.Zero)
+                    controlsLayer.alpha = dockFade().coerceAtLeast(DOCK_FADE_FLOOR)
+                    translate(at.x, at.y) { drawLayer(controlsLayer) }
                 }
 
             }
@@ -3461,9 +3472,18 @@ fun NowPlayingScreen(
                     Box(
                         Modifier
                             .fillMaxSize()
+                            .drawWithContent {
+                                extensionLayer.record { this@drawWithContent.drawContent() }
+                                // Selagi docking, portal player menggambarnya di atas sleeveLayer.
+                                if (!docking()) drawLayer(extensionLayer)
+                            }
                             .then(backdropDockFadeModifier)
                             .graphicsLayer {
-                                alpha = minOf(extensionAlpha, 1f - queueSlide.floatValue)
+                                alpha = minOf(
+                                    extensionAlpha,
+                                    1f - queueSlide.floatValue,
+                                    (1f - p() * 1.5f).coerceIn(0f, 1f),
+                                )
                                 compositingStrategy = CompositingStrategy.Offscreen
                             }
                             .drawBehind {
@@ -6338,7 +6358,16 @@ Spacer(Modifier.width(12.dp))
                             (!queueOpen || queueControlsOpen) &&
                             (!spotifyCanvasPresentation || spotifyCanvasControlsOpen || transitionHold),
                         reveal = playerDeckReveal,
-                        modifier = Modifier.graphicsLayer { alpha = deckDockFade() },
+                        modifier = Modifier
+                            .graphicsLayer { alpha = deckDockFade() }
+                            .onGloballyPositioned { dockFrame.controls = it }
+                            .drawWithContent {
+                                if (docking()) {
+                                    controlsLayer.record { this@drawWithContent.drawContent() }
+                                } else {
+                                    drawContent()
+                                }
+                            },
                         // Back to the main player from lyrics or the queue with the
                         // deck stood down: the sleeve is about to come back out, so
                         // the deck has to hold its full height from the first frame.
