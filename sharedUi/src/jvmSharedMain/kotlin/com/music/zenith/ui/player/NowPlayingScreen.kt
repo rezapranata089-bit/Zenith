@@ -3458,11 +3458,6 @@ fun NowPlayingScreen(
                 // Disimpan dulu, dipanggil setelah klip video supaya berada di atasnya.
                 val canvasExtension: @Composable () -> Unit = {
                 if (appleCanvasHero) {
-                    val extensionAlpha by animateFloatAsState(
-                        targetValue = if (!lyricsOpen && !queueOpen) 1f else 0f,
-                        animationSpec = tween(durationMillis = 300),
-                        label = "canvasExtension",
-                    )
                     // Strip bawah frame klip asli (bukan blur seluruh cover), di-blur sendiri
                     // seperti L0.a Apple Music; tint dihitung dari strip yang sama.
                     val extensionStrip = remember(canvasEdgeFrame, fullArtworkSourceImage, fullArtworkBlurImage) {
@@ -3472,18 +3467,14 @@ fun NowPlayingScreen(
                     Box(
                         Modifier
                             .fillMaxSize()
+                            .then(backdropDockFadeModifier)
                             .drawWithContent {
                                 extensionLayer.record { this@drawWithContent.drawContent() }
                                 // Selagi docking, portal player menggambarnya di atas sleeveLayer.
                                 if (!docking()) drawLayer(extensionLayer)
                             }
-                            .then(backdropDockFadeModifier)
                             .graphicsLayer {
-                                alpha = minOf(
-                                    extensionAlpha,
-                                    1f - queueSlide.floatValue,
-                                    (1f - p() * 1.5f).coerceIn(0f, 1f),
-                                )
+                                alpha = (1f - maxOf(p(), queueSlide.floatValue)).coerceIn(0f, 1f)
                                 compositingStrategy = CompositingStrategy.Offscreen
                             }
                             .drawBehind {
@@ -3536,10 +3527,12 @@ fun NowPlayingScreen(
                                 }
 
                                 // Tepi atas sambungan mengikuti busur sagitta Apple Music L0$b (bentuk U/V halus, tanpa kolom).
+                                // Titik solid penuh ditarik sedikit di atas coverBottom agar tepi bawah video tertutup mulus.
                                 val sagitta = (overlap * 0.5f).coerceAtLeast(1f)
                                 val r0 = (width * width) / (8f * sagitta) + sagitta * 0.5f
                                 val r1 = r0 + sagitta
-                                val arcCenterY = coverBottom - r1
+                                val solidAt = coverBottom - minOf(24.dp.toPx(), overlap * 0.15f)
+                                val arcCenterY = solidAt - r1
                                 val innerStop = (r0 / r1).coerceIn(0f, 0.999f)
                                 drawRect(
                                     brush = Brush.radialGradient(
