@@ -5019,28 +5019,8 @@ fun NowPlayingScreen(
                                             shown = shown,
                                         )
                                     }
-                                    val fullBleedFlight = heroMode || bannerShare() > 0f
-                                    if (docking() && fullBleedFlight && p() <= 0f) {
-                                        currentFullArtworkBlurImage.value?.let { blurImg ->
-                                            val scale = maxOf(size.width / blurImg.width, size.height / blurImg.height)
-                                            val srcW = (size.width / scale).roundToInt().coerceIn(1, blurImg.width)
-                                            val srcH = (size.height / scale).roundToInt().coerceIn(1, blurImg.height)
-                                            val srcX = (blurImg.width - srcW) / 2
-                                            val srcY = (blurImg.height - srcH) / 2
-                                            drawImage(
-                                                image = blurImg,
-                                                srcOffset = IntOffset(srcX, srcY),
-                                                srcSize = IntSize(srcW, srcH),
-                                                dstOffset = IntOffset.Zero,
-                                                dstSize = IntSize(
-                                                    size.width.roundToInt().coerceAtLeast(1),
-                                                    size.height.roundToInt().coerceAtLeast(1),
-                                                ),
-                                                filterQuality = FilterQuality.High,
-                                                blendMode = BlendMode.DstOver,
-                                            )
-                                        }
-                                    }
+                                    // Tidak ada blur kedua di sini: bagian yang dipudarkan
+                                    // tembus ke blur latar player, satu-satunya blur.
                                 },
                         ) {
                             // Empty state lives on this tile, not the AsyncImage: a
