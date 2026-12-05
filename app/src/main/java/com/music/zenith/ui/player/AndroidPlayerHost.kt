@@ -74,6 +74,7 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val hideStatusBar get() = AppSettings.hideStatusBarInPlayer
         override val lastPlayerScreen get() = AppSettings.lastPlayerScreen
         override val legacyMeshGradient get() = AppSettings.legacyMeshGradient
+        override val appleMusicBlur get() = AppSettings.appleMusicBlur
         override val lyricsBlur get() = AppSettings.lyricsBlur
         override val liquidFlow get() = AppSettings.liquidFlow
         override val lyricsOffsetMs get() = AppSettings.lyricsOffsetMs

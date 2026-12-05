@@ -1321,6 +1321,7 @@ fun NowPlayingScreen(
     val canvasCover = remember(canvas?.url) { mutableFloatStateOf(0f) }
     // v1.5's backdrop, kept behind a switch — see [PlayerSettings.legacyMeshGradient].
     val legacyMesh by PlayerSettings.legacyMeshGradient.collectAsStateWithLifecycle()
+    val appleMusicBlur by PlayerSettings.appleMusicBlur.collectAsStateWithLifecycle()
     // How often a playing clip's colours are re-read for the legacy mesh — see
     // CanvasArtworkPlayer's refreshFrameEveryMs. Null otherwise: the blurred
     // still cover under every other phone player has nothing to re-tint, and
@@ -2415,6 +2416,7 @@ fun NowPlayingScreen(
         // on screen until this one is ready.
         prepare = !legacyMesh || landscape || tabletArtworkBackdrop || lyricsOpen || queueOpen ||
             playerPrewarmStage >= 1,
+        appleMusicStyle = appleMusicBlur,
     )
     // Palet mesh legacy dihitung di level layar, bukan di dalam blok mesh: state-nya
     // tidak hilang saat blok mesh keluar-masuk composition, dan palet sudah siap
@@ -2446,6 +2448,7 @@ fun NowPlayingScreen(
                 clipOverlay = dissolve.heldClipBlur,
                 clipOverlayAlpha = { clipMixFade.value },
                 seam = { blurSeamPx.value },
+                appleMusicStyle = appleMusicBlur,
             )
         }
     }

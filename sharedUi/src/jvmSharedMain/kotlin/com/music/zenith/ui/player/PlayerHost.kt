@@ -271,6 +271,7 @@ interface PlayerSettingsSource {
     val hideStatusBar: StateFlow<Boolean>
     val lastPlayerScreen: StateFlow<LastPlayerScreen>
     val legacyMeshGradient: StateFlow<Boolean>
+    val appleMusicBlur: StateFlow<Boolean>
     val lyricsBlur: StateFlow<Boolean>
     /** Efek lirik LiquidFlow nyala: efek Motion dipakai. Mati: efek bawaan. */
     val liquidFlow: StateFlow<Boolean>

@@ -1151,6 +1151,9 @@ object AppSettings {
      */
     val legacyMeshGradient = MutableStateFlow(false)
 
+    /** Apple Music-style smooth, deeper artwork blur backdrop behind player controls. */
+    val appleMusicBlur = MutableStateFlow(false)
+
     /** Restores the expanded player to the surface the listener left open. */
     val lastPlayerScreen = MutableStateFlow(LastPlayerScreen.MAIN)
 
@@ -1620,6 +1623,7 @@ object AppSettings {
             .putBoolean(KEY_PROGRESSIVE_BLUR, false)
             .putBoolean(KEY_FROSTED_GLASS, lowRam)
             .putBoolean(KEY_LEGACY_MESH_GRADIENT, false)
+            .putBoolean(KEY_APPLE_MUSIC_BLUR, false)
             .putBoolean(KEY_LYRICS_BLUR, !lowRam)
             .putBoolean(KEY_LIQUID_FLOW, !lowRam)
             .putBoolean(KEY_LYRICS_SPARKLE, !lowRam)
@@ -1840,6 +1844,7 @@ object AppSettings {
         canvasLiveBlurPanels.value = prefs.getBoolean(KEY_CANVAS_LIVE_BLUR_PANELS, false)
         canvasPanelDefaultBackdrop.value = prefs.getBoolean(KEY_CANVAS_PANEL_DEFAULT_BACKDROP, false)
         legacyMeshGradient.value = prefs.getBoolean(KEY_LEGACY_MESH_GRADIENT, false)
+        appleMusicBlur.value = prefs.getBoolean(KEY_APPLE_MUSIC_BLUR, false)
         lastPlayerScreen.value = runCatching {
             LastPlayerScreen.valueOf(
                 prefs.getString(KEY_LAST_PLAYER_SCREEN, null) ?: LastPlayerScreen.MAIN.name,
@@ -3229,6 +3234,11 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_LEGACY_MESH_GRADIENT, value).apply()
     }
 
+    fun setAppleMusicBlur(value: Boolean) {
+        appleMusicBlur.value = value
+        prefs.edit().putBoolean(KEY_APPLE_MUSIC_BLUR, value).apply()
+    }
+
     fun setLastPlayerScreen(value: LastPlayerScreen) {
         if (lastPlayerScreen.value == value) return
         lastPlayerScreen.value = value
@@ -3982,6 +3992,7 @@ object AppSettings {
     private const val KEY_CANVAS_LIVE_BLUR_PANELS = "canvas_live_blur_panels"
     private const val KEY_CANVAS_PANEL_DEFAULT_BACKDROP = "canvas_panel_default_backdrop"
     private const val KEY_LEGACY_MESH_GRADIENT = "legacy_mesh_gradient"
+    private const val KEY_APPLE_MUSIC_BLUR = "apple_music_blur"
     private const val KEY_LAST_PLAYER_SCREEN = "last_player_screen"
     private const val KEY_SYNCED_LYRICS = "synced_lyrics"
     private const val KEY_LYRIC_STRIP = "lyric_strip"

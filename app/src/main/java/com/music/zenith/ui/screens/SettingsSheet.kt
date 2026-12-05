@@ -284,6 +284,7 @@ fun SettingsScreen(
     val canvasLiveBlurPanels by AppSettings.canvasLiveBlurPanels.collectAsStateWithLifecycle()
     val canvasPanelDefaultBackdrop by AppSettings.canvasPanelDefaultBackdrop.collectAsStateWithLifecycle()
     val legacyMeshGradient by AppSettings.legacyMeshGradient.collectAsStateWithLifecycle()
+    val appleMusicBlur by AppSettings.appleMusicBlur.collectAsStateWithLifecycle()
     val syncedLyrics by AppSettings.syncedLyrics.collectAsStateWithLifecycle()
     val lyricStrip by AppSettings.lyricStrip.collectAsStateWithLifecycle()
     val lyricsSources by AppSettings.lyricsSources.collectAsStateWithLifecycle()
@@ -2100,6 +2101,21 @@ fun SettingsScreen(
                         )
                     },
                     onClick = { AppSettings.setLegacyMeshGradient(!legacyMeshGradient) },
+                )
+            }
+            val appleMusicBlurTitle = "Apple Music Blur"
+            row(appleMusicBlurTitle, "background", "player", "blur") {
+                SettingsRow(
+                    icon = SfIcons.Gradient,
+                    title = appleMusicBlurTitle,
+                    subtitle = "Smooth, deep artwork blur backdrop behind player controls",
+                    trailing = {
+                        IosSwitch(
+                            checked = appleMusicBlur,
+                            onCheckedChange = AppSettings::setAppleMusicBlur,
+                        )
+                    },
+                    onClick = { AppSettings.setAppleMusicBlur(!appleMusicBlur) },
                 )
             }
         }
