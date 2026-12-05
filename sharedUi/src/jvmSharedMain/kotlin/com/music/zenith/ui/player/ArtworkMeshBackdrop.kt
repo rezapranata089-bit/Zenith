@@ -532,13 +532,14 @@ fun FullArtworkBlurBackdrop(
                     return@LaunchedEffect
                 }
                 val now = System.nanoTime()
+                val firstChange = lastChangeNs[0] == 0L
                 val gapMs = (now - lastChangeNs[0]) / 1_000_000L
                 lastChangeNs[0] = now
                 if (base == null) {
                     base = next
                     return@LaunchedEffect
                 }
-                if (motionFrame != null && next === motionFrame && gapMs < LIVE_BLUR_GAP_MS) {
+                if (motionFrame != null && next === motionFrame && (firstChange || gapMs < LIVE_BLUR_GAP_MS)) {
                     // Continuous ~24fps Apple Music swirl: swap directly without per-frame tween overhead.
                     base = next
                     incoming = null

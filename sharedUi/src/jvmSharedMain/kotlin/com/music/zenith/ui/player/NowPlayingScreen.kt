@@ -2438,7 +2438,8 @@ fun NowPlayingScreen(
     val currentFullArtworkBlurImage = rememberUpdatedState(fullArtworkBlurImage)
     val currentFullArtworkSourceImage = rememberUpdatedState(fullArtworkSourceImage)
     val currentHasLiveCanvasFrame = rememberUpdatedState(
-        canvasFrame != null && !legacyMesh && !mixing && !crossfading && !clipDimmed && dissolve.outgoing == null,
+        (canvasFrame != null || (canvas != null && heroMode)) &&
+            !legacyMesh && !mixing && !crossfading && !clipDimmed && dissolve.outgoing == null,
     )
     // Always zero: the main player uses the same full-screen centre-cropped blur as
     // lyrics and queue. A non-zero seam cropped the blur to the banner and stretched
