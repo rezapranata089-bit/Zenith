@@ -2636,27 +2636,60 @@ private fun AutomixTransitionStyle.localizedLabel(): String = stringResource(
  */
 internal fun openEqualizer(context: Context, sessionId: Int) {
     val intent = Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL).apply {
-        if (sessionId > 0) putExtra(AudioEffect.EXTRA_AUDIO_SESSION, sessionId)
+        // Selalu dikirim: sebagian panel langsung menutup diri tanpa extra ini (0 = mix global).
+        putExtra(AudioEffect.EXTRA_AUDIO_SESSION, sessionId.coerceAtLeast(0))
         putExtra(AudioEffect.EXTRA_PACKAGE_NAME, context.packageName)
         putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
     }
     val pm = context.packageManager
-    val activity = context.findActivity()
-    val launched = intent.resolveActivity(pm) != null && runCatching {
-        if (activity != null) {
-            // System effect panels inspect getCallingPackage(), which is null with plain startActivity().
-            @Suppress("DEPRECATION")
-            activity.startActivityForResult(intent, 0)
-        } else {
-            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        }
-    }.isSuccess
-    if (launched) return
+    // Semua panel yang terdaftar, pilihan bawaan sistem lebih dulu.
+    val preferred = pm.resolveActivity(intent, 0)?.activityInfo
+    val panels = pm.queryIntentActivities(intent, 0)
+        .map { it.activityInfo }
+        .filter { it.exported }
+        .sortedByDescending { it.packageName == preferred?.packageName && it.name == preferred.name }
+        .map { Intent(intent).setClassName(it.packageName, it.name) }
+    launchEqualizerPanel(context, panels, 0)
+}
 
-    val soundSettings = Intent(Settings.ACTION_SOUND_SETTINGS).apply {
-        if (activity == null) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+/** Panel yang kembali secepat ini dianggap gagal terbuka. */
+private const val EQUALIZER_BOUNCE_MS = 600L
+
+private fun launchEqualizerPanel(context: Context, panels: List<Intent>, index: Int) {
+    val panel = panels.getOrNull(index) ?: return openSoundSettings(context)
+    val next = { launchEqualizerPanel(context, panels, index + 1) }
+    val activity = context.findActivity()
+    val host = activity as? androidx.activity.ComponentActivity
+    if (host == null) {
+        if (activity == null) panel.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (runCatching { context.startActivity(panel) }.isFailure) next()
+        return
     }
-    if (soundSettings.resolveActivity(pm) != null &&
+    // startActivityForResult: panel memeriksa getCallingPackage(), dan hasilnya
+    // memberi tahu kalau panel langsung menutup diri.
+    var launchedAt = 0L
+    var launcher: androidx.activity.result.ActivityResultLauncher<Intent>? = null
+    launcher = host.activityResultRegistry.register(
+        "system_equalizer_$index",
+        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        launcher?.unregister()
+        val bounced = result.resultCode == Activity.RESULT_CANCELED &&
+            android.os.SystemClock.elapsedRealtime() - launchedAt < EQUALIZER_BOUNCE_MS
+        if (bounced) next()
+    }
+    launchedAt = android.os.SystemClock.elapsedRealtime()
+    if (runCatching { launcher.launch(panel) }.isFailure) {
+        launcher.unregister()
+        next()
+    }
+}
+
+private fun openSoundSettings(context: Context) {
+    val soundSettings = Intent(Settings.ACTION_SOUND_SETTINGS).apply {
+        if (context.findActivity() == null) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    if (soundSettings.resolveActivity(context.packageManager) != null &&
         runCatching { context.startActivity(soundSettings) }.isSuccess
     ) {
         return
