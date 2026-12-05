@@ -4704,7 +4704,10 @@ fun NowPlayingScreen(
                             // directly connected below the cover like Apple Music.
                             val target = rect
                             val pillTravel = dock?.travel() ?: 0f
-                            val riding = if (fullBleedFlight || pillTravel <= 0f) 0f else
+                            // Titik awal dihitung relatif terhadap panel (seperti Apple Music):
+                            // jarak cover ke tepi atas panel menyusut lurus dari posisinya
+                            // di mini player sampai 0, tanpa melorot di tengah drag.
+                            val riding = if (pillTravel <= 0f) 0f else
                                 (dockFrame.offset - pillTravel).coerceAtMost(0f) * (1f - p())
                             val start = mini.translate(0f, riding)
                             // Vertical position leads the size a little, so the cover climbs
@@ -4764,10 +4767,41 @@ fun NowPlayingScreen(
                             )
                         }
                         fun sleeveShown(): Float = bannerShown() * (dockT() / 0.12f).coerceIn(0f, 1f)
+                        // Tinggi gambar di dalam sleeve selagi di-drag: rasionya sama
+                        // dengan banner saat diam. Sisa sleeve di bawahnya diisi blur.
+                        fun dockCoverHeight(width: Float, height: Float): Float {
+                            if (!docking() || bannerShare() <= 0f || p() > 0f || playerBounds.width <= 0) {
+                                return height
+                            }
+                            val full = with(density) {
+                                (stillBottomPx().takeIf { it > 0f } ?: heroHeight.toPx()) +
+                                    CanvasFadeTuning.offset().coerceAtLeast(0f).dp.toPx()
+                            }
+                            return minOf(full * width / playerBounds.width, height)
+                        }
+                        val dockCover = Modifier.layout { measurable, constraints ->
+                            val height = dockCoverHeight(
+                                constraints.maxWidth.toFloat(),
+                                constraints.maxHeight.toFloat(),
+                            ).roundToInt()
+                            val placeable = measurable.measure(
+                                Constraints.fixed(constraints.maxWidth, height),
+                            )
+                            layout(constraints.maxWidth, constraints.maxHeight) {
+                                placeable.place(0, 0)
+                            }
+                        }
                         fun sleeveCorner(): Dp {
                             val corner = 8.dp * (1f - sleeveShown())
                             val t = dockT()
-                            return if (dock == null || t >= 1f) corner else lerp(dock.miniArtCorner(), corner, t)
+                            if (dock == null || t >= 1f) return corner
+                            // Banner full-bleed tetap membulat selama di-drag, baru rata
+                            // di ujung saat panel hampir menutupi layar.
+                            if (bannerShown() > 0f) {
+                                val held = lerp(dock.miniArtCorner(), 14.dp, (t / 0.2f).coerceIn(0f, 1f))
+                                return held * (1f - ((t - 0.85f) / 0.15f).coerceIn(0f, 1f))
+                            }
+                            return lerp(dock.miniArtCorner(), corner, t)
                         }
 
                         // The sleeve proper — card, banner and thumbnail in turn, see
@@ -4980,7 +5014,7 @@ fun NowPlayingScreen(
                                     if (shown > 0f) {
                                         // Mask yang sama dengan klip hidup (CanvasFadeTuning).
                                         drawTunedFadeMask(
-                                            endY = size.height,
+                                            endY = dockCoverHeight(size.width, size.height),
                                             fadeFraction = stillFadeFraction(),
                                             shown = shown,
                                         )
@@ -5107,6 +5141,7 @@ fun NowPlayingScreen(
                                 // loading still finishes in the background and
                                 // [PlayerArtwork.loaded] still flips the moment it does.
                                 modifier = Modifier
+                                    .then(dockCover)
                                     .fillMaxSize()
                                     // Cover baru meluncur masuk dari arah gerak (next
                                     // dari kanan, previous dari kiri) sambil mengendap
@@ -5202,6 +5237,7 @@ fun NowPlayingScreen(
                                 contentDescription = null,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
+                                    .then(dockCover)
                                     .fillMaxSize()
                                     .graphicsLayer {
                                         val sweeping = dissolve.outgoing != null
