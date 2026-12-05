@@ -3428,6 +3428,71 @@ fun NowPlayingScreen(
                     backdropDockFadeModifier.graphicsLayer { alpha = fullArtworkBackdropAlpha },
                 )
 
+                // Sambungan canvas seperti view_motion_container Apple Music: cerminan
+                // blur tepat di bawah video, di atas latar bersama. Satu lapisan yang
+                // sama dipakai saat di-drag dan saat diam. Cover statis tidak memakainya.
+                if (canvas != null && heroMode && canvas.source != CanvasSource.SPOTIFY) {
+                    val extensionAlpha by animateFloatAsState(
+                        targetValue = if (!lyricsOpen && !queueOpen) 1f else 0f,
+                        animationSpec = tween(durationMillis = 300),
+                        label = "canvasExtension",
+                    )
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .then(backdropDockFadeModifier)
+                            .graphicsLayer {
+                                alpha = extensionAlpha
+                                compositingStrategy = CompositingStrategy.Offscreen
+                            }
+                            .drawBehind {
+                                val image = fullArtworkBlurImage ?: return@drawBehind
+                                if (playerBounds.width <= 0 || image.width <= 0) return@drawBehind
+                                val dragging = docking() && dockFrame.sleeve.height > 0f
+                                val left = if (dragging) dockFrame.portalLeft else 0f
+                                val top = if (dragging) dockFrame.portalTop else 0f
+                                val width = if (dragging) dockFrame.sleeve.width else size.width
+                                val restHeight = if (canvasAspect > 0f && canvasAspect < 1f) {
+                                    size.width / canvasAspect
+                                } else {
+                                    (stillBottomPx().takeIf { it > 0f } ?: heroHeight.toPx()) +
+                                        CanvasFadeTuning.offset().coerceAtLeast(0f).dp.toPx()
+                                }
+                                val coverHeight = restHeight * width / playerBounds.width
+                                // Sumbu cermin di awal pudar cover, supaya tidak ada garis.
+                                val overlap = coverHeight * stillFadeFraction() *
+                                    CanvasFadeTuning.effectiveHeight()
+                                val axis = top + coverHeight - overlap.coerceIn(0f, coverHeight * 0.5f)
+                                val imageHeight = width * image.height / image.width.toFloat()
+                                scale(1f, -1f, Offset(left + width / 2f, axis)) {
+                                    drawImage(
+                                        image = image,
+                                        dstOffset = IntOffset(
+                                            left.roundToInt(),
+                                            (axis - imageHeight).roundToInt(),
+                                        ),
+                                        dstSize = IntSize(
+                                            width.roundToInt().coerceAtLeast(1),
+                                            imageHeight.roundToInt().coerceAtLeast(1),
+                                        ),
+                                        filterQuality = FilterQuality.High,
+                                    )
+                                }
+                                // Ujung bawah sambungan melebur ke latar bersama.
+                                drawRect(
+                                    brush = Brush.verticalGradient(
+                                        0f to Color.Black,
+                                        0.4f to Color.Black,
+                                        1f to Color.Transparent,
+                                        startY = axis,
+                                        endY = axis + imageHeight * 0.85f,
+                                    ),
+                                    blendMode = BlendMode.DstIn,
+                                )
+                            },
+                    )
+                }
+
                 // Mount once, behind the controls. A known portrait aspect changes the
                 // invisible view to full-player bounds before its first frame is shown.
                 PlayerBoxSlice(modifier = dockUiFadeModifier) {
