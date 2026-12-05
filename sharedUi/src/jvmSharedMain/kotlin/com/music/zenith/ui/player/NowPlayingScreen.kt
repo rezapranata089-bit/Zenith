@@ -2470,7 +2470,7 @@ fun NowPlayingScreen(
         movableContentOf<Modifier> { backdropModifier ->
             FullArtworkBlurBackdrop(
                 image = currentFullArtworkBlurImage.value,
-                motionSource = if (currentHasLiveCanvasFrame.value) null else currentFullArtworkSourceImage.value,
+                motionSource = currentFullArtworkSourceImage.value,
                 modifier = backdropModifier,
                 outgoing = dissolve.heldBlur,
                 progress = { dissolve.progress },
@@ -3282,7 +3282,7 @@ fun NowPlayingScreen(
                 // Legacy mesh aktif + canvas non-Spotify (Apple Music): panel lirik/queue
                 // memakai mesh legacy, bukan blur cover/frame. Spotify tetap seperti semula.
                 val canvasPanelMesh = !tabletArtworkBackdrop && canvas != null && heroMode &&
-                    (lyricsOpen || queueOpen) && !liveCanvasPanels &&
+                    (lyricsOpen || queueOpen || queueDragging || collapseStarted) && !liveCanvasPanels &&
                     canvas.source != CanvasSource.SPOTIFY && !legacyMesh
                 // Blur statis dari frame terakhir canvas: tetap tampil selama panel terbuka.
                 // Di-key per frame beku: tanpa key, blur dari pembukaan panel sebelumnya
