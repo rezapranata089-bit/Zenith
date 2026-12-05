@@ -2173,7 +2173,13 @@ fun NowPlayingScreen(
     heroClipGeometry.bannerHeightPx = with(density) {
         heroHeight.toPx() + CanvasFadeTuning.offset().coerceAtLeast(0f).dp.toPx()
     }
-    heroClipGeometry.fade = if (clipPortrait) clipFadeFraction else HERO_FADE_FRACTION
+    // Canvas gaya Apple Music: video tidak dipudarkan, blur ditumpuk di atasnya.
+    val appleCanvasHero = canvas != null && heroMode && canvas.source != CanvasSource.SPOTIFY
+    heroClipGeometry.fade = when {
+        appleCanvasHero -> 0f
+        clipPortrait -> clipFadeFraction
+        else -> HERO_FADE_FRACTION
+    }
     val panelSnapKey = remember { BooleanArray(1) }
     SideEffect {
         val open = lyricsOpen || queueOpen
@@ -2676,6 +2682,8 @@ fun NowPlayingScreen(
     val onClipResumed: () -> Unit = { CanvasStills.fresh = false }
     // The sleeve, drawn over the faded player while it docks — see the sleeve.
     val sleeveLayer = rememberGraphicsLayer()
+    // Sambungan blur canvas, digambar ulang di atas sleeve selagi docking.
+    val extensionLayer = rememberGraphicsLayer()
     // The plain thumbnail, drawn over the clip's frame while docking so the
     // flying artwork lands as the same picture the mini player's cover shows.
     val thumbLayer = rememberGraphicsLayer()
@@ -2728,6 +2736,7 @@ fun NowPlayingScreen(
                         val portalScale = dockFrame.portalScale
                         scale(portalScale, portalScale, pivot = Offset.Zero) { drawLayer(sleeveLayer) }
                     }
+                    if (appleCanvasHero) drawLayer(extensionLayer)
                 }
                 // The title and menu stand above the artwork, whose dissolving
                 // foot would otherwise wash them out.
@@ -3433,7 +3442,9 @@ fun NowPlayingScreen(
                 // Sambungan canvas seperti view_motion_container Apple Music: cerminan
                 // blur tepat di bawah video, di atas latar bersama. Satu lapisan yang
                 // sama dipakai saat di-drag dan saat diam. Cover statis tidak memakainya.
-                if (canvas != null && heroMode && canvas.source != CanvasSource.SPOTIFY) {
+                // Disimpan dulu, dipanggil setelah klip video supaya berada di atasnya.
+                val canvasExtension: @Composable () -> Unit = {
+                if (appleCanvasHero) {
                     val extensionAlpha by animateFloatAsState(
                         targetValue = if (!lyricsOpen && !queueOpen) 1f else 0f,
                         animationSpec = tween(durationMillis = 300),
@@ -3468,6 +3479,11 @@ fun NowPlayingScreen(
                     Box(
                         Modifier
                             .fillMaxSize()
+                            .drawWithContent {
+                                extensionLayer.record { this@drawWithContent.drawContent() }
+                                // Selagi docking, portal player yang menggambarnya.
+                                if (!docking()) drawLayer(extensionLayer)
+                            }
                             .then(backdropDockFadeModifier)
                             .graphicsLayer {
                                 alpha = extensionAlpha
@@ -3559,6 +3575,7 @@ fun NowPlayingScreen(
                                 }
                             },
                     )
+                }
                 }
 
                 // Mount once, behind the controls. A known portrait aspect changes the
@@ -3685,6 +3702,7 @@ fun NowPlayingScreen(
                             onCoverChanged = { canvasCover.floatValue = it },
                             bottomFade = when {
                                 clipFullscreen -> 0f
+                                appleCanvasHero -> 0f
                                 growBox -> HERO_FADE_FRACTION
                                 clipPortrait -> clipFadeFraction
                                 clipFillsPanels -> 0f
@@ -3768,6 +3786,8 @@ fun NowPlayingScreen(
                     }
                 }
                 }
+
+                canvasExtension()
 
                 // Live blur on: the clip itself is blurred live on its TextureView; no static still.
 
@@ -5152,7 +5172,7 @@ fun NowPlayingScreen(
                                             style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()),
                                         )
                                     }
-                                    if (shown > 0f) {
+                                    if (shown > 0f && !appleCanvasHero) {
                                         // Mask yang sama dengan klip hidup (CanvasFadeTuning).
                                         drawTunedFadeMask(
                                             endY = dockCoverHeight(size.width, size.height),
