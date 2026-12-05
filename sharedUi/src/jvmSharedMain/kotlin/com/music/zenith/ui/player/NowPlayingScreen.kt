@@ -2176,7 +2176,11 @@ fun NowPlayingScreen(
         heroHeight.toPx() + CanvasFadeTuning.offset().coerceAtLeast(0f).dp.toPx()
     }
     // Canvas gaya Apple Music: video tidak dipudarkan, blur ditumpuk di atasnya.
-    val appleCanvasHero = canvas != null && heroMode && canvas.source != CanvasSource.SPOTIFY
+    // Hanya aktif bila gaya Apple Music dipilih (Apple Music blur ON, Legacy Mesh OFF).
+    // Selain itu cover memudar ke backdrop pilihan (mesh legacy / blur default) seperti
+    // cover biasa, jadi setelan blur benar-benar mengubah tampilan di bawah canvas.
+    val appleCanvasHero = canvas != null && heroMode && canvas.source != CanvasSource.SPOTIFY &&
+        appleMusicBlur && !legacyMesh
     heroClipGeometry.fade = when {
         appleCanvasHero -> 0f
         clipPortrait -> clipFadeFraction
@@ -3460,9 +3464,31 @@ fun NowPlayingScreen(
                 if (appleCanvasHero) {
                     // Strip bawah frame klip asli (bukan blur seluruh cover), di-blur sendiri
                     // seperti L0.a Apple Music; tint dihitung dari strip yang sama.
-                    val extensionStrip = remember(canvasEdgeFrame, fullArtworkSourceImage, fullArtworkBlurImage) {
-                        buildMotionStrip(canvasEdgeFrame ?: fullArtworkSourceImage ?: fullArtworkBlurImage)
+                    // Frame still yang tersimpan dari klip ini: sudah ada sebelum player
+                    // selesai dibuka, jadi sambungan langsung sama dengan frame klip dan
+                    // tidak berganti dari cover/blur cadangan setelah dock selesai.
+                    // Dibaca tanpa observasi supaya tidak recompose di tengah gerakan.
+                    val extensionStillFrame = canvas?.url?.let { url ->
+                        Snapshot.withoutReadObservation {
+                            CanvasStills.current?.takeIf { it.url == url }?.image
+                        }
                     }
+                    val builtStrip = remember(
+                        canvasEdgeFrame,
+                        extensionStillFrame,
+                        fullArtworkSourceImage,
+                        fullArtworkBlurImage,
+                    ) {
+                        buildMotionStrip(
+                            canvasEdgeFrame ?: extensionStillFrame
+                                ?: fullArtworkSourceImage ?: fullArtworkBlurImage,
+                        )
+                    }
+                    // Strip terakhir ditahan per klip: frame gelap sesaat tidak boleh
+                    // menjatuhkan sambungan ke blur cover dan tint hitam.
+                    val heldStrip = remember(canvas?.url) { arrayOfNulls<MotionStrip>(1) }
+                    if (builtStrip != null) heldStrip[0] = builtStrip
+                    val extensionStrip = builtStrip ?: heldStrip[0]
                     val extensionTint = extensionStrip?.tint ?: Color.Black
                     Box(
                         Modifier
@@ -3491,7 +3517,17 @@ fun NowPlayingScreen(
                                     (stillBottomPx().takeIf { it > 0f } ?: heroHeight.toPx()) +
                                         CanvasFadeTuning.offset().coerceAtLeast(0f).dp.toPx()
                                 }
-                                val coverBottom = top + restHeight * width / playerBounds.width
+                                val restBottom = top + restHeight * width / playerBounds.width
+                                // Selagi di-drag ke queue/lirik, sleeve menyusut ke header
+                                // mengikuti p(). Sambungan ikut naik bersama tepi bawah
+                                // cover, jadi cover selalu menempel di atas blurnya.
+                                val coverBottom = if (dragging) {
+                                    restBottom
+                                } else {
+                                    val thumbBottom =
+                                        (statusBarTop + topStrip + ART_BOX_TOP_PAD + THUMB_SIZE).toPx()
+                                    restBottom + (thumbBottom - restBottom) * p().coerceIn(0f, 1f)
+                                }
                                 // player_motion_barrier_margin = -150dp
                                 val overlap = minOf(150.dp.toPx(), (coverBottom - top) * 0.5f)
                                 val start = coverBottom - overlap
@@ -3601,7 +3637,17 @@ fun NowPlayingScreen(
                             else smootherStep(p().coerceIn(0f, 1f))
                         }
                         // Fade bawah klip hero menghilang bertahap seiring klip memenuhi layar.
-                        val fadeScale: () -> Float = if (growBox) {
+                        val fadeScale: () -> Float = if (appleCanvasHero) {
+                            // Gaya Apple Music: diam tanpa pudar (sambungan blur yang
+                            // menutup tepi bawah). Begitu drag/collapse mulai, pudar
+                            // naik cepat selagi sambungan memudar, supaya tepi bawah
+                            // tidak pernah flat tanpa blur.
+                            ({
+                                val c = p().coerceIn(0f, 1f)
+                                smootherStep((c / 0.15f).coerceIn(0f, 1f)) *
+                                    (if (growBox) 1f - smootherStep(c) else 1f)
+                            })
+                        } else if (growBox) {
                             ({ 1f - smootherStep(p().coerceIn(0f, 1f)) })
                         } else {
                             ({ 1f })
@@ -3705,7 +3751,13 @@ fun NowPlayingScreen(
                             onCoverChanged = { canvasCover.floatValue = it },
                             bottomFade = when {
                                 clipFullscreen -> 0f
-                                appleCanvasHero -> 0f
+                                appleCanvasHero -> if (clipFillsPanels) {
+                                    0f
+                                } else if (clipPortrait) {
+                                    clipFadeFraction
+                                } else {
+                                    HERO_FADE_FRACTION
+                                }
                                 growBox -> HERO_FADE_FRACTION
                                 clipPortrait -> clipFadeFraction
                                 clipFillsPanels -> 0f
@@ -5175,12 +5227,20 @@ fun NowPlayingScreen(
                                             style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()),
                                         )
                                     }
-                                    if (shown > 0f && !appleCanvasHero) {
+                                    // Gaya Apple Music: diam tanpa pudar (sambungan blur yang
+                                    // menutup tepi bawah), lalu pudar naik cepat begitu cover
+                                    // bergerak, seirama dengan sambungan yang memudar.
+                                    val maskShown = if (appleCanvasHero) {
+                                        shown * smootherStep((p() / 0.15f).coerceIn(0f, 1f))
+                                    } else {
+                                        shown
+                                    }
+                                    if (maskShown > 0f) {
                                         // Mask yang sama dengan klip hidup (CanvasFadeTuning).
                                         drawTunedFadeMask(
                                             endY = dockCoverHeight(size.width, size.height),
                                             fadeFraction = stillFadeFraction(),
-                                            shown = shown,
+                                            shown = maskShown,
                                         )
                                     }
                                     // Tidak ada blur kedua di sini: bagian yang dipudarkan
