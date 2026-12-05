@@ -3523,28 +3523,26 @@ fun NowPlayingScreen(
                                     drawRect(Color(0x0AFFFFFF))
                                 }
 
-                                // Tepi atas sambungan muncul halus mengikuti busur.
-                                val sagitta = overlap / 2f
-                                val columns = 48
-                                for (column in 0 until columns) {
-                                    val x0 = (left + width * column / columns).roundToInt().toFloat()
-                                    val x1 = (left + width * (column + 1) / columns).roundToInt().toFloat()
-                                    val u = (column + 0.5f) / columns * 2f - 1f
-                                    val fadeTop = start + sagitta * u * u
-                                    drawRect(
-                                        brush = Brush.verticalGradient(
-                                            0f to Color.Transparent,
-                                            1f to Color.Black,
-                                            startY = fadeTop,
-                                            endY = fadeTop + sagitta,
-                                        ),
-                                        topLeft = Offset(x0, start),
-                                        size = Size(x1 - x0, bottom - start),
-                                        blendMode = BlendMode.DstIn,
-                                    )
-                                }
+                                // Tepi atas sambungan mengikuti busur sagitta Apple Music L0$b (bentuk U/V halus, tanpa kolom).
+                                val sagitta = (overlap * 0.5f).coerceAtLeast(1f)
+                                val r0 = (width * width) / (8f * sagitta) + sagitta * 0.5f
+                                val r1 = r0 + sagitta
+                                val arcCenterY = coverBottom - r1
+                                val innerStop = (r0 / r1).coerceIn(0f, 0.999f)
+                                drawRect(
+                                    brush = Brush.radialGradient(
+                                        0f to Color.Transparent,
+                                        innerStop to Color.Transparent,
+                                        1f to Color.Black,
+                                        center = Offset(left + width * 0.5f, arcCenterY),
+                                        radius = r1,
+                                    ),
+                                    topLeft = Offset(left, start),
+                                    size = Size(width, bottom - start),
+                                    blendMode = BlendMode.DstIn,
+                                )
 
-                                // motion_color_gradient_overlay: mulai di batas bawah video.
+                                // motion_color_gradient_overlay (L0$c): mulai di batas bawah video.
                                 if (bottom - coverBottom >= 1f) {
                                     drawRect(
                                         brush = Brush.verticalGradient(
@@ -3558,19 +3556,19 @@ fun NowPlayingScreen(
                                         topLeft = Offset(left, coverBottom),
                                         size = Size(width, bottom - coverBottom),
                                     )
-                                    // motion_legibility_gradient: #171717 @70% (b3), alpha 0 -> 0.2 -> 1.0.
-                                    drawRect(
-                                        brush = Brush.verticalGradient(
-                                            0f to Color.Transparent,
-                                            0.2f to Color(0xFF171717).copy(alpha = 0.7f * 0.2f),
-                                            1f to Color(0xFF171717).copy(alpha = 0.7f),
-                                            startY = coverBottom,
-                                            endY = bottom,
-                                        ),
-                                        topLeft = Offset(left, coverBottom),
-                                        size = Size(width, bottom - coverBottom),
-                                    )
                                 }
+                                // motion_legibility_gradient (l0$h): #b3171717 dengan alpha [0.2, 0.0, 1.0] pada [0, 0.2, 1].
+                                drawRect(
+                                    brush = Brush.verticalGradient(
+                                        0f to Color(0xFF171717).copy(alpha = (0xB3 / 255f) * 0.2f),
+                                        0.2f to Color.Transparent,
+                                        1f to Color(0xFF171717).copy(alpha = 0xB3 / 255f),
+                                        startY = start,
+                                        endY = bottom,
+                                    ),
+                                    topLeft = Offset(left, start),
+                                    size = Size(width, bottom - start),
+                                )
                             },
                     )
                 }
