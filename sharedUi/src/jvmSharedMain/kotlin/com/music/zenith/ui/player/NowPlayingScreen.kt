@@ -3585,11 +3585,14 @@ fun NowPlayingScreen(
                                 // bukan digambar di tinggi banner sementara cover masih kecil.
                                 val collapsing = !docked && !liveCanvasPanels && p() > 0f &&
                                     dockFrame.sleeve.height > 0f
-                                val dragging = docked || collapsing
-                                val left = if (dragging) dockFrame.portalLeft else 0f
-                                val top = if (dragging) dockFrame.portalTop else 0f
-                                val width = if (dragging) dockFrame.sleeve.width else size.width
-                                val bottom = if (dragging) top + dockFrame.sleeve.height else size.height
+                                // Saat collapse hanya tepi atas yang mengikuti dasar sleeve; lebar dan
+                                // tepi bawah tetap layar penuh seperti saat diam, jadi tidak ada tepi
+                                // bawah tajam dan tidak ada lonjakan ketika p mencapai 0.
+                                val dragging = docked
+                                val left = if (docked) dockFrame.portalLeft else 0f
+                                val top = if (docked || collapsing) dockFrame.portalTop else 0f
+                                val width = if (docked) dockFrame.sleeve.width else size.width
+                                val bottom = if (docked) top + dockFrame.sleeve.height else size.height
                                 val baseHeight = if (canvasAspect > 0f && canvasAspect < 1f) {
                                     size.width / canvasAspect
                                 } else {
@@ -3603,7 +3606,7 @@ fun NowPlayingScreen(
                                 val restHeight = baseHeight +
                                     (size.height - baseHeight).coerceAtLeast(0f) * growProgress
                                 val coverBottom = if (collapsing) {
-                                    bottom
+                                    dockFrame.portalTop + dockFrame.sleeve.height
                                 } else {
                                     top + restHeight * width / playerBounds.width
                                 }
