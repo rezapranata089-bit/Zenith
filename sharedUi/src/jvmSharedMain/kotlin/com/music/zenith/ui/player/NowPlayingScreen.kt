@@ -341,6 +341,12 @@ private const val MESH_REFRESH_MS = 3_000L
  */
 private const val LIVE_BLUR_REFRESH_MS = 160L
 
+/** Apple Music memanggil L0.a tiap 42 ms (C0125l0$f: postDelayed 42L), sekitar 24 fps. */
+private const val APPLE_MOTION_REFRESH_MS = 42L
+
+/** Lama peleburan antar strip blur Apple Music; sekitar dua frame refresh. */
+private const val APPLE_MOTION_BLEND_MS = 90f
+
 /** Legacy mesh only tints the cover edge off the clip: a slow readback is enough. */
 private const val LEGACY_MESH_EDGE_REFRESH_MS = 480L
 
@@ -1372,7 +1378,7 @@ fun NowPlayingScreen(
         liveReduceMotion -> MESH_REFRESH_MS
         legacyMesh -> LEGACY_MESH_EDGE_REFRESH_MS
         liveReduceBlur -> MESH_REFRESH_MS
-        else -> LIVE_BLUR_REFRESH_MS
+        else -> if (appleMusicBlur) APPLE_MOTION_REFRESH_MS else LIVE_BLUR_REFRESH_MS
     }
     // Tepi cover menerima setiap frame; palet mesh tetap diperbarui pelan
     // (MESH_REFRESH_MS) karena kuantisasinya mahal.
@@ -3553,7 +3559,9 @@ fun NowPlayingScreen(
                         val startNs = androidx.compose.runtime.withFrameNanos { it }
                         while (true) {
                             val nowNs = androidx.compose.runtime.withFrameNanos { it }
-                            val t = ((nowNs - startNs) / 1_000_000f / 240f).coerceIn(0f, 1f)
+                            // Apple menimpa strip tiap 42 ms tanpa peleburan; ~2 frame cukup
+                            // untuk menghaluskan tanpa membuat blur tertinggal dari klip.
+                            val t = ((nowNs - startNs) / 1_000_000f / APPLE_MOTION_BLEND_MS).coerceIn(0f, 1f)
                             shownStrip.value = blendMotionStrips(from, next, smootherStep(t))
                             if (t >= 1f) break
                         }
@@ -3683,22 +3691,25 @@ fun NowPlayingScreen(
                                     val dstW = blurWidth.roundToInt().coerceAtLeast(1)
                                     val dstH = viewH.roundToInt().coerceAtLeast(1)
                                     val srcTop = image.height - stripHeight
+                                    // Semua tepi dibulatkan ke piksel utuh dan pivot flip tepat di tengah rect
+                                    // bawah, supaya dua gambar bertemu di cb tanpa celah anti-alias (garis lurus).
+                                    val cb = coverBottom.roundToInt()
                                     // Di atas tepi bawah cover: strip tegak, baris terbawah di coverBottom.
                                     drawImage(
                                         image = image,
                                         srcOffset = IntOffset(0, srcTop),
                                         srcSize = IntSize(image.width, stripHeight),
-                                        dstOffset = IntOffset(blurLeft.roundToInt(), (coverBottom - viewH).roundToInt()),
+                                        dstOffset = IntOffset(blurLeft.roundToInt(), cb - dstH),
                                         dstSize = IntSize(dstW, dstH),
                                         filterQuality = FilterQuality.High,
                                     )
                                     // Di bawah tepi bawah cover: strip dibalik, baris terbawah di coverBottom.
-                                    scale(1f, -1f, Offset(left + width / 2f, coverBottom + viewH / 2f)) {
+                                    scale(1f, -1f, Offset(left + width / 2f, cb + dstH / 2f)) {
                                         drawImage(
                                             image = image,
                                             srcOffset = IntOffset(0, srcTop),
                                             srcSize = IntSize(image.width, stripHeight),
-                                            dstOffset = IntOffset(blurLeft.roundToInt(), coverBottom.roundToInt()),
+                                            dstOffset = IntOffset(blurLeft.roundToInt(), cb),
                                             dstSize = IntSize(dstW, dstH),
                                             filterQuality = FilterQuality.High,
                                         )
@@ -3706,11 +3717,12 @@ fun NowPlayingScreen(
                                 }
 
                                 // Tepi atas sambungan mengikuti busur sagitta Apple Music L0$b (bentuk U/V halus, tanpa kolom).
-                                // Titik solid penuh ditarik sedikit di atas coverBottom agar tepi bawah video tertutup mulus.
+                                // L0$b Apple: masker penuh tepat di tepi bawah video (coverBottom), landai 75dp di
+                                // tengah dan 150dp di tepi kiri-kanan, tanpa digeser ke atas.
                                 val sagitta = (overlap * 0.5f).coerceAtLeast(1f)
                                 val r0 = (width * width) / (8f * sagitta) + sagitta * 0.5f
                                 val r1 = r0 + sagitta
-                                val solidAt = coverBottom - minOf(24.dp.toPx(), overlap * 0.15f)
+                                val solidAt = coverBottom
                                 val arcCenterY = solidAt - r1
                                 val innerStop = (r0 / r1).coerceIn(0f, 0.999f)
                                 // motion_color_gradient_overlay (L0$c): view terpisah yang mulai di tepi bawah
