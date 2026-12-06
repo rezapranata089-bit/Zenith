@@ -325,6 +325,18 @@ private fun rememberAppleMusicMotionFrame(
             // Blur + crop 1.3x overscan border off the main thread
             val nextFrame = withContext(Dispatchers.Default) {
                 warpedBmp.readPixels(pixels)
+                // LyricsBackgroundLayerView.a(): hitam 50% (0x7f0600c8) lalu putih 5%
+                // (0x7f0600c9) di atas komposit sebelum diblur; digabung per piksel.
+                for (i in pixels.indices) {
+                    val c = pixels[i]
+                    val r = (((c shr 16) and 0xFF) * MOTION_OVERLAY_KEEP + MOTION_OVERLAY_LIFT)
+                        .toInt().coerceIn(0, 255)
+                    val g = (((c shr 8) and 0xFF) * MOTION_OVERLAY_KEEP + MOTION_OVERLAY_LIFT)
+                        .toInt().coerceIn(0, 255)
+                    val b = ((c and 0xFF) * MOTION_OVERLAY_KEEP + MOTION_OVERLAY_LIFT)
+                        .toInt().coerceIn(0, 255)
+                    pixels[i] = (c and (0xFF shl 24)) or (r shl 16) or (g shl 8) or b
+                }
                 repeat(FULL_BLUR_PASSES) {
                     boxBlurPass(pixels, scratch, bw, bh, blurRadius, horizontal = true)
                     boxBlurPass(scratch, pixels, bw, bh, blurRadius, horizontal = false)
@@ -1144,6 +1156,13 @@ private const val MOTION_OVERSCAN = 1.3f
 private const val MOTION_DOWNSCALE = 20f
 private const val MOTION_SATURATION = 2.5f
 private const val MOTION_FRAME_DELAY_MS = 42L
+
+/**
+ * Overlay Apple Music (mode gelap): hitam #80000000 lalu putih #0dffffff.
+ * (1 - 0.5) * (1 - 0.05) = 0.475; 255 * 0.05 = 12.75.
+ */
+private const val MOTION_OVERLAY_KEEP = 0.475f
+private const val MOTION_OVERLAY_LIFT = 12.75f
 
 private val APPLE_MOTION_MESHES = arrayOf(
     floatArrayOf(
