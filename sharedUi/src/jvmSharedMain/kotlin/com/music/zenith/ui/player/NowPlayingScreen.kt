@@ -3538,11 +3538,10 @@ fun NowPlayingScreen(
                                 if (!docking()) drawLayer(extensionLayer)
                             }
                             .graphicsLayer {
-                                // Kurva yang sama dengan blur panel di bawahnya (smootherStep(p)),
-                                // jadi sambungan dan backdrop bertukar seirama dengan jari.
-                                alpha = 1f - smootherStep(
-                                    maxOf(p(), queueSlide.floatValue).coerceIn(0f, 1f),
-                                )
+                                // Memudar habis bersama hilangnya video (p = 0.5) agar tidak bertabrakan
+                                // dengan FullArtworkBlurBackdrop halaman lirik/queue di belakangnya.
+                                val collapse = maxOf(p(), queueSlide.floatValue).coerceIn(0f, 1f)
+                                alpha = (1f - 2f * collapse).coerceIn(0f, 1f)
                                 compositingStrategy = CompositingStrategy.Offscreen
                             }
                             .drawBehind {
@@ -3561,17 +3560,7 @@ fun NowPlayingScreen(
                                     (stillBottomPx().takeIf { it > 0f } ?: heroHeight.toPx()) +
                                         CanvasFadeTuning.offset().coerceAtLeast(0f).dp.toPx()
                                 }
-                                val restBottom = top + restHeight * width / playerBounds.width
-                                // Selagi di-drag ke queue/lirik, sleeve menyusut ke header
-                                // mengikuti p(). Sambungan ikut naik bersama tepi bawah
-                                // cover, jadi cover selalu menempel di atas blurnya.
-                                val coverBottom = if (dragging) {
-                                    restBottom
-                                } else {
-                                    val thumbBottom =
-                                        (statusBarTop + topStrip + ART_BOX_TOP_PAD + THUMB_SIZE).toPx()
-                                    restBottom + (thumbBottom - restBottom) * p().coerceIn(0f, 1f)
-                                }
+                                val coverBottom = top + restHeight * width / playerBounds.width
                                 // player_motion_barrier_margin = -150dp
                                 val overlap = minOf(150.dp.toPx(), (coverBottom - top) * 0.5f)
                                 val start = coverBottom - overlap
@@ -3643,13 +3632,13 @@ fun NowPlayingScreen(
                                         size = Size(width, bottom - coverBottom),
                                     )
                                 }
-                                // motion_legibility_gradient (l0$h): mulai halus dari transparan di batas video.
+                                // motion_legibility_gradient: penyeimbang kontras ringan tanpa menumpuk gelap berlebih.
                                 if (bottom - coverBottom >= 1f) {
                                     drawRect(
                                         brush = Brush.verticalGradient(
                                             0f to Color.Transparent,
-                                            0.2f to Color.Black.copy(alpha = 0.16f * 0.2f),
-                                            1f to Color.Black.copy(alpha = 0.16f),
+                                            0.2f to Color(0xFF171717).copy(alpha = 0.06f),
+                                            1f to Color(0xFF171717).copy(alpha = 0.30f),
                                             startY = coverBottom,
                                             endY = bottom,
                                         ),
