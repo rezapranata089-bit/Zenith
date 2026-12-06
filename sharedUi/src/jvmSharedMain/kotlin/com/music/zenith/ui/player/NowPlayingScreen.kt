@@ -3641,6 +3641,31 @@ fun NowPlayingScreen(
                                 val start = coverBottom - overlap
                                 if (bottom - start < 1f || width < 1f) return@drawBehind
 
+                                // motion_legibility_gradient (C0125l0$h): warna #171717 alpha 0.70 x
+                                // gradien [#33ffffff, transparan, putih] pada stop [0, 0.2, 1.0] di
+                                // seluruh container. Alpha efektif: 0.14 di atas, 0 di 20% tinggi,
+                                // lalu naik linear ke 0.70 di dasar. Urutan z Apple: legibility <
+                                // motion_blur < color overlay, jadi digambar sebelum blur dan di luar
+                                // masker busur.
+                                drawRect(
+                                    brush = Brush.verticalGradient(
+                                        0f to Color(0xFF171717).copy(alpha = 0.14f),
+                                        0.2f to Color(0xFF171717).copy(alpha = 0f),
+                                        1f to Color(0xFF171717).copy(alpha = 0.70f),
+                                        startY = top,
+                                        endY = bottom,
+                                    ),
+                                    topLeft = Offset(left, top),
+                                    size = Size(width, bottom - top),
+                                )
+
+                                // Strip blur + tint + masker busur dalam satu layer terpisah, supaya
+                                // DstIn hanya memotong lapisan ini dan tidak menghapus legibility.
+                                drawContext.canvas.saveLayer(
+                                    androidx.compose.ui.geometry.Rect(left, start, left + width, bottom),
+                                    androidx.compose.ui.graphics.Paint(),
+                                )
+
                                 // motion_blur: strip 1/8 terbawah, dicerminkan, lebar 1.25x.
                                 val stripHeight = if (liveStrip != null) {
                                     image.height
@@ -3706,20 +3731,8 @@ fun NowPlayingScreen(
                                     blendMode = BlendMode.DstIn,
                                 )
 
-                                // motion_legibility_gradient: penyeimbang kontras halus agar tidak terlalu gelap.
-                                if (bottom - coverBottom >= 1f) {
-                                    drawRect(
-                                        brush = Brush.verticalGradient(
-                                            0f to Color.Transparent,
-                                            0.2f to Color(0xFF171717).copy(alpha = 0.03f),
-                                            1f to Color(0xFF171717).copy(alpha = 0.12f),
-                                            startY = coverBottom,
-                                            endY = bottom,
-                                        ),
-                                        topLeft = Offset(left, coverBottom),
-                                        size = Size(width, bottom - coverBottom),
-                                    )
-                                }
+                                // Akhir layer blur: masker busur sudah diterapkan, legibility tetap utuh.
+                                drawContext.canvas.restore()
                             },
                     )
                 }

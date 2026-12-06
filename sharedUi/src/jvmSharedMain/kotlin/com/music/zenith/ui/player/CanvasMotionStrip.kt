@@ -62,6 +62,31 @@ internal fun buildMotionStrip(source: ImageBitmap?): MotionStrip? {
         stripBlurPass(current, scratch, outW, outH, STRIP_BLUR_RADIUS, horizontal = true)
         stripBlurPass(scratch, current, outW, outH, STRIP_BLUR_RADIUS, horizontal = false)
     }
+    // Strip Apple Music hasil ukur screenshot hampir seragam horizontal (selisih kiri-kanan
+    // sekitar 6%), sedangkan blur lokal sigma ~10 kolom pada strip 140 px masih menyisakan
+    // kontras hitam vs kulit. Strip dicampur ke warna rata-ratanya agar sambungan di bawah
+    // cover satu warna dengan tint dan tidak ada tepi gelap yang tertinggal.
+    var meanR = 0f
+    var meanG = 0f
+    var meanB = 0f
+    for (c in current) {
+        meanR += ((c shr 16) and 0xFF).toFloat()
+        meanG += ((c shr 8) and 0xFF).toFloat()
+        meanB += (c and 0xFF).toFloat()
+    }
+    val meanCount = current.size.coerceAtLeast(1)
+    meanR /= meanCount
+    meanG /= meanCount
+    meanB /= meanCount
+    val keepLocal = 1f - STRIP_UNIFORM_MIX
+    for (i in current.indices) {
+        val c = current[i]
+        current[i] = packRgb(
+            (meanR + (((c shr 16) and 0xFF) - meanR) * keepLocal + 0.5f).toInt().coerceIn(0, 255),
+            (meanG + (((c shr 8) and 0xFF) - meanG) * keepLocal + 0.5f).toInt().coerceIn(0, 255),
+            (meanB + ((c and 0xFF) - meanB) * keepLocal + 0.5f).toInt().coerceIn(0, 255),
+        )
+    }
     // L0.a Apple Music: setelah blur, dua warna dilukis ke bitmap strip itu sendiri
     // (res 0x7f0602b6 = #59000000, lalu 0x7f0602b7 = #0Affffff). Tint gradasi adalah
     // rata-rata bitmap yang sudah jadi, jadi strip dan tint selalu satu warna dan
@@ -133,6 +158,9 @@ private const val STRIP_H = 18
 
 /** Setara RenderScript blur radius 25: tiga pass box radius 10 (sigma sekitar 10). */
 private const val STRIP_BLUR_RADIUS = 10
+
+/** Porsi warna rata-rata strip (0 = blur lokal saja, 1 = satu warna), dikalibrasi dari screenshot Apple Music. */
+private const val STRIP_UNIFORM_MIX = 0.92f
 
 private fun stripBlurPass(
     src: IntArray,
