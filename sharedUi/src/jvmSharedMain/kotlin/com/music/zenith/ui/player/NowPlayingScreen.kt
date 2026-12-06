@@ -3659,20 +3659,6 @@ fun NowPlayingScreen(
                                     size = Size(width, bottom - top),
                                 )
 
-                                // Kaki cover berblur progresif (gambar 1 Apple Music): frame klip yang
-                                // sama di-blur lebar, dimasker lengkung U, di atas legibility dan di
-                                // bawah strip warna, sehingga cover tajam menyatu ke blur lalu tint.
-                                liveStrip?.blur?.let { coverBlur ->
-                                    drawCoverBlurFoot(
-                                        blur = coverBlur,
-                                        left = left,
-                                        top = top,
-                                        width = width,
-                                        coverBottom = coverBottom,
-                                        overlap = overlap,
-                                    )
-                                }
-
                                 // Strip blur + tint + masker busur dalam satu layer terpisah, supaya
                                 // DstIn hanya memotong lapisan ini dan tidak menghapus legibility.
                                 drawContext.canvas.saveLayer(
@@ -3689,22 +3675,31 @@ fun NowPlayingScreen(
                                 val blurWidth = width * 1.25f
                                 val blurLeft = left - width * 0.125f
                                 clipRect(left, start, left + width, bottom) {
-                                    scale(1f, -1f, Offset(left + width / 2f, (start + bottom) / 2f)) {
+                                    // L0$b Apple: BitmapShader diskalakan ke seluruh tinggi view (start..bottom)
+                                    // dengan baris terbawah strip tepat di tepi bawah cover, TileMode MIRROR,
+                                    // dan view dibalik (scaleY = -1). Hasilnya simetris terhadap coverBottom:
+                                    // satu sapuan blur halus, bukan salinan cover.
+                                    val viewH = (bottom - start).coerceAtLeast(1f)
+                                    val dstW = blurWidth.roundToInt().coerceAtLeast(1)
+                                    val dstH = viewH.roundToInt().coerceAtLeast(1)
+                                    val srcTop = image.height - stripHeight
+                                    // Di atas tepi bawah cover: strip tegak, baris terbawah di coverBottom.
+                                    drawImage(
+                                        image = image,
+                                        srcOffset = IntOffset(0, srcTop),
+                                        srcSize = IntSize(image.width, stripHeight),
+                                        dstOffset = IntOffset(blurLeft.roundToInt(), (coverBottom - viewH).roundToInt()),
+                                        dstSize = IntSize(dstW, dstH),
+                                        filterQuality = FilterQuality.High,
+                                    )
+                                    // Di bawah tepi bawah cover: strip dibalik, baris terbawah di coverBottom.
+                                    scale(1f, -1f, Offset(left + width / 2f, coverBottom + viewH / 2f)) {
                                         drawImage(
                                             image = image,
-                                            srcOffset = IntOffset(0, image.height - stripHeight),
+                                            srcOffset = IntOffset(0, srcTop),
                                             srcSize = IntSize(image.width, stripHeight),
-                                            dstOffset = IntOffset(blurLeft.roundToInt(), start.roundToInt()),
-                                            dstSize = IntSize(
-                                                blurWidth.roundToInt().coerceAtLeast(1),
-                                                (bottom - start).roundToInt().coerceAtLeast(1),
-                                            ),
-                                            colorFilter = androidx.compose.ui.graphics.ColorFilter.colorMatrix(
-                                                androidx.compose.ui.graphics.ColorMatrix().apply {
-                                                    // Saturasi dan overlay sudah dibakar ke strip (buildMotionStrip).
-                                                    setToSaturation(1f)
-                                                },
-                                            ),
+                                            dstOffset = IntOffset(blurLeft.roundToInt(), coverBottom.roundToInt()),
+                                            dstSize = IntSize(dstW, dstH),
                                             filterQuality = FilterQuality.High,
                                         )
                                     }
@@ -3718,19 +3713,25 @@ fun NowPlayingScreen(
                                 val solidAt = coverBottom - minOf(24.dp.toPx(), overlap * 0.15f)
                                 val arcCenterY = solidAt - r1
                                 val innerStop = (r0 / r1).coerceIn(0f, 0.999f)
-                                // motion_color_gradient_overlay (L0$c): mulai dari start (0..0.4*tinggi) di dalam masker kurva.
-                                drawRect(
-                                    brush = Brush.verticalGradient(
-                                        0f to Color.Transparent,
-                                        0.7f to extensionTint.copy(alpha = 204f / 255f),
-                                        0.9f to extensionTint.copy(alpha = 242f / 255f),
-                                        1f to extensionTint,
-                                        startY = start,
-                                        endY = start + (bottom - start) * 0.4f,
-                                    ),
-                                    topLeft = Offset(left, start),
-                                    size = Size(width, bottom - start),
-                                )
+                                // motion_color_gradient_overlay (L0$c): view terpisah yang mulai di tepi bawah
+                                // video (top = bottom motion_texture), bukan 150dp di atasnya, dengan gradien
+                                // 0..0.4 dari tingginya. Jadi blur di atas dan sedikit di bawah cover tetap
+                                // terlihat lalu melebur halus ke warna solid.
+                                val overlayTop = coverBottom.coerceIn(start, bottom)
+                                if (bottom - overlayTop > 1f) {
+                                    drawRect(
+                                        brush = Brush.verticalGradient(
+                                            0f to Color.Transparent,
+                                            0.7f to extensionTint.copy(alpha = 204f / 255f),
+                                            0.9f to extensionTint.copy(alpha = 242f / 255f),
+                                            1f to extensionTint,
+                                            startY = overlayTop,
+                                            endY = overlayTop + (bottom - overlayTop) * 0.4f,
+                                        ),
+                                        topLeft = Offset(left, overlayTop),
+                                        size = Size(width, bottom - overlayTop),
+                                    )
+                                }
 
                                 drawRect(
                                     brush = Brush.radialGradient(
