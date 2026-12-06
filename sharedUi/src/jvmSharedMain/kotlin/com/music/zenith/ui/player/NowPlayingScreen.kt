@@ -3543,7 +3543,14 @@ fun NowPlayingScreen(
                                 // Memudar habis bersama hilangnya video (p = 0.5) agar tidak bertabrakan
                                 // dengan FullArtworkBlurBackdrop halaman lirik/queue di belakangnya.
                                 val collapse = maxOf(p(), queueSlide.floatValue).coerceIn(0f, 1f)
-                                alpha = (1f - 2f * collapse).coerceIn(0f, 1f)
+                                // growBox: sambungan ikut klip yang tumbuh, jadi memudar sepanjang
+                                // collapse (habis di p = 1, saat blur dan dim klip penuh), bukan
+                                // habis di p = 0.5 yang membuka tepi bawah klip tanpa blur.
+                                alpha = if (growBox) {
+                                    (1f - collapse).coerceIn(0f, 1f)
+                                } else {
+                                    (1f - 2f * collapse).coerceIn(0f, 1f)
+                                }
                                 compositingStrategy = CompositingStrategy.Offscreen
                             }
                             .drawBehind {
@@ -3556,12 +3563,18 @@ fun NowPlayingScreen(
                                 val top = if (dragging) dockFrame.portalTop else 0f
                                 val width = if (dragging) dockFrame.sleeve.width else size.width
                                 val bottom = if (dragging) top + dockFrame.sleeve.height else size.height
-                                val restHeight = if (canvasAspect > 0f && canvasAspect < 1f) {
+                                val baseHeight = if (canvasAspect > 0f && canvasAspect < 1f) {
                                     size.width / canvasAspect
                                 } else {
                                     (stillBottomPx().takeIf { it > 0f } ?: heroHeight.toPx()) +
                                         CanvasFadeTuning.offset().coerceAtLeast(0f).dp.toPx()
                                 }
+                                // Klip hero tumbuh ke layar penuh mengikuti p() (growBox), jadi
+                                // sambungan blur ikut turun bersama tepi bawah klip, bukan diam
+                                // di tinggi banner sementara klipnya memanjang di bawahnya.
+                                val growProgress = if (growBox && !dragging) p().coerceIn(0f, 1f) else 0f
+                                val restHeight = baseHeight +
+                                    (size.height - baseHeight).coerceAtLeast(0f) * growProgress
                                 val coverBottom = top + restHeight * width / playerBounds.width
                                 // player_motion_barrier_margin = -150dp
                                 val overlap = minOf(150.dp.toPx(), (coverBottom - top) * 0.5f)
