@@ -3605,6 +3605,20 @@ fun NowPlayingScreen(
                                 val solidAt = coverBottom - minOf(24.dp.toPx(), overlap * 0.15f)
                                 val arcCenterY = solidAt - r1
                                 val innerStop = (r0 / r1).coerceIn(0f, 0.999f)
+                                // motion_color_gradient_overlay (L0$c): mulai dari start (0..0.4*tinggi) di dalam masker kurva.
+                                drawRect(
+                                    brush = Brush.verticalGradient(
+                                        0f to Color.Transparent,
+                                        0.7f to extensionTint.copy(alpha = 204f / 255f),
+                                        0.9f to extensionTint.copy(alpha = 242f / 255f),
+                                        1f to extensionTint,
+                                        startY = start,
+                                        endY = start + (bottom - start) * 0.4f,
+                                    ),
+                                    topLeft = Offset(left, start),
+                                    size = Size(width, bottom - start),
+                                )
+
                                 drawRect(
                                     brush = Brush.radialGradient(
                                         0f to Color.Transparent,
@@ -3618,28 +3632,13 @@ fun NowPlayingScreen(
                                     blendMode = BlendMode.DstIn,
                                 )
 
-                                // motion_color_gradient_overlay (L0$c): mulai di batas bawah video.
+                                // motion_legibility_gradient: penyeimbang kontras halus agar tidak terlalu gelap.
                                 if (bottom - coverBottom >= 1f) {
                                     drawRect(
                                         brush = Brush.verticalGradient(
                                             0f to Color.Transparent,
-                                            0.7f to extensionTint.copy(alpha = 204f / 255f),
-                                            0.9f to extensionTint.copy(alpha = 242f / 255f),
-                                            1f to extensionTint,
-                                            startY = coverBottom,
-                                            endY = coverBottom + (bottom - coverBottom) * 0.4f,
-                                        ),
-                                        topLeft = Offset(left, coverBottom),
-                                        size = Size(width, bottom - coverBottom),
-                                    )
-                                }
-                                // motion_legibility_gradient: penyeimbang kontras ringan tanpa menumpuk gelap berlebih.
-                                if (bottom - coverBottom >= 1f) {
-                                    drawRect(
-                                        brush = Brush.verticalGradient(
-                                            0f to Color.Transparent,
-                                            0.2f to Color(0xFF171717).copy(alpha = 0.06f),
-                                            1f to Color(0xFF171717).copy(alpha = 0.30f),
+                                            0.2f to Color(0xFF171717).copy(alpha = 0.03f),
+                                            1f to Color(0xFF171717).copy(alpha = 0.12f),
                                             startY = coverBottom,
                                             endY = bottom,
                                         ),
