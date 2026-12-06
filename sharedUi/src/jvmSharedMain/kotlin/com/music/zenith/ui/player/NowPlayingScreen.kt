@@ -336,7 +336,7 @@ private const val MESH_REFRESH_MS = 3_000L
  * second reads as continuous behind a blur this wide; the capture is a small
  * readback and the player backs the cadence off by itself if it runs slow.
  */
-private const val LIVE_BLUR_REFRESH_MS = 160L
+private const val LIVE_BLUR_REFRESH_MS = 100L
 
 /** Legacy mesh only tints the cover edge off the clip: a slow readback is enough. */
 private const val LEGACY_MESH_EDGE_REFRESH_MS = 480L

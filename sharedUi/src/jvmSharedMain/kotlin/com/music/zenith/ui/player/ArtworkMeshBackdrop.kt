@@ -997,12 +997,23 @@ private fun AppleMusicCoverEdge(
     var base by remember { mutableStateOf(image) }
     var incoming by remember { mutableStateOf<ImageBitmap?>(null) }
     val fade = remember { Animatable(0f) }
+    val lastChangeNs = remember { longArrayOf(0L) }
     LaunchedEffect(image) {
         if (image === base || image === incoming) return@LaunchedEffect
+        val now = System.nanoTime()
+        val gapMs = if (lastChangeNs[0] == 0L) Long.MAX_VALUE else (now - lastChangeNs[0]) / 1_000_000L
+        lastChangeNs[0] = now
         incoming?.let { base = it }
         incoming = image
         fade.snapTo(0f)
-        fade.animateTo(1f, tween(700, easing = FastOutSlowInEasing))
+        // Frame klip datang beberapa kali per detik: fade linear sedikit lebih pendek dari
+        // jarak antar frame supaya blur terus bergerak. Ganti lagu/cover memakai fade lambat.
+        val spec = if (gapMs < LIVE_BLUR_GAP_MS) {
+            tween<Float>((gapMs * 0.9f).toInt().coerceIn(LIVE_FADE_MIN_MS, 700), easing = LinearEasing)
+        } else {
+            tween<Float>(700, easing = FastOutSlowInEasing)
+        }
+        fade.animateTo(1f, spec)
         base = image
         incoming = null
     }
@@ -1030,11 +1041,64 @@ private fun AppleMusicCoverEdge(
     }
 }
 
+private class L0Strip(val bitmap: ImageBitmap, val color: Color)
+
+/** Overlay L0.a Apple Music: hitam #59000000 lalu putih #0affffff. 0.65 * 0.96; 255 * 0.04. */
+private const val L0_OVERLAY_KEEP = 0.624f
+private const val L0_OVERLAY_LIFT = 10.2f
+
+/**
+ * Port L0.a: strip 1/8 bawah frame, diberi overlay gelap, diblur lebar (Apple: di-downscale
+ * 16x lalu radius 25), lalu warna dasar = rata-rata strip yang sudah gelap itu.
+ */
+private fun buildL0Strip(image: ImageBitmap): L0Strip {
+    val w = image.width
+    val h = image.height
+    if (w < 1 || h < 2) return L0Strip(image, FallbackBackdrop)
+    val stripH = (h / 8).coerceIn(2, h)
+    val all = image.argbPixels()
+    val src = IntArray(w * stripH)
+    System.arraycopy(all, (h - stripH) * w, src, 0, w * stripH)
+    for (i in src.indices) {
+        val c = src[i]
+        val r = (((c shr 16) and 0xFF) * L0_OVERLAY_KEEP + L0_OVERLAY_LIFT).toInt().coerceIn(0, 255)
+        val g = (((c shr 8) and 0xFF) * L0_OVERLAY_KEEP + L0_OVERLAY_LIFT).toInt().coerceIn(0, 255)
+        val b = ((c and 0xFF) * L0_OVERLAY_KEEP + L0_OVERLAY_LIFT).toInt().coerceIn(0, 255)
+        src[i] = argb(r, g, b)
+    }
+    val tmp = IntArray(src.size)
+    val horizontalRadius = (w * 0.2f).roundToInt().coerceAtLeast(1)
+    val verticalRadius = (stripH / 4).coerceAtLeast(1)
+    repeat(3) {
+        boxBlurPass(src, tmp, w, stripH, horizontalRadius, horizontal = true)
+        boxBlurPass(tmp, src, w, stripH, verticalRadius, horizontal = false)
+    }
+    var rSum = 0L
+    var gSum = 0L
+    var bSum = 0L
+    var count = 0L
+    for (y in (stripH / 2) until stripH) {
+        for (x in 0 until w) {
+            val c = src[y * w + x]
+            rSum += (c shr 16) and 0xFF
+            gSum += (c shr 8) and 0xFF
+            bSum += c and 0xFF
+            count++
+        }
+    }
+    val color = if (count == 0L) {
+        FallbackBackdrop
+    } else {
+        Color((rSum / count).toInt(), (gSum / count).toInt(), (bSum / count).toInt())
+    }
+    return L0Strip(imageBitmapOf(src, w, stripH), color)
+}
+
 private class AppleMusicCoverEdgePainter(
     private val image: ImageBitmap,
     private val coverBottom: () -> Float,
 ) : androidx.compose.ui.graphics.painter.Painter() {
-    private val edgeColor: Color by lazy { sampleBottomEdgeColor(image) }
+    private val strip: L0Strip by lazy { buildL0Strip(image) }
 
     override val intrinsicSize: Size = Size.Unspecified
 
@@ -1065,34 +1129,25 @@ private class AppleMusicCoverEdgePainter(
         if (bottom >= h - 1f) return
 
         val below = h - bottom
-        // Lantai: baris terakhir blur diteruskan ke bawah, jadi tidak ada sambungan terputus.
-        val band = (srcH * 0.012f).roundToInt().coerceIn(1, srcH)
-        drawImage(
-            image = image,
-            srcOffset = IntOffset(srcX, srcY + srcH - band),
-            srcSize = IntSize(srcW, band),
-            dstOffset = IntOffset(0, bottomPx),
-            dstSize = IntSize(dstW, (h.roundToInt() - bottomPx).coerceAtLeast(1)),
-            filterQuality = FilterQuality.Low,
-        )
+        val l0 = strip
 
-        // L0$b: strip 1/8 bawah (saturasi 1.4 sudah ada di blur), lebar 1.25x,
-        // dimasker RadialGradient busur sagitta.
+        // L0$b: strip gelap yang sudah diblur lebar, lebar 1.25x, dimasker busur sagitta.
+        // Lapisan ini penuh paling lambat di tepi bawah banner (juga di sisi kiri-kanan),
+        // jadi tidak perlu lantai dan tidak ada garis di sambungan.
         val sagitta = (w * 0.05f).coerceAtLeast(1f)
         val arcRadius = (w * w) / (8f * sagitta) + sagitta / 2f
         val fadeSpan = sagitta * 2.2f
         val maskRadius = arcRadius + fadeSpan * 0.35f
         val innerStop = ((maskRadius - fadeSpan) / maskRadius).coerceIn(0f, 0.98f)
-        val layerTop = (bottom - fadeSpan).coerceAtLeast(0f)
+        val layerTop = (bottom - fadeSpan - sagitta).coerceAtLeast(0f)
         val layerTopPx = layerTop.roundToInt()
         val arcCenter = Offset(w / 2f, layerTop + maskRadius)
-        val stripH = (srcH / 8f).roundToInt().coerceIn(2, srcH)
         drawIntoCanvas { canvas ->
             canvas.saveLayer(androidx.compose.ui.geometry.Rect(0f, 0f, w, h), Paint())
             drawImage(
-                image = image,
-                srcOffset = IntOffset(srcX, srcY + srcH - stripH),
-                srcSize = IntSize(srcW, stripH),
+                image = l0.bitmap,
+                srcOffset = IntOffset.Zero,
+                srcSize = IntSize(l0.bitmap.width, l0.bitmap.height),
                 dstOffset = IntOffset((-0.125f * w).roundToInt(), layerTopPx),
                 dstSize = IntSize(
                     (w * 1.25f).roundToInt().coerceAtLeast(1),
@@ -1113,8 +1168,8 @@ private class AppleMusicCoverEdgePainter(
             canvas.restore()
         }
 
-        // L0$c: gradien [0, 0.7, 0.9, 1] pada 0.4 tinggi area, ke warna rata-rata tepi bawah.
-        val edge = edgeColor
+        // L0$c: gradien [0, 0.7, 0.9, 1] pada 0.4 tinggi area, ke warna rata-rata strip gelap.
+        val edge = l0.color
         drawRect(
             brush = Brush.verticalGradient(
                 0f to edge.copy(alpha = 0f),
