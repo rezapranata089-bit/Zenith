@@ -480,20 +480,14 @@ private fun DrawScope.drawAppleArcMask(endY: Float, shown: Float) {
     drawRect(
         brush = Brush.radialGradient(
             0f to Color.Black,
-            *Array(ARC_RAMP_STOPS + 1) { i ->
-                val t = i / ARC_RAMP_STOPS.toFloat()
-                (innerStop + (1f - innerStop) * t) to
-                    Color.Black.copy(alpha = 1f - shown * smootherStep(t))
-            },
+            innerStop to Color.Black,
+            1f to Color.Black.copy(alpha = 1f - shown),
             center = Offset(size.width * 0.5f, arcCenterY),
             radius = r1,
         ),
         blendMode = BlendMode.DstIn,
     )
 }
-
-/** Jumlah titik rampa busur blur Apple Music; makin banyak makin halus. */
-private const val ARC_RAMP_STOPS = 10
 
 /** [image] filling this scope, centred and cropped as [ContentScale.Crop] would. */
 private fun DrawScope.drawCropped(image: ImageBitmap) {
@@ -3702,13 +3696,8 @@ fun NowPlayingScreen(
                                 drawRect(
                                     brush = Brush.radialGradient(
                                         0f to Color.Transparent,
-                                        // Rampa smootherStep (landai di kedua ujung), bukan linear:
-                                        // ujung linear terbaca sebagai tepi lengkung.
-                                        *Array(ARC_RAMP_STOPS + 1) { i ->
-                                            val t = i / ARC_RAMP_STOPS.toFloat()
-                                            (innerStop + (1f - innerStop) * t) to
-                                                Color.Black.copy(alpha = smootherStep(t))
-                                        },
+                                        innerStop to Color.Transparent,
+                                        1f to Color.Black,
                                         center = Offset(left + width * 0.5f, arcCenterY),
                                         radius = r1,
                                     ),
