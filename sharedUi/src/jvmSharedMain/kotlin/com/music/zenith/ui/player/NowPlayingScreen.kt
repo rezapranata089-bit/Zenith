@@ -3552,6 +3552,20 @@ fun NowPlayingScreen(
                                     (1f - 2f * collapse).coerceIn(0f, 1f)
                                 }
                                 compositingStrategy = CompositingStrategy.Offscreen
+                                // Live blur panel + klip portrait: klip tetap tampil dan di-blur
+                                // live, jadi sambungan ikut tampil dan di-blur sama besar (radius
+                                // dan kurva sama dengan blurPx klip), bukan memudar di p = 0.5
+                                // yang membuka tepi bawah klip.
+                                if (liveCanvasPanels && !growBox) {
+                                    alpha = 1f
+                                    val extensionBlurPx = CANVAS_PANEL_BLUR_DP.dp.toPx() *
+                                        smootherStep(p().coerceIn(0f, 1f))
+                                    renderEffect = if (extensionBlurPx > 0.5f) {
+                                        BlurEffect(extensionBlurPx, extensionBlurPx, TileMode.Clamp)
+                                    } else {
+                                        null
+                                    }
+                                }
                             }
                             .drawBehind {
                                 val liveStrip = shownStrip.value ?: extensionStrip
