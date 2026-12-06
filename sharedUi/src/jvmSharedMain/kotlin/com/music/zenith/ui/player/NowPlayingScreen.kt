@@ -2182,6 +2182,7 @@ fun NowPlayingScreen(
     val appleCanvasHero = canvas != null && heroMode && canvas.source != CanvasSource.SPOTIFY &&
         appleMusicBlur && !legacyMesh
     heroClipGeometry.fade = when {
+        appleCanvasHero -> 0f
         clipPortrait -> clipFadeFraction
         else -> HERO_FADE_FRACTION
     }
