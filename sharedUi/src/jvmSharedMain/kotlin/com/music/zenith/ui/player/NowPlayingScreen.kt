@@ -3550,20 +3550,29 @@ fun NowPlayingScreen(
                                 val extensionTint = liveStrip?.tint ?: Color.Black
                                 val image = liveStrip?.image ?: fullArtworkBlurImage ?: return@drawBehind
                                 if (playerBounds.width <= 0 || image.width <= 0) return@drawBehind
-                                val dragging = docking() && dockFrame.sleeve.height > 0f
-                                val left = if (dragging) dockFrame.portalLeft else 0f
-                                val top = if (dragging) dockFrame.portalTop else 0f
-                                val width = if (dragging) dockFrame.sleeve.width else size.width
-                                val bottom = if (dragging) top + dockFrame.sleeve.height else size.height
+                                val trackingSleeve = (docking() || p() > 0f) && dockFrame.sleeve.height > 0f
+                                val left = if (trackingSleeve) dockFrame.portalLeft else 0f
+                                val top = if (trackingSleeve) dockFrame.portalTop else 0f
+                                val width = if (trackingSleeve) dockFrame.sleeve.width else size.width
+                                val bottom = if (docking() && dockFrame.sleeve.height > 0f) {
+                                    top + dockFrame.sleeve.height
+                                } else {
+                                    size.height
+                                }
                                 val restHeight = if (canvasAspect > 0f && canvasAspect < 1f) {
                                     size.width / canvasAspect
                                 } else {
                                     (stillBottomPx().takeIf { it > 0f } ?: heroHeight.toPx()) +
                                         CanvasFadeTuning.offset().coerceAtLeast(0f).dp.toPx()
                                 }
-                                val coverBottom = top + restHeight * width / playerBounds.width
+                                val coverBottom = if (!docking() && p() > 0f && dockFrame.sleeve.height > 0f) {
+                                    top + dockFrame.sleeve.height
+                                } else {
+                                    top + restHeight * width / playerBounds.width
+                                }
                                 // player_motion_barrier_margin = -150dp
-                                val overlap = minOf(150.dp.toPx(), (coverBottom - top) * 0.5f)
+                                val widthScale = (width / size.width.coerceAtLeast(1f)).coerceIn(0f, 1f)
+                                val overlap = minOf(150.dp.toPx() * widthScale, (coverBottom - top) * 0.5f)
                                 val start = coverBottom - overlap
                                 if (bottom - start < 1f || width < 1f) return@drawBehind
 
