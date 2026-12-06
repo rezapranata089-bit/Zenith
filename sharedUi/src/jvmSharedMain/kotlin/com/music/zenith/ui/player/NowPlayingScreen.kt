@@ -463,6 +463,32 @@ private fun DrawScope.drawTunedFadeMask(endY: Float, fadeFraction: Float, shown:
     }
 }
 
+/**
+ * Pudar bawah sleeve gaya Apple Music: komplemen dari busur sagitta yang sama dengan
+ * sambungan blur (canvasExtension), jadi lengkung sleeve dan sambungan identik, bukan
+ * lekuk V CanvasFadeTuning yang lebih datar. [shown] 1 = pudar penuh, 0 = tanpa pudar.
+ */
+private fun DrawScope.drawAppleArcMask(endY: Float, shown: Float) {
+    if (size.width <= 0f || endY <= 0f) return
+    val overlap = minOf(150.dp.toPx(), endY * 0.5f)
+    val sagitta = (overlap * 0.5f).coerceAtLeast(1f)
+    val r0 = (size.width * size.width) / (8f * sagitta) + sagitta * 0.5f
+    val r1 = r0 + sagitta
+    val solidAt = endY - minOf(24.dp.toPx(), overlap * 0.15f)
+    val arcCenterY = solidAt - r1
+    val innerStop = (r0 / r1).coerceIn(0f, 0.999f)
+    drawRect(
+        brush = Brush.radialGradient(
+            0f to Color.Black,
+            innerStop to Color.Black,
+            1f to Color.Black.copy(alpha = 1f - shown),
+            center = Offset(size.width * 0.5f, arcCenterY),
+            radius = r1,
+        ),
+        blendMode = BlendMode.DstIn,
+    )
+}
+
 /** [image] filling this scope, centred and cropped as [ContentScale.Crop] would. */
 private fun DrawScope.drawCropped(image: ImageBitmap) {
     if (size.width <= 0f || size.height <= 0f) return
@@ -5298,11 +5324,18 @@ fun NowPlayingScreen(
                                         // Selalu aktif, termasuk gaya Apple Music: sleeve berada
                                         // di atas sambungan blur, jadi tanpa pudar tepinya flat
                                         // selama frame still menggantikan klip.
-                                        drawTunedFadeMask(
-                                            endY = dockCoverHeight(size.width, size.height),
-                                            fadeFraction = stillFadeFraction(),
-                                            shown = shown,
-                                        )
+                                        if (appleCanvasHero) {
+                                            drawAppleArcMask(
+                                                endY = dockCoverHeight(size.width, size.height),
+                                                shown = shown,
+                                            )
+                                        } else {
+                                            drawTunedFadeMask(
+                                                endY = dockCoverHeight(size.width, size.height),
+                                                fadeFraction = stillFadeFraction(),
+                                                shown = shown,
+                                            )
+                                        }
                                     }
                                     // Tidak ada blur kedua di sini: bagian yang dipudarkan
                                     // tembus ke blur latar player, satu-satunya blur.
