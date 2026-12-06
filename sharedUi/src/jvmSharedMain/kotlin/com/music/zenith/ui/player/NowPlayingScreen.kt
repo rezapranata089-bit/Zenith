@@ -3552,6 +3552,11 @@ fun NowPlayingScreen(
                                     (1f - 2f * collapse).coerceIn(0f, 1f)
                                 }
                                 compositingStrategy = CompositingStrategy.Offscreen
+                                // Sambungan menempel di sleeve yang mengecil, jadi tidak perlu
+                                // habis di p = 0.5; memudar sampai sleeve sudah kecil.
+                                if (!liveCanvasPanels) {
+                                    alpha = (1f - 1.5f * collapse).coerceIn(0f, 1f)
+                                }
                                 // Live blur panel + klip portrait: klip tetap tampil dan di-blur
                                 // live, jadi sambungan ikut tampil dan di-blur sama besar (radius
                                 // dan kurva sama dengan blurPx klip), bukan memudar di p = 0.5
@@ -3572,7 +3577,13 @@ fun NowPlayingScreen(
                                 val extensionTint = liveStrip?.tint ?: Color.Black
                                 val image = liveStrip?.image ?: fullArtworkBlurImage ?: return@drawBehind
                                 if (playerBounds.width <= 0 || image.width <= 0) return@drawBehind
-                                val dragging = docking() && dockFrame.sleeve.height > 0f
+                                val docked = docking() && dockFrame.sleeve.height > 0f
+                                // Cover mengecil ke header / tumbuh dari header (live blur mati):
+                                // sambungan ikut kotak sleeve seperti saat docking mini player,
+                                // bukan digambar di tinggi banner sementara cover masih kecil.
+                                val collapsing = !docked && !liveCanvasPanels && p() > 0f &&
+                                    dockFrame.sleeve.height > 0f
+                                val dragging = docked || collapsing
                                 val left = if (dragging) dockFrame.portalLeft else 0f
                                 val top = if (dragging) dockFrame.portalTop else 0f
                                 val width = if (dragging) dockFrame.sleeve.width else size.width
@@ -3589,7 +3600,11 @@ fun NowPlayingScreen(
                                 val growProgress = if (growBox && !dragging) p().coerceIn(0f, 1f) else 0f
                                 val restHeight = baseHeight +
                                     (size.height - baseHeight).coerceAtLeast(0f) * growProgress
-                                val coverBottom = top + restHeight * width / playerBounds.width
+                                val coverBottom = if (collapsing) {
+                                    bottom
+                                } else {
+                                    top + restHeight * width / playerBounds.width
+                                }
                                 // player_motion_barrier_margin = -150dp
                                 val overlap = minOf(150.dp.toPx(), (coverBottom - top) * 0.5f)
                                 val start = coverBottom - overlap
