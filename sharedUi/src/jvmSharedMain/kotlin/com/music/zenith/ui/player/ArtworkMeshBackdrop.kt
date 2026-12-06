@@ -1047,6 +1047,20 @@ private class L0Strip(val bitmap: ImageBitmap, val color: Color)
 private const val L0_OVERLAY_KEEP = 0.624f
 private const val L0_OVERLAY_LIFT = 10.2f
 
+/** Radius box blur strip L0 terhadap lebar/tinggi strip; setara Toolkit.a(radius 25) pada bitmap W/80 x H/16. */
+private const val L0_STRIP_BLUR_X = 0.45f
+private const val L0_STRIP_BLUR_Y = 0.5f
+
+/**
+ * Tinggi awan blur L0 di atas tepi bawah banner (dp). Apple: view motion_blur mulai 150dp di atas
+ * tepi bawah video; di sini dibuat lebih tinggi supaya seluruh pita pudar klip Zenith (termasuk
+ * lekuk V di sisi) selalu berada di atas awan, bukan di atas blur cover yang terang.
+ */
+private const val APPLE_L0_CLOUD_SPAN_DP = 300f
+
+/** Bagian atas awan yang naik dari transparan ke solid, sebagai porsi [APPLE_L0_CLOUD_SPAN_DP]. */
+private const val APPLE_L0_CLOUD_RAMP = 0.4f
+
 /**
  * Port L0.a: strip 1/8 bawah frame, diberi overlay gelap, diblur lebar (Apple: di-downscale
  * 16x lalu radius 25), lalu warna dasar = rata-rata strip yang sudah gelap itu.
@@ -1067,8 +1081,11 @@ private fun buildL0Strip(image: ImageBitmap): L0Strip {
         src[i] = argb(r, g, b)
     }
     val tmp = IntArray(src.size)
-    val horizontalRadius = (w * 0.2f).roundToInt().coerceAtLeast(1)
-    val verticalRadius = (stripH / 4).coerceAtLeast(1)
+    // Apple: bitmap W/80 x H/16 diblur Toolkit radius 25 (sigma = 0.4 * 25 + 0.6 = 10.6 px),
+    // yaitu sigma ~0.76 lebar dan ~0.59 tinggi bitmap. Box 3 lintasan dengan radius ~0.45 lebar
+    // menyisakan sebaran warna kiri-kanan yang sama, jadi blur tidak belang seperti sebelumnya.
+    val horizontalRadius = (w * L0_STRIP_BLUR_X).roundToInt().coerceAtLeast(1)
+    val verticalRadius = (stripH * L0_STRIP_BLUR_Y).roundToInt().coerceAtLeast(1)
     repeat(3) {
         boxBlurPass(src, tmp, w, stripH, horizontalRadius, horizontal = true)
         boxBlurPass(tmp, src, w, stripH, verticalRadius, horizontal = false)
@@ -1077,7 +1094,8 @@ private fun buildL0Strip(image: ImageBitmap): L0Strip {
     var gSum = 0L
     var bSum = 0L
     var count = 0L
-    for (y in (stripH / 2) until stripH) {
+    // Apple merata-ratakan seluruh strip (resize 2x2), bukan hanya separuh bawah.
+    for (y in 0 until stripH) {
         for (x in 0 until w) {
             val c = src[y * w + x]
             rSum += (c shr 16) and 0xFF
@@ -1131,37 +1149,37 @@ private class AppleMusicCoverEdgePainter(
         val below = h - bottom
         val l0 = strip
 
-        // L0$b: strip gelap yang sudah diblur lebar, lebar 1.25x, dimasker busur sagitta.
-        // Lapisan ini penuh paling lambat di tepi bawah banner (juga di sisi kiri-kanan),
-        // jadi tidak perlu lantai dan tidak ada garis di sambungan.
-        val sagitta = (w * 0.05f).coerceAtLeast(1f)
-        val arcRadius = (w * w) / (8f * sagitta) + sagitta / 2f
-        val fadeSpan = sagitta * 2.2f
-        val maskRadius = arcRadius + fadeSpan * 0.35f
-        val innerStop = ((maskRadius - fadeSpan) / maskRadius).coerceIn(0f, 0.98f)
-        val layerTop = (bottom - fadeSpan - sagitta).coerceAtLeast(0f)
-        val layerTopPx = layerTop.roundToInt()
-        val arcCenter = Offset(w / 2f, layerTop + maskRadius)
+        // L0$b (motion_blur): di layout Apple view ini mulai 150dp di atas tepi bawah video dan
+        // DIBALIK (scaleY = -1). Baris paling bawah video jatuh tepat di tepi atas lapisan lalu
+        // dicerminkan ke bawah, jadi blur menyambung langsung dengan klip. Pemudaran berbentuk
+        // busur dikerjakan mask klip itu sendiri; di sini lapisan solid dari cloudTop ke bawah,
+        // lebar 1.25x. Sebelumnya lapisan ini tidak dibalik dan dimulai di bawah pita pudar,
+        // sehingga klip larut ke blur cover yang terang (kabut), bukan ke strip gelap.
+        val cloudSpan = APPLE_L0_CLOUD_SPAN_DP.dp.toPx()
+        val cloudTop = (bottom - cloudSpan).coerceAtLeast(0f)
+        val cloudTopPx = cloudTop.roundToInt()
+        val cloudRamp = (cloudSpan * APPLE_L0_CLOUD_RAMP).coerceAtLeast(1f)
         drawIntoCanvas { canvas ->
             canvas.saveLayer(androidx.compose.ui.geometry.Rect(0f, 0f, w, h), Paint())
-            drawImage(
-                image = l0.bitmap,
-                srcOffset = IntOffset.Zero,
-                srcSize = IntSize(l0.bitmap.width, l0.bitmap.height),
-                dstOffset = IntOffset((-0.125f * w).roundToInt(), layerTopPx),
-                dstSize = IntSize(
-                    (w * 1.25f).roundToInt().coerceAtLeast(1),
-                    (h.roundToInt() - layerTopPx).coerceAtLeast(1),
-                ),
-                filterQuality = FilterQuality.High,
-            )
+            withTransform({ scale(1f, -1f, Offset(w / 2f, (cloudTop + h) / 2f)) }) {
+                drawImage(
+                    image = l0.bitmap,
+                    srcOffset = IntOffset.Zero,
+                    srcSize = IntSize(l0.bitmap.width, l0.bitmap.height),
+                    dstOffset = IntOffset((-0.125f * w).roundToInt(), cloudTopPx),
+                    dstSize = IntSize(
+                        (w * 1.25f).roundToInt().coerceAtLeast(1),
+                        (h.roundToInt() - cloudTopPx).coerceAtLeast(1),
+                    ),
+                    filterQuality = FilterQuality.High,
+                )
+            }
             drawRect(
-                brush = Brush.radialGradient(
-                    0f to Color.Black,
-                    innerStop to Color.Black,
-                    1f to Color.Transparent,
-                    center = arcCenter,
-                    radius = maskRadius,
+                brush = Brush.verticalGradient(
+                    0f to Color.Transparent,
+                    1f to Color.Black,
+                    startY = cloudTop,
+                    endY = cloudTop + cloudRamp,
                 ),
                 blendMode = BlendMode.DstIn,
             )
