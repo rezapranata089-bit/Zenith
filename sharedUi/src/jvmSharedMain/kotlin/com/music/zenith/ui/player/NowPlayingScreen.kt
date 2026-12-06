@@ -2456,7 +2456,17 @@ fun NowPlayingScreen(
     // between the portrait and landscape players; only the cached bitmap
     // changes when the artwork preparation above completes for another song.
     val currentFullArtworkBlurImage = rememberUpdatedState(fullArtworkBlurImage)
-    val currentFullArtworkSourceImage = rememberUpdatedState(fullArtworkSourceImage)
+    // Satu sumber warna untuk blur Apple di lagu ber-canvas: frame klip pertama yang
+    // valid, dikunci per klip, supaya blur, sambungan bawah, dan panel satu warna.
+    val clipBackdropStill = remember(canvas?.url) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(canvas?.url, appleCanvasHero) {
+        if (!appleCanvasHero || clipBackdropStill.value != null) return@LaunchedEffect
+        clipBackdropStill.value = snapshotFlow { canvasEdgeFrame }
+            .first { it != null && !isLikelyBlackFrame(it) }
+    }
+    val currentFullArtworkSourceImage = rememberUpdatedState(
+        (if (appleCanvasHero) clipBackdropStill.value else null) ?: fullArtworkSourceImage,
+    )
     val currentHasLiveCanvasFrame = rememberUpdatedState(
         (canvasFrame != null || (canvas != null && heroMode)) &&
             !legacyMesh && !mixing && !crossfading && !clipDimmed && dissolve.outgoing == null,
@@ -3286,7 +3296,7 @@ fun NowPlayingScreen(
                 // memakai mesh legacy, bukan blur cover/frame. Spotify tetap seperti semula.
                 val canvasPanelMesh = !tabletArtworkBackdrop && canvas != null && heroMode &&
                     (lyricsOpen || queueOpen || queueDragging || collapseStarted) && !liveCanvasPanels &&
-                    canvas.source != CanvasSource.SPOTIFY && !legacyMesh
+                    canvas.source != CanvasSource.SPOTIFY && !legacyMesh && !appleMusicBlur
                 // Blur statis dari frame terakhir canvas: tetap tampil selama panel terbuka.
                 // Di-key per frame beku: tanpa key, blur dari pembukaan panel sebelumnya
                 // masih tersimpan dan tampil dulu (frame basi), lalu dilebur ke blur baru.
