@@ -3659,6 +3659,20 @@ fun NowPlayingScreen(
                                     size = Size(width, bottom - top),
                                 )
 
+                                // Kaki cover berblur progresif (gambar 1 Apple Music): frame klip yang
+                                // sama di-blur lebar, dimasker lengkung U, di atas legibility dan di
+                                // bawah strip warna, sehingga cover tajam menyatu ke blur lalu tint.
+                                liveStrip?.blur?.let { coverBlur ->
+                                    drawCoverBlurFoot(
+                                        blur = coverBlur,
+                                        left = left,
+                                        top = top,
+                                        width = width,
+                                        coverBottom = coverBottom,
+                                        overlap = overlap,
+                                    )
+                                }
+
                                 // Strip blur + tint + masker busur dalam satu layer terpisah, supaya
                                 // DstIn hanya memotong lapisan ini dan tidak menghapus legibility.
                                 drawContext.canvas.saveLayer(
