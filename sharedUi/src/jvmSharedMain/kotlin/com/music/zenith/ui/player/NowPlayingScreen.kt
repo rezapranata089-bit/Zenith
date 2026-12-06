@@ -2672,7 +2672,9 @@ fun NowPlayingScreen(
     }
     // The clip's dissolve, held at the banner's height in pixels — see [clipFadeFraction].
     fun stillFadeFraction(): Float {
-        if (appleCanvasHero) return 0f
+        // Gaya Apple Music juga memudar: sleeve digambar di atas sambungan blur
+        // (canvasExtension), jadi tanpa pudar tepi bawahnya flat dan menutupi blur
+        // selama frame still menggantikan klip (dijeda / transisi lirik-queue).
         val bottom = stillBottomPx()
         // Hanya lagu tanpa klip sama sekali yang memakai pudar pendek. Selama ada klip,
         // atau still / frame tahanannya, pudar sleeve harus sama dengan pudar klipnya.
