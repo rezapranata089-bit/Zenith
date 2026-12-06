@@ -2547,7 +2547,12 @@ fun NowPlayingScreen(
             }
         }
         coverEdgeLink.visibility = {
-            minOf(coverEdgeOn.value, 1f - queueSlide.floatValue) * dockEase(dockT())
+            // L0 sudah hilang sebelum drag ke queue separuh jalan, jadi yang tampil di tengah
+            // drag adalah swirl yang sama dengan halaman queue, bukan campuran keruh keduanya.
+            minOf(
+                coverEdgeOn.value,
+                1f - smootherStep((queueSlide.floatValue / 0.5f).coerceIn(0f, 1f)),
+            ) * dockEase(dockT())
         }
     }
     // Chevron dan teks "Playing from" baru muncul setelah sheet 100% terbuka:

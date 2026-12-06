@@ -634,7 +634,13 @@ fun FullArtworkBlurBackdrop(
                     ),
                 )
             } else {
-                drawRect(brush = if (appleMusicStyle) AppleMusicArtworkScrim else FullArtworkScrim)
+                if (appleMusicStyle) {
+                    // Apple tidak memberi scrim di atas swirl lirik/queue; scrim ini hanya
+                    // ikut main player (lapisan L0) dan memudar bersamanya.
+                    drawRect(brush = AppleMusicArtworkScrim, alpha = coverEdgeAlpha().coerceIn(0f, 1f))
+                } else {
+                    drawRect(brush = FullArtworkScrim)
+                }
             }
         }
     }
