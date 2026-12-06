@@ -464,6 +464,15 @@ fun FullArtworkBlurBackdrop(
     /** Opasitas [clipOverlay], dibaca di fase gambar. */
     clipOverlayAlpha: () -> Float = { 0f },
     appleMusicStyle: Boolean = false,
+    /**
+     * Blur cover (still atau frame klip) tanpa swirl, dipakai lapisan L0 Apple Music
+     * di bawah banner. Null = lapisan tidak dipakai.
+     */
+    coverBlur: ImageBitmap? = null,
+    /** Tepi bawah banner cover dalam piksel backdrop. Dibaca di fase gambar. */
+    coverBottom: () -> Float = { 0f },
+    /** 0..1, opasitas lapisan L0. Dibaca di fase gambar. */
+    coverEdgeAlpha: () -> Float = { 0f },
 ) {
     var viewSize by remember { mutableStateOf(IntSize.Zero) }
     val motionFrame = rememberAppleMusicMotionFrame(
@@ -583,6 +592,15 @@ fun FullArtworkBlurBackdrop(
                     modifier = Modifier.fillMaxSize().graphicsLayer { alpha = incomingAlpha.value },
                 )
             }
+        }
+
+        // Apple Music L0: blur cover menyambung dari tepi bawah banner (main player saja).
+        if (appleMusicStyle && coverBlur != null) {
+            AppleMusicCoverEdge(
+                image = coverBlur,
+                bottom = coverBottom,
+                visibility = coverEdgeAlpha,
+            )
         }
 
         // Everything on this is white: the lyrics, the queue and the main
@@ -988,6 +1006,159 @@ private class SeamAlignedBlurPainter(
                 }
             }
         }
+    }
+}
+
+/** Penghubung state dari NowPlayingScreen ke lapisan L0; dibaca di fase gambar. */
+internal class AppleCoverEdgeLink {
+    var bottom: () -> Float = { 0f }
+    var visibility: () -> Float = { 0f }
+}
+
+/**
+ * Port `com.apple.android.music.player.L0` (+ `L0$b`, `L0$c`): cover memudar ke blur
+ * dirinya sendiri, lalu ke warna rata-rata tepi bawah di belakang kontrol.
+ * Ganti blur cover dengan crossfade sendiri supaya ikut berganti saat lagu/frame berubah.
+ */
+@Composable
+private fun AppleMusicCoverEdge(
+    image: ImageBitmap,
+    bottom: () -> Float,
+    visibility: () -> Float,
+) {
+    var base by remember { mutableStateOf(image) }
+    var incoming by remember { mutableStateOf<ImageBitmap?>(null) }
+    val fade = remember { Animatable(0f) }
+    LaunchedEffect(image) {
+        if (image === base || image === incoming) return@LaunchedEffect
+        incoming?.let { base = it }
+        incoming = image
+        fade.snapTo(0f)
+        fade.animateTo(1f, tween(700, easing = FastOutSlowInEasing))
+        base = image
+        incoming = null
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer { alpha = visibility().coerceIn(0f, 1f) },
+    ) {
+        val basePainter = remember(base) { AppleMusicCoverEdgePainter(base, bottom) }
+        Image(
+            painter = basePainter,
+            contentDescription = null,
+            contentScale = ContentScale.FillBounds,
+            modifier = Modifier.fillMaxSize(),
+        )
+        incoming?.let { next ->
+            val nextPainter = remember(next) { AppleMusicCoverEdgePainter(next, bottom) }
+            Image(
+                painter = nextPainter,
+                contentDescription = null,
+                contentScale = ContentScale.FillBounds,
+                modifier = Modifier.fillMaxSize().graphicsLayer { alpha = fade.value },
+            )
+        }
+    }
+}
+
+private class AppleMusicCoverEdgePainter(
+    private val image: ImageBitmap,
+    private val coverBottom: () -> Float,
+) : androidx.compose.ui.graphics.painter.Painter() {
+    private val edgeColor: Color by lazy { sampleBottomEdgeColor(image) }
+
+    override val intrinsicSize: Size = Size.Unspecified
+
+    override fun DrawScope.onDraw() {
+        val w = size.width
+        val h = size.height
+        if (w <= 0f || h <= 0f || image.width <= 0 || image.height <= 0) return
+        val bottom = coverBottom().coerceIn(0f, h)
+        if (bottom < 1f) return
+
+        // Di atas tepi bawah banner: blur di-crop persis seperti banner meng-crop cover,
+        // jadi tiap piksel blur tepat di belakang piksel cover asalnya.
+        val scale = maxOf(w / image.width, bottom / image.height)
+        val srcW = (w / scale).roundToInt().coerceIn(1, image.width)
+        val srcH = (bottom / scale).roundToInt().coerceIn(1, image.height)
+        val srcX = (image.width - srcW) / 2
+        val srcY = (image.height - srcH) / 2
+        val dstW = w.roundToInt().coerceAtLeast(1)
+        val bottomPx = bottom.roundToInt().coerceAtLeast(1)
+        drawImage(
+            image = image,
+            srcOffset = IntOffset(srcX, srcY),
+            srcSize = IntSize(srcW, srcH),
+            dstOffset = IntOffset.Zero,
+            dstSize = IntSize(dstW, bottomPx),
+            filterQuality = FilterQuality.High,
+        )
+        if (bottom >= h - 1f) return
+
+        val below = h - bottom
+        // Lantai: baris terakhir blur diteruskan ke bawah, jadi tidak ada sambungan terputus.
+        val band = (srcH * 0.012f).roundToInt().coerceIn(1, srcH)
+        drawImage(
+            image = image,
+            srcOffset = IntOffset(srcX, srcY + srcH - band),
+            srcSize = IntSize(srcW, band),
+            dstOffset = IntOffset(0, bottomPx),
+            dstSize = IntSize(dstW, (h.roundToInt() - bottomPx).coerceAtLeast(1)),
+            filterQuality = FilterQuality.Low,
+        )
+
+        // L0$b: strip 1/8 bawah (saturasi 1.4 sudah ada di blur), lebar 1.25x,
+        // dimasker RadialGradient busur sagitta.
+        val sagitta = (w * 0.05f).coerceAtLeast(1f)
+        val arcRadius = (w * w) / (8f * sagitta) + sagitta / 2f
+        val fadeSpan = sagitta * 2.2f
+        val maskRadius = arcRadius + fadeSpan * 0.35f
+        val innerStop = ((maskRadius - fadeSpan) / maskRadius).coerceIn(0f, 0.98f)
+        val layerTop = (bottom - fadeSpan).coerceAtLeast(0f)
+        val layerTopPx = layerTop.roundToInt()
+        val arcCenter = Offset(w / 2f, layerTop + maskRadius)
+        val stripH = (srcH / 8f).roundToInt().coerceIn(2, srcH)
+        drawIntoCanvas { canvas ->
+            canvas.saveLayer(androidx.compose.ui.geometry.Rect(0f, 0f, w, h), Paint())
+            drawImage(
+                image = image,
+                srcOffset = IntOffset(srcX, srcY + srcH - stripH),
+                srcSize = IntSize(srcW, stripH),
+                dstOffset = IntOffset((-0.125f * w).roundToInt(), layerTopPx),
+                dstSize = IntSize(
+                    (w * 1.25f).roundToInt().coerceAtLeast(1),
+                    (h.roundToInt() - layerTopPx).coerceAtLeast(1),
+                ),
+                filterQuality = FilterQuality.High,
+            )
+            drawRect(
+                brush = Brush.radialGradient(
+                    0f to Color.Black,
+                    innerStop to Color.Black,
+                    1f to Color.Transparent,
+                    center = arcCenter,
+                    radius = maskRadius,
+                ),
+                blendMode = BlendMode.DstIn,
+            )
+            canvas.restore()
+        }
+
+        // L0$c: gradien [0, 0.7, 0.9, 1] pada 0.4 tinggi area, ke warna rata-rata tepi bawah.
+        val edge = edgeColor
+        drawRect(
+            brush = Brush.verticalGradient(
+                0f to edge.copy(alpha = 0f),
+                0.7f to edge.copy(alpha = 0.80f),
+                0.9f to edge.copy(alpha = 0.95f),
+                1f to edge,
+                startY = bottom,
+                endY = bottom + below * 0.4f,
+            ),
+            topLeft = Offset(0f, bottom),
+            size = Size(w, below),
+        )
     }
 }
 

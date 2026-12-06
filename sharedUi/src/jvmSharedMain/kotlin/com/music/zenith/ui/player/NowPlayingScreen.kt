@@ -2449,6 +2449,7 @@ fun NowPlayingScreen(
         animationSpec = tween(300),
         label = "blurSeam",
     )
+    val coverEdgeLink = remember { AppleCoverEdgeLink() }
     val fullArtworkBlurContent = remember {
         movableContentOf<Modifier> { backdropModifier ->
             FullArtworkBlurBackdrop(
@@ -2461,6 +2462,9 @@ fun NowPlayingScreen(
                 clipOverlayAlpha = { clipMixFade.value },
                 seam = { blurSeamPx.value },
                 appleMusicStyle = appleMusicBlur,
+                coverBlur = currentFullArtworkBlurImage.value,
+                coverBottom = { coverEdgeLink.bottom() },
+                coverEdgeAlpha = { coverEdgeLink.visibility() },
             )
         }
     }
@@ -2523,6 +2527,29 @@ fun NowPlayingScreen(
     // the trip, as for the collapse into the lyrics or the queue; a paused
     // clip keeps its last frame, so nothing blinks.
     val dockMoving by remember { derivedStateOf { docking() } }
+    // Apple Music L0: lapisan blur yang menyambung dari tepi bawah banner cover.
+    // Hanya di main player (bukan lirik/queue, landscape, atau Spotify layar penuh).
+    val coverEdgeOn = animateFloatAsState(
+        targetValue = if (appleMusicBlur && heroMode && !spotifyCanvasOnPhone && !landscape &&
+            !lyricsOpen && !queueOpen
+        ) 1f else 0f,
+        animationSpec = tween(durationMillis = 300),
+        label = "appleCoverEdge",
+    )
+    SideEffect {
+        coverEdgeLink.bottom = {
+            if (docking() && dockFrame.sleeve.height > 0f) {
+                dockFrame.portalTop + dockFrame.sleeve.height
+            } else {
+                with(density) {
+                    heroHeight.toPx() + CanvasFadeTuning.offset().coerceAtLeast(0f).dp.toPx()
+                }
+            }
+        }
+        coverEdgeLink.visibility = {
+            minOf(coverEdgeOn.value, 1f - queueSlide.floatValue) * dockEase(dockT())
+        }
+    }
     // Chevron dan teks "Playing from" baru muncul setelah sheet 100% terbuka:
     // hilang cepat begitu di-drag, lalu fade in halus saat sudah menetap.
     // Dibaca di graphicsLayer (State), bukan di komposisi, supaya tidak recompose per frame.
