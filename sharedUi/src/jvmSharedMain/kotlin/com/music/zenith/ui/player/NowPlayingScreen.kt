@@ -2465,6 +2465,19 @@ fun NowPlayingScreen(
     // Tablet-sized players use the full-cover blur in all three states, and so
     // does the phone unless the legacy mesh is switched on — see the backdrop.
     val tabletArtworkBackdrop = tabletSizedPlayer(windowWidth)
+    // Halaman lirik/antrean lagu ber-canvas (non-Spotify) memakai backdrop yang sama
+    // dengan lagu tanpa canvas: dari cover diam, bukan dari frame/strip klip. Baru
+    // berlaku setelah transisi lewat setengah, jadi blur di bawah cover main player
+    // dan awal transisi tidak berubah.
+    val panelBackdropAsStill = canvas != null && canvas.source != CanvasSource.SPOTIFY &&
+        !liveCanvasPanels && collapsePastHalf
+    val currentPanelBackdropAsStill = rememberUpdatedState(panelBackdropAsStill)
+    val emptyWashStrip = remember { mutableStateOf<MotionStrip?>(null) }
+    val coverMeshPalette = if (legacyMesh) {
+        rememberArtworkColors(mixIncomingArt ?: remoteArt, null)
+    } else {
+        null
+    }
     // Owned by the song-level player composition, not by any one screen state.
     // Opening lyrics/queue, and rotating into or out of landscape, therefore
     // reuse the same tiny pre-blurred bitmap instead of running a screen-sized
@@ -2480,7 +2493,7 @@ fun NowPlayingScreen(
             // bukan dari blur 128 px seluruh frame tiap 42 ms. Jalur mahal itu
             // dilewati total, jadi yang tersisa hanya satu blur per lagu.
             !appleMusicBlur && !legacyMesh && !mixing && !crossfading && !clipDimmed &&
-                dissolve.outgoing == null
+                dissolve.outgoing == null && !panelBackdropAsStill
         },
         // Straight away when it is the main player's backdrop too: the decode
         // and blur run off the main thread, and the last cover's blur is held
@@ -2522,11 +2535,13 @@ fun NowPlayingScreen(
             .first { it != null && !isLikelyBlackFrame(it) }
     }
     val currentFullArtworkSourceImage = rememberUpdatedState(
-        (if (appleCanvasHero) clipBackdropStill.value else null) ?: fullArtworkSourceImage,
+        (if (appleCanvasHero && !panelBackdropAsStill) clipBackdropStill.value else null)
+            ?: fullArtworkSourceImage,
     )
     val currentHasLiveCanvasFrame = rememberUpdatedState(
         (canvasFrame != null || (canvas != null && heroMode)) &&
-            !legacyMesh && !mixing && !crossfading && !clipDimmed && dissolve.outgoing == null,
+            !legacyMesh && !mixing && !crossfading && !clipDimmed && dissolve.outgoing == null &&
+            !panelBackdropAsStill,
     )
     // Always zero: the main player uses the same full-screen centre-cropped blur as
     // lyrics and queue. A non-zero seam cropped the blur to the banner and stretched
@@ -2575,7 +2590,7 @@ fun NowPlayingScreen(
                 image = currentFullArtworkBlurImage.value,
                 motionSource = if (currentAppleMusicWash.value) null else currentFullArtworkSourceImage.value,
                 modifier = backdropModifier,
-                washStrip = liveWashStrip,
+                washStrip = if (currentPanelBackdropAsStill.value) emptyWashStrip else liveWashStrip,
                 mediaBottom = { currentMediaBottomPx.value },
                 outgoing = dissolve.heldBlur,
                 progress = { dissolve.progress },
@@ -3399,9 +3414,9 @@ fun NowPlayingScreen(
                 // not the legacy mesh. Live blur on: the clip itself stays playing instead.
                 // Legacy mesh aktif + canvas non-Spotify (Apple Music): panel lirik/queue
                 // memakai mesh legacy, bukan blur cover/frame. Spotify tetap seperti semula.
-                val canvasPanelMesh = !tabletArtworkBackdrop && canvas != null && heroMode &&
-                    (lyricsOpen || queueOpen || queueDragging || collapseStarted) && !liveCanvasPanels &&
-                    canvas.source != CanvasSource.SPOTIFY && !legacyMesh && !appleMusicBlur
+                // Mode default: lirik/antrean lagu ber-canvas tidak lagi memakai blur frame
+                // terakhir klip, tetapi blur cover yang sama dengan lagu tanpa canvas.
+                val canvasPanelMesh = false
                 // Blur statis dari frame terakhir canvas: tetap tampil selama panel terbuka.
                 // Di-key per frame beku: tanpa key, blur dari pembukaan panel sebelumnya
                 // masih tersimpan dan tampil dulu (frame basi), lalu dilebur ke blur baru.
@@ -3499,7 +3514,8 @@ fun NowPlayingScreen(
                     // drag a full-screen blur along with them, which is why the palette
                     // is passed as one immutable value.
                     MeshGradientBackground(
-                        palette = meshPalette ?: rememberArtworkColors(remoteArt, canvasFrame),
+                        palette = (if (panelBackdropAsStill) coverMeshPalette else meshPalette)
+                            ?: rememberArtworkColors(remoteArt, canvasFrame),
                         trackKey = song.videoId,
                         continuous = true,
                         driftMillis = 20_000,
