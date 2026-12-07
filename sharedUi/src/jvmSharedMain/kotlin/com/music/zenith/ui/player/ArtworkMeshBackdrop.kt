@@ -138,22 +138,34 @@ fun rememberFullArtworkBlurImage(
     val cache = if (appleMusicStyle) appleMusicBlurCache else fullBlurCache
     var image by remember(appleMusicStyle) { mutableStateOf(imageUrl?.let(cache::get)) }
 
-    // The clip's own colours, so the light under the cover follows the clip. Small
-    // frame, blurred off the main thread; the Crossfade in the backdrop eases it in.
-    LaunchedEffect(liveFrame, appleMusicStyle) {
-        val frame = liveFrame ?: return@LaunchedEffect
-        // Frame grab bisa ~720px; diperkecil dulu ke ukuran blur supaya blur selesai
-        // dalam hitungan milidetik dan panel tidak menunggu lama sebelum klip melebur.
-        val blurred = withContext(Dispatchers.Default) {
-            val small = frame.downscaledTo(FULL_BLUR_SOURCE_PX)
-            if (rejectBlackFrame && isLikelyBlackFrame(small)) null
-            else small.boxBlurred(
-                passes = if (appleMusicStyle) APPLE_MUSIC_BLUR_PASSES else FULL_BLUR_PASSES,
-                wideRadius = appleMusicStyle,
-                saturationBoost = if (appleMusicStyle) APPLE_MUSIC_BLUR_SATURATION else 1f,
-            )
-        } ?: return@LaunchedEffect
-        image = blurred
+    // Frame klip datang tiap ~42 ms. Dulu tiap frame me-restart LaunchedEffect
+    // (key = liveFrame), jadi blur yang belum selesai dibatalkan dan backdrop
+    // tertinggal di belakang klip — itu sebabnya terasa tidak realtime. L0.a
+    // Apple Music tidak pernah membatalkan apa pun: strip ditimpa tiap 42 ms.
+    // Sekarang satu loop mengambil frame terbaru, menyelesaikan blur-nya, lalu
+    // mengambil yang terbaru lagi; frame di antaranya dilewati (latest wins).
+    val pendingLiveFrame = remember { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(liveFrame) { pendingLiveFrame.value = liveFrame }
+    LaunchedEffect(appleMusicStyle, rejectBlackFrame) {
+        var applied: ImageBitmap? = null
+        while (isActive) {
+            val frame = pendingLiveFrame.value
+            if (frame == null || frame === applied) {
+                delay(LIVE_BLUR_FRAME_POLL_MS)
+                continue
+            }
+            applied = frame
+            val blurred = withContext(Dispatchers.Default) {
+                val small = frame.downscaledTo(LIVE_BLUR_SOURCE_PX)
+                if (rejectBlackFrame && isLikelyBlackFrame(small)) null
+                else small.boxBlurred(
+                    passes = if (appleMusicStyle) APPLE_MUSIC_BLUR_PASSES else FULL_BLUR_PASSES,
+                    wideRadius = appleMusicStyle,
+                    saturationBoost = if (appleMusicStyle) APPLE_MUSIC_BLUR_SATURATION else 1f,
+                )
+            } ?: continue
+            image = blurred
+        }
     }
 
     LaunchedEffect(imageUrl, artPx, prepare, appleMusicStyle) {
@@ -540,8 +552,12 @@ fun FullArtworkBlurBackdrop(
                     base = next
                     return@LaunchedEffect
                 }
-                if (motionFrame != null && next === motionFrame && (firstChange || gapMs < LIVE_BLUR_GAP_MS)) {
-                    // Continuous ~24fps Apple Music swirl: swap directly without per-frame tween overhead.
+                // Apple Music tidak melebur antar frame: L0.a menimpa strip tiap
+                // 42 ms. Frame klip (dan swirl 24 fps) yang datang lebih rapat dari
+                // LIVE_BLUR_GAP_MS langsung menimpa; hanya ganti lagu yang di-fade
+                // 700 ms, supaya blur tidak selalu tertinggal satu tween di belakang
+                // klip dan dua frame tidak saling menumpuk setengah transparan.
+                if (firstChange || gapMs < LIVE_BLUR_GAP_MS) {
                     base = next
                     incoming = null
                     return@LaunchedEffect
@@ -1014,6 +1030,16 @@ private val FallbackBackdrop = Color(0xFF121212)
 /** A screen cannot recover detail discarded here; small is the performance feature. */
 private const val FULL_BLUR_SOURCE_PX = 128
 
+/**
+ * Sisi terpanjang frame klip sebelum di-blur. Apple Music mem-blur strip 140×18
+ * (L0.a); ini seluruh frame pada anggaran yang sebanding, empat kali lebih murah
+ * daripada pass 128 px milik cover diam.
+ */
+private const val LIVE_BLUR_SOURCE_PX = 96
+
+/** Jeda loop frame hidup sebelum memeriksa frame yang lebih baru. */
+private const val LIVE_BLUR_FRAME_POLL_MS = 8L
+
 /** Image changes closer together than this are a live clip's frames, not a new track. */
 private const val LIVE_BLUR_GAP_MS = 1_000L
 
@@ -1077,13 +1103,18 @@ private fun sampleBottomEdgeColor(image: ImageBitmap): Color {
     val w = image.width
     val h = image.height
     if (w <= 0 || h <= 0) return FallbackBackdrop
-    val pixels = image.argbPixels()
+    // Hanya beberapa baris bawah yang dibaca. `argbPixels()` menyalin seluruh
+    // bitmap (64 KiB pada 128²) di setiap draw — 24 kali sedetik saat klip jalan,
+    // dan itu terjadi di fase draw, bukan di worker.
     val startY = (h * 0.92f).roundToInt().coerceIn(0, h - 1)
+    val rows = h - startY
+    val pixels = IntArray(w * rows)
+    image.readPixels(pixels, startX = 0, startY = startY, width = w, height = rows)
     var rSum = 0L
     var gSum = 0L
     var bSum = 0L
     var count = 0L
-    for (y in startY until h) {
+    for (y in 0 until rows) {
         val row = y * w
         for (x in 0 until w) {
             val c = pixels[row + x]
