@@ -9,8 +9,12 @@ import com.music.zenith.ui.graphics.imageBitmapOf
  * Strip bawah frame klip (1/8 terbawah), dikecilkan lalu di-blur sendiri, seperti
  * L0.a Apple Music. Berbeda dari mengambil strip bawah blur seluruh cover, warna
  * bagian tengah gambar tidak ikut tercampur ke tepi bawah.
+ *
+ * Publik karena dipakai bersama oleh wash backdrop `L0$b` dan cermin sambungan di
+ * bawah klip: satu strip, dibangun sekali di worker, bukan sekali per pemakai di
+ * main thread tiap 42 ms.
  */
-internal class MotionStrip(val image: ImageBitmap, val tint: Color)
+class MotionStrip(val image: ImageBitmap, val tint: Color)
 
 internal fun buildMotionStrip(source: ImageBitmap?): MotionStrip? {
     if (source == null || source.width < 2 || source.height < 2) return null

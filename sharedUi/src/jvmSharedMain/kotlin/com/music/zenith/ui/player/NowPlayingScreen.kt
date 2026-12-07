@@ -49,7 +49,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.draw.alpha
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -1349,11 +1351,8 @@ fun NowPlayingScreen(
     var canvasFrame by remember(canvas?.url) { mutableStateOf<ImageBitmap?>(null) }
     // Frame terbaru dari klip, tanpa throttle: dipakai tepi cover agar mengikuti video.
     var canvasEdgeFrame by remember(canvas?.url) { mutableStateOf<ImageBitmap?>(null) }
-    // Frame terbaru untuk wash backdrop Apple Music. State ini tidak pernah dibaca
-    // di komposisi — sampai ke backdrop lewat snapshotFlow dan fase gambar — jadi
-    // 24 frame per detik tidak merekomposisi layar sama sekali.
-    val liveWashFrame = remember { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(canvas?.url) { liveWashFrame.value = null }
+    // Wash Apple Music dibangun di bawah, setelah blur cover siap — lihat
+    // liveWashStrip. Di sini cukup frame tepi cover yang dicatat tiap frame.
     // Spotify's phone presentation starts with the full control deck over its
     // video. It leaves on a Canvas tap, or after the optional idle timeout.
     var spotifyCanvasControlsOpen by remember(canvas?.url) { mutableStateOf(true) }
@@ -1393,7 +1392,6 @@ fun NowPlayingScreen(
         // menimpa blur/tepi bawah yang sedang melebur ke lagu tujuan.
         if (mixing || crossfading || clipDimmed) return@accept
         canvasEdgeFrame = frame
-        liveWashFrame.value = frame
         val nowMs = System.nanoTime() / 1_000_000L
         // canvasFrame dibaca di komposisi, jadi ia hanya ikut pada kadens palet:
         // menulisnya tiap 42 ms membuat seluruh layar ini merekomposisi 24 kali
@@ -2532,6 +2530,33 @@ fun NowPlayingScreen(
         animationSpec = tween(300),
         label = "blurSeam",
     )
+    // Wash L0.a Apple Music: satu strip 1/8 bawah frame dibangun di worker, lalu
+    // dipakai dua tempat — backdrop (L0$b) dan cermin sambungan di bawah klip. Dulu
+    // sambungan membangun stripnya sendiri di main thread tiap 42 ms; itu beban
+    // terakhir yang Apple Music tidak punya, karena L0.a cuma memasang shader ke
+    // background view. State ini tidak dibaca di komposisi.
+    val liveWashStrip = remember { mutableStateOf<MotionStrip?>(null) }
+    LaunchedEffect(canvas?.url) { liveWashStrip.value = null }
+    val currentWashFallback = rememberUpdatedState<() -> ImageBitmap?>({
+        CanvasStills.current?.takeIf { it.url == canvas?.url }?.image
+            ?: currentFullArtworkSourceImage.value
+            ?: fullArtworkBlurImage
+    })
+    // Strip hanya dibangun kalau memang ada klip yang sedang tampil; lagu tanpa
+    // klip tetap memakai swirl/blur diam seperti sebelumnya.
+    val washClip = canvas != null && appleMusicBlur
+    LaunchedEffect(canvas?.url, washClip, currentFullArtworkSourceImage.value) {
+        if (!washClip) {
+            liveWashStrip.value = null
+            return@LaunchedEffect
+        }
+        snapshotFlow { canvasEdgeFrame }.collectLatest { frame ->
+            val source = frame ?: currentWashFallback.value()
+            if (source == null) return@collectLatest
+            val built = withContext(Dispatchers.Default) { buildMotionStrip(source) }
+            if (built != null) liveWashStrip.value = built
+        }
+    }
     // Lagu berklip: wash L0.a (strip 1/8 bawah frame) yang menggambar backdrop, jadi
     // swirl tiga lapis dari artwork diam tidak perlu dihitung dan tidak boleh
     // menutupinya. Tanpa klip, swirl tetap dipakai seperti sebelumnya.
@@ -2544,7 +2569,7 @@ fun NowPlayingScreen(
                 image = currentFullArtworkBlurImage.value,
                 motionSource = if (currentAppleMusicWash.value) null else currentFullArtworkSourceImage.value,
                 modifier = backdropModifier,
-                washFrame = liveWashFrame,
+                washStrip = liveWashStrip,
                 mediaBottom = { currentMediaBottomPx.value },
                 outgoing = dissolve.heldBlur,
                 progress = { dissolve.progress },
@@ -3546,52 +3571,30 @@ fun NowPlayingScreen(
                 // Disimpan dulu, dipanggil setelah klip video supaya berada di atasnya.
                 val canvasExtension: @Composable () -> Unit = {
                 if (appleCanvasHero) {
-                    // Strip bawah frame klip asli (bukan blur seluruh cover), di-blur sendiri
-                    // seperti L0.a Apple Music; tint dihitung dari strip yang sama.
-                    // Frame still yang tersimpan dari klip ini: sudah ada sebelum player
-                    // selesai dibuka, jadi sambungan langsung sama dengan frame klip dan
-                    // tidak berganti dari cover/blur cadangan setelah dock selesai.
-                    // Dibaca tanpa observasi supaya tidak recompose di tengah gerakan.
-                    val extensionStillFrame = canvas?.url?.let { url ->
-                        Snapshot.withoutReadObservation {
-                            CanvasStills.current?.takeIf { it.url == url }?.image
-                        }
-                    }
-                    val builtStrip = remember(
-                        canvasEdgeFrame,
-                        extensionStillFrame,
-                        fullArtworkSourceImage,
-                        fullArtworkBlurImage,
-                    ) {
-                        buildMotionStrip(
-                            canvasEdgeFrame ?: extensionStillFrame
-                                ?: fullArtworkSourceImage ?: fullArtworkBlurImage,
-                        )
-                    }
-                    // Strip terakhir ditahan per klip: frame gelap sesaat tidak boleh
-                    // menjatuhkan sambungan ke blur cover dan tint hitam.
-                    val heldStrip = remember(canvas?.url) { arrayOfNulls<MotionStrip>(1) }
-                    if (builtStrip != null) heldStrip[0] = builtStrip
-                    val extensionStrip = builtStrip ?: heldStrip[0]
-                    // Strip yang tampil: pergantian strip dilebur per frame (240 ms), dari
-                    // strip yang sedang tampil saat itu, jadi tidak ada lompatan warna.
-                    // Hanya dibaca di draw phase (drawBehind), tidak memicu recompose.
+                    // Strip wash datang dari builder bersama di atas: dibangun sekali di
+                    // worker dari frame klip terbaru, bukan di main thread di sini.
+                    // Pergantian strip dilebur ~2 frame (APPLE_MOTION_BLEND_MS), dan
+                    // hasilnya hanya dibaca di draw phase — strip baru tidak
+                    // merekomposisi apa pun, sama seperti Apple Music yang cuma
+                    // mengganti shader background.
                     val shownStrip = remember(canvas?.url) { mutableStateOf<MotionStrip?>(null) }
-                    LaunchedEffect(extensionStrip) {
-                        val next = extensionStrip ?: return@LaunchedEffect
-                        val from = shownStrip.value
-                        if (from == null || from === next) {
-                            shownStrip.value = next
-                            return@LaunchedEffect
-                        }
-                        val startNs = androidx.compose.runtime.withFrameNanos { it }
-                        while (true) {
-                            val nowNs = androidx.compose.runtime.withFrameNanos { it }
-                            // Apple menimpa strip tiap 42 ms tanpa peleburan; ~2 frame cukup
-                            // untuk menghaluskan tanpa membuat blur tertinggal dari klip.
-                            val t = ((nowNs - startNs) / 1_000_000f / APPLE_MOTION_BLEND_MS).coerceIn(0f, 1f)
-                            shownStrip.value = blendMotionStrips(from, next, smootherStep(t))
-                            if (t >= 1f) break
+                    LaunchedEffect(canvas?.url) {
+                        snapshotFlow { liveWashStrip.value }.collectLatest { next ->
+                            if (next == null) return@collectLatest
+                            val from = shownStrip.value
+                            if (from == null || from === next) {
+                                shownStrip.value = next
+                                return@collectLatest
+                            }
+                            val startNs = androidx.compose.runtime.withFrameNanos { it }
+                            while (true) {
+                                val nowNs = androidx.compose.runtime.withFrameNanos { it }
+                                // Apple menimpa strip tiap 42 ms tanpa peleburan; ~2 frame cukup
+                                // untuk menghaluskan tanpa membuat blur tertinggal dari klip.
+                                val t = ((nowNs - startNs) / 1_000_000f / APPLE_MOTION_BLEND_MS).coerceIn(0f, 1f)
+                                shownStrip.value = blendMotionStrips(from, next, smootherStep(t))
+                                if (t >= 1f) break
+                            }
                         }
                     }
                     Box(
@@ -3637,7 +3640,7 @@ fun NowPlayingScreen(
                                 }
                             }
                             .drawBehind {
-                                val liveStrip = shownStrip.value ?: extensionStrip
+                                val liveStrip = shownStrip.value
                                 val extensionTint = liveStrip?.tint ?: Color.Black
                                 val image = liveStrip?.image ?: fullArtworkBlurImage ?: return@drawBehind
                                 if (playerBounds.width <= 0 || image.width <= 0) return@drawBehind

@@ -23,7 +23,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.State
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clipToBounds
@@ -75,7 +74,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.flow.collectLatest
 import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.random.Random
@@ -480,11 +478,11 @@ fun FullArtworkBlurBackdrop(
     /** Opasitas [clipOverlay], dibaca di fase gambar. */
     clipOverlayAlpha: () -> Float = { 0f },
     /**
-     * Frame klip yang sedang tampil, untuk wash `L0.a` Apple Music. Dibaca lewat
-     * snapshotFlow lalu digambar di fase gambar, jadi tidak pernah dibaca di
-     * komposisi: 24 frame per detik tidak boleh merekomposisi apa pun.
+     * Strip wash `L0.a` Apple Music, dibangun pemilik layar di worker dan dipakai
+     * bersama oleh wash ini dan cermin sambungan di bawah klip. Hanya dibaca di
+     * fase gambar, jadi frame baru (24 fps) tidak merekomposisi apa pun.
      */
-    washFrame: State<ImageBitmap?>? = null,
+    washStrip: State<MotionStrip?>? = null,
     /** Batas bawah artwork di backdrop ini, yaitu `y2` pada `L0$b`. */
     mediaBottom: () -> Float = { 0f },
     appleMusicStyle: Boolean = false,
@@ -496,28 +494,11 @@ fun FullArtworkBlurBackdrop(
         viewHeightPx = viewSize.height,
     )
     val activeImage = motionFrame ?: image
-    // Wash L0.a Apple Music: strip 1/8 bawah frame klip, dibangun di worker lalu
-    // digambar di fase gambar. Satu aliran yang selalu memakai frame terbaru —
-    // bukan satu LaunchedEffect per frame, yang membatalkan blur yang belum
-    // selesai dan membuat backdrop tertinggal dari klipnya.
-    val washStrip = remember { mutableStateOf<MotionStrip?>(null) }
-    val washReady = remember { mutableStateOf(false) }
-    val washFrames = if (appleMusicStyle) washFrame else null
-    LaunchedEffect(washFrames) {
-        val frames = washFrames ?: return@LaunchedEffect
-        snapshotFlow { frames.value }.collectLatest { frame ->
-            if (frame == null) {
-                washStrip.value = null
-                washReady.value = false
-                return@collectLatest
-            }
-            val next = withContext(Dispatchers.Default) { buildMotionStrip(frame) }
-            if (next != null) {
-                washStrip.value = next
-                washReady.value = true
-            }
-        }
-    }
+    // Strip wash dibangun pemilik layar (NowPlayingScreen) sekali di worker, lalu
+    // dipakai dua tempat: wash ini dan cermin sambungan di bawah klip. Di sini
+    // hanya dibaca di fase gambar, jadi frame baru cuma menginvalidasi satu
+    // lapisan ini — setara Apple Music yang hanya memasang shader background.
+    val washStripState = if (appleMusicStyle) washStrip else null
 
     Box(
         modifier = modifier
@@ -614,7 +595,7 @@ fun FullArtworkBlurBackdrop(
             // Edge ramp hanya untuk blur diam. Begitu wash L0.a yang menggambar
             // backdrop, lapisan arc + tint itu tidak perlu lagi: satu saveLayer
             // layar penuh per frame tidak gratis.
-            val useEdgeRamp = appleMusicStyle && motionFrame == null && !washReady.value
+            val useEdgeRamp = appleMusicStyle && motionFrame == null && washStripState == null
             base?.let { bitmap ->
                 val painter = remember(bitmap, seam, appleMusicStyle, useEdgeRamp) {
                     SeamAlignedBlurPainter(bitmap, seam, highQuality = appleMusicStyle, edgeRamp = useEdgeRamp)
@@ -641,9 +622,9 @@ fun FullArtworkBlurBackdrop(
             // diam. Hanya fase gambar yang membaca strip, jadi frame baru cuma
             // menginvalidasi satu lapisan ini — setara Apple Music yang hanya
             // mengganti shader background, tanpa measure/layout/recompose.
-            if (appleMusicStyle) {
+            if (washStripState != null) {
                 Canvas(Modifier.fillMaxSize()) {
-                    val strip = washStrip.value
+                    val strip = washStripState.value
                     if (strip != null) drawAppleMusicWash(strip, mediaBottom())
                 }
             }
