@@ -345,7 +345,7 @@ private const val LIVE_BLUR_REFRESH_MS = 160L
 private const val APPLE_MOTION_REFRESH_MS = 42L
 
 /** Lama peleburan antar strip blur Apple Music; sekitar dua frame refresh. */
-private const val APPLE_MOTION_BLEND_MS = 90f
+private const val APPLE_MOTION_BLEND_MS = 45f
 
 /** Legacy mesh only tints the cover edge off the clip: a slow readback is enough. */
 private const val LEGACY_MESH_EDGE_REFRESH_MS = 480L

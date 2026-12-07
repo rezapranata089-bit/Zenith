@@ -124,6 +124,15 @@ private const val FRAME_CAPTURE_BUDGET_MS = 8L
 /** The longest the capture loop backs off to when readbacks are running slow. */
 private const val FRAME_CAPTURE_MAX_WAIT_MS = 1_000L
 
+/** Interval sependek ini (motion blur Apple Music, 42 ms) dihitung sebagai loop cepat. */
+private const val FRAME_CAPTURE_FAST_INTERVAL_MS = 50L
+
+/**
+ * Batas back-off untuk loop cepat. Apple (C0125l0$f) tidak punya batas sama sekali; 8 ms
+ * membuat capture 96 px yang wajar sudah dianggap lambat dan jedanya digandakan terus.
+ */
+private const val FRAME_CAPTURE_FAST_BUDGET_MS = 30L
+
 /**
  * Sisi terpanjang frame yang disalin tiap frame selagi cover terbang ke/dari mini
  * player dan klip tetap berjalan: cukup tajam untuk gerakan, murah untuk disalin.
@@ -564,8 +573,16 @@ internal fun AndroidCanvasArtworkPlayer(
         if (!rendered) return@LaunchedEffect
         val maxWait = maxOf(interval, FRAME_CAPTURE_MAX_WAIT_MS)
         var wait = interval
+        // Biaya capture sebelumnya dikurangkan dari jeda, supaya periode nyata tetap
+        // sekitar interval (42 ms pada motion blur Apple), bukan interval + biaya capture.
+        var lastCostMs = 0L
+        val budgetMs = if (interval <= FRAME_CAPTURE_FAST_INTERVAL_MS) {
+            FRAME_CAPTURE_FAST_BUDGET_MS
+        } else {
+            FRAME_CAPTURE_BUDGET_MS
+        }
         while (isActive) {
-            delay(wait)
+            delay((wait - lastCostMs).coerceAtLeast(1L))
             // Waits for a real frame, so nothing is read back while the app is
             // in the background or the screen is off.
             withFrameMillis { }
@@ -579,7 +596,8 @@ internal fun AndroidCanvasArtworkPlayer(
                 Log.w(TAG, "periodic frame capture returned null")
             }
             // A slow readback stalls the main thread: back off instead of piling on.
-            wait = if (costMs > FRAME_CAPTURE_BUDGET_MS) (wait * 2).coerceAtMost(maxWait) else interval
+            lastCostMs = costMs
+            wait = if (costMs > budgetMs) (wait * 2).coerceAtMost(maxWait) else interval
         }
     }
 
