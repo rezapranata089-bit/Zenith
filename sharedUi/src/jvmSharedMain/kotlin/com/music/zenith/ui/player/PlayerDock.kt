@@ -214,6 +214,15 @@ class PlayerDock {
     /** Gaya blur [panelBlur]: sama dengan latar player utama (Apple Music blur), supaya tidak berganti saat drag. */
     var panelBlurApple by mutableStateOf(false)
 
+    /** Cover mentah untuk swirl Apple Music, sama dengan `motionSource` latar player utama. */
+    var panelBlurSource by mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
+
+    /** Strip wash Apple Music (lagu berklip) yang sama dengan latar player utama. */
+    var panelWashStrip by mutableStateOf<androidx.compose.runtime.State<MotionStrip?>?>(null)
+
+    /** Dasar artwork di backdrop, dibaca di fase gambar oleh blur panel. */
+    var panelMediaBottom: () -> Float = { 0f }
+
     /** From the panel's root, once placed: where its window starts on screen. */
     fun panelPlaced(coordinates: LayoutCoordinates) {
         windowOrigin = coordinates.localToScreen(Offset.Zero)

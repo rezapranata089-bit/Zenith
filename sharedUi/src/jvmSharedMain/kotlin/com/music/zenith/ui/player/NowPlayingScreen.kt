@@ -2593,9 +2593,19 @@ fun NowPlayingScreen(
         SideEffect {
             blurDock.panelBlur = if (legacyMesh) null else fullArtworkBlurImage
             blurDock.panelBlurApple = appleMusicBlur
+            // Sumber swirl, strip wash, dan dasar artwork yang sama dengan latar utama,
+            // supaya blur panel saat drag identik dengan blur saat player penuh.
+            blurDock.panelBlurSource =
+                if (legacyMesh || currentAppleMusicWash.value) null else currentFullArtworkSourceImage.value
+            blurDock.panelWashStrip = liveWashStrip
+            blurDock.panelMediaBottom = { currentMediaBottomPx.value }
         }
         DisposableEffect(blurDock) {
-            onDispose { blurDock.panelBlur = null }
+            onDispose {
+                blurDock.panelBlur = null
+                blurDock.panelBlurSource = null
+                blurDock.panelWashStrip = null
+            }
         }
     }
 
@@ -3531,9 +3541,11 @@ fun NowPlayingScreen(
                             modifier = Modifier.graphicsLayer {
                                 // Follows the finger while the queue sleeve is dragged;
                                 // edgeAlpha still handles the button and lyrics.
+                                // Sama dengan fade backdrop blur: sambungan tepi cover sudah
+                                // penuh di awal drag, bukan baru muncul saat player penuh.
                                 alpha = (1f - fullArtworkBackdropAlpha) *
                                     minOf(edgeAlpha, 1f - queueSlide.floatValue) *
-                                    dockEase(dockT())
+                                    (dockT() / 0.12f).coerceIn(0f, 1f)
                             },
                         )
                     }
