@@ -2516,7 +2516,17 @@ fun NowPlayingScreen(
         movableContentOf<Modifier> { backdropModifier ->
             FullArtworkBlurBackdrop(
                 image = currentFullArtworkBlurImage.value,
-                motionSource = currentFullArtworkSourceImage.value,
+                // Klip yang sedang tampil sudah mengirim frame hidup tiap ~42 ms:
+                // backdrop harus ikut frame itu (blur realtime ala L0.a), bukan swirl
+                // dari artwork diam yang dikunci saat lagu mulai. Tanpa frame hidup
+                // (lagu tanpa canvas) baru pakai swirl artwork seperti sebelumnya.
+                motionSource = if (
+                    currentHasLiveCanvasFrame.value && currentFullArtworkBlurImage.value != null
+                ) {
+                    null
+                } else {
+                    currentFullArtworkSourceImage.value
+                },
                 modifier = backdropModifier,
                 outgoing = dissolve.heldBlur,
                 progress = { dissolve.progress },
