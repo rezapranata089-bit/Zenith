@@ -1349,6 +1349,11 @@ fun NowPlayingScreen(
     var canvasFrame by remember(canvas?.url) { mutableStateOf<ImageBitmap?>(null) }
     // Frame terbaru dari klip, tanpa throttle: dipakai tepi cover agar mengikuti video.
     var canvasEdgeFrame by remember(canvas?.url) { mutableStateOf<ImageBitmap?>(null) }
+    // Frame terbaru untuk wash backdrop Apple Music. State ini tidak pernah dibaca
+    // di komposisi — sampai ke backdrop lewat snapshotFlow dan fase gambar — jadi
+    // 24 frame per detik tidak merekomposisi layar sama sekali.
+    val liveWashFrame = remember { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(canvas?.url) { liveWashFrame.value = null }
     // Spotify's phone presentation starts with the full control deck over its
     // video. It leaves on a Canvas tap, or after the optional idle timeout.
     var spotifyCanvasControlsOpen by remember(canvas?.url) { mutableStateOf(true) }
@@ -1388,8 +1393,14 @@ fun NowPlayingScreen(
         // menimpa blur/tepi bawah yang sedang melebur ke lagu tujuan.
         if (mixing || crossfading || clipDimmed) return@accept
         canvasEdgeFrame = frame
+        liveWashFrame.value = frame
         val nowMs = System.nanoTime() / 1_000_000L
-        if (!legacyMesh || canvasFrame == null || nowMs - meshFrameClock[0] >= LEGACY_MESH_PALETTE_REFRESH_MS) {
+        // canvasFrame dibaca di komposisi, jadi ia hanya ikut pada kadens palet:
+        // menulisnya tiap 42 ms membuat seluruh layar ini merekomposisi 24 kali
+        // sedetik. Apple Music tidak punya beban itu — L0.a hanya memasang shader
+        // ke background view.
+        val paletteMs = if (legacyMesh) LEGACY_MESH_PALETTE_REFRESH_MS else LIVE_BLUR_REFRESH_MS
+        if (canvasFrame == null || nowMs - meshFrameClock[0] >= paletteMs) {
             meshFrameClock[0] = nowMs
             canvasFrame = frame
         }
@@ -2198,6 +2209,11 @@ fun NowPlayingScreen(
         } else 0.dp
     // For the mounted clip — see [heroClipMounted].
     val clipBottom = canvasBottom(clipPortrait)
+    // Dasar artwork di layar ini dalam piksel, yaitu `y2` pada `L0$b`: dasar banner
+    // hero, atau dasar video portrait yang lebih pendek. Dibaca di fase gambar.
+    val currentMediaBottomPx = rememberUpdatedState(
+        with(density) { (if (clipPortrait) clipBottom else heroHeight).toPx() },
+    )
     // Match the old hero's fade height in physical pixels, not its much larger
     // percentage of a portrait video. The mask ends at the real video bottom.
     val clipFadeFraction = if (clipBottom > 0.dp) {
@@ -2462,7 +2478,11 @@ fun NowPlayingScreen(
         artPx = ART_PX,
         // Frame klip lama dibekukan selama transisi supaya tidak menimpa blur tujuan.
         liveFrame = canvasFrame.takeIf {
-            !legacyMesh && !mixing && !crossfading && !clipDimmed && dissolve.outgoing == null
+            // Gaya Apple Music membangun backdrop dari strip 1/8 bawah frame (L0.a),
+            // bukan dari blur 128 px seluruh frame tiap 42 ms. Jalur mahal itu
+            // dilewati total, jadi yang tersisa hanya satu blur per lagu.
+            !appleMusicBlur && !legacyMesh && !mixing && !crossfading && !clipDimmed &&
+                dissolve.outgoing == null
         },
         // Straight away when it is the main player's backdrop too: the decode
         // and blur run off the main thread, and the last cover's blur is held
@@ -2512,22 +2532,20 @@ fun NowPlayingScreen(
         animationSpec = tween(300),
         label = "blurSeam",
     )
+    // Lagu berklip: wash L0.a (strip 1/8 bawah frame) yang menggambar backdrop, jadi
+    // swirl tiga lapis dari artwork diam tidak perlu dihitung dan tidak boleh
+    // menutupinya. Tanpa klip, swirl tetap dipakai seperti sebelumnya.
+    val currentAppleMusicWash = rememberUpdatedState(
+        appleMusicBlur && currentHasLiveCanvasFrame.value,
+    )
     val fullArtworkBlurContent = remember {
         movableContentOf<Modifier> { backdropModifier ->
             FullArtworkBlurBackdrop(
                 image = currentFullArtworkBlurImage.value,
-                // Klip yang sedang tampil sudah mengirim frame hidup tiap ~42 ms:
-                // backdrop harus ikut frame itu (blur realtime ala L0.a), bukan swirl
-                // dari artwork diam yang dikunci saat lagu mulai. Tanpa frame hidup
-                // (lagu tanpa canvas) baru pakai swirl artwork seperti sebelumnya.
-                motionSource = if (
-                    currentHasLiveCanvasFrame.value && currentFullArtworkBlurImage.value != null
-                ) {
-                    null
-                } else {
-                    currentFullArtworkSourceImage.value
-                },
+                motionSource = if (currentAppleMusicWash.value) null else currentFullArtworkSourceImage.value,
                 modifier = backdropModifier,
+                washFrame = liveWashFrame,
+                mediaBottom = { currentMediaBottomPx.value },
                 outgoing = dissolve.heldBlur,
                 progress = { dissolve.progress },
                 clipOverlay = dissolve.heldClipBlur,
