@@ -2499,7 +2499,13 @@ fun NowPlayingScreen(
     // tidak hilang saat blok mesh keluar-masuk composition, dan palet sudah siap
     // (tercache) sebelum mesh pertama kali digambar.
     val meshPalette = if (legacyMesh) {
-        rememberArtworkColors(mixIncomingArt ?: remoteArt, canvasFrame)
+        // Selagi klip belum memberi frame (player baru dibuka / di-drag), pakai frame
+        // klip yang terakhir ditahan, bukan palet cover diam. Warna klip biasanya
+        // berbeda dari cover diam, jadi tanpa ini mesh berganti warna setelah penuh.
+        rememberArtworkColors(
+            mixIncomingArt ?: remoteArt,
+            canvasFrame ?: CanvasStills.current?.takeIf { it.url == canvas?.url }?.image,
+        )
     } else {
         null
     }
@@ -5408,10 +5414,16 @@ fun NowPlayingScreen(
                                         // di atas sambungan blur, jadi tanpa pudar tepinya flat
                                         // selama frame still menggantikan klip.
                                         if (appleCanvasHero) {
-                                            drawAppleArcMask(
-                                                endY = dockCoverHeight(size.width, size.height),
-                                                shown = shown,
-                                            )
+                                            // Selagi docking, portal menggambar sambungan blur DI ATAS
+                                            // sleeve, sama seperti di atas klip saat diam. Pudar busur
+                                            // sleeve di sini membuat dua pudar bertumpuk (cover lebih
+                                            // gelap di area lingkaran), jadi hanya dipakai saat diam.
+                                            if (!docking()) {
+                                                drawAppleArcMask(
+                                                    endY = dockCoverHeight(size.width, size.height),
+                                                    shown = shown,
+                                                )
+                                            }
                                         } else {
                                             drawTunedFadeMask(
                                                 endY = dockCoverHeight(size.width, size.height),
