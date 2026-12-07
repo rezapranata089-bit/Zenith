@@ -2225,13 +2225,16 @@ fun SettingsScreen(
                             horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Box(
+                            AsyncImage(
+                                model = "https://www.google.com/s2/favicons?domain=${url.substringAfter("://").substringBefore("/")}&sz=64",
+                                contentDescription = null,
+                                error = androidx.compose.ui.graphics.painter.ColorPainter(dot),
+                                contentScale = ContentScale.Fit,
                                 modifier = Modifier
-                                    .size(8.dp)
-                                    .clip(CircleShape)
-                                    .background(dot),
+                                    .size(18.dp)
+                                    .clip(RoundedCornerShape(5.dp)),
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = label,
                                 style = MaterialTheme.typography.labelLarge,
