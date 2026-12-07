@@ -133,6 +133,32 @@ private const val FRAME_CAPTURE_FAST_INTERVAL_MS = 50L
  */
 private const val FRAME_CAPTURE_FAST_BUDGET_MS = 30L
 
+/** Sisi terpanjang salinan PixelCopy untuk strip blur; strip Apple 140 px lebar, jadi 160 cukup. */
+private const val FAST_EDGE_COPY_MAX_SIDE = 160
+
+/**
+ * [frame] (gambar klip utuh dari PixelCopy) dipotong seperti yang tampil di view bila klip
+ * di-crop (cover). Klip portrait yang di-contain sudah sama dengan isi yang tampil.
+ */
+private fun cropToShown(
+    frame: Bitmap,
+    view: TextureView,
+    clipAspect: Float,
+    contentMode: CanvasContentMode,
+): Bitmap {
+    val contained = contentMode == CanvasContentMode.FIT_PORTRAIT && clipAspect > 0f && clipAspect < 1f
+    if (contained || view.width <= 0 || view.height <= 0 || frame.width < 2 || frame.height < 2) return frame
+    val viewAspect = view.width.toFloat() / view.height
+    val frameAspect = frame.width.toFloat() / frame.height
+    return if (frameAspect > viewAspect) {
+        val w = (frame.height * viewAspect).roundToInt().coerceIn(1, frame.width)
+        Bitmap.createBitmap(frame, (frame.width - w) / 2, 0, w, frame.height)
+    } else {
+        val h = (frame.width / viewAspect).roundToInt().coerceIn(1, frame.height)
+        Bitmap.createBitmap(frame, 0, (frame.height - h) / 2, frame.width, h)
+    }
+}
+
 /**
  * Sisi terpanjang frame yang disalin tiap frame selagi cover terbang ke/dari mini
  * player dan klip tetap berjalan: cukup tajam untuk gerakan, murah untuk disalin.
@@ -571,6 +597,31 @@ internal fun AndroidCanvasArtworkPlayer(
         if (frameCapturePx <= 0) return@LaunchedEffect
         Log.d(TAG, "periodic frame refresh started, interval=$interval")
         if (!rendered) return@LaunchedEffect
+        // Jalur cepat (motion blur Apple Music, 42 ms): salin frame hasil decode lewat PixelCopy
+        // di render thread, hanya saat ada frame video baru. Tanpa getBitmap + setTransform di
+        // main thread, jadi tidak ada biaya capture yang memicu back-off sampai 1 detik.
+        if (interval <= FRAME_CAPTURE_FAST_INTERVAL_MS) {
+            var copiedFrames = gate.videoFrames
+            var lastNs = 0L
+            while (isActive) {
+                withFrameMillis { }
+                val view = textureView ?: continue
+                if (gate.videoFrames == copiedFrames) continue
+                val nowNs = System.nanoTime()
+                if (nowNs - lastNs < interval * 1_000_000L) continue
+                copiedFrames = gate.videoFrames
+                lastNs = nowNs
+                val raw = view.copyStill(
+                    player.videoSize,
+                    clipAspect,
+                    contentMode,
+                    alignPortraitTop,
+                    FAST_EDGE_COPY_MAX_SIDE,
+                ) ?: continue
+                currentOnFrameCaptured(cropToShown(raw, view, clipAspect, contentMode).asImageBitmap())
+            }
+            return@LaunchedEffect
+        }
         val maxWait = maxOf(interval, FRAME_CAPTURE_MAX_WAIT_MS)
         var wait = interval
         // Biaya capture sebelumnya dikurangkan dari jeda, supaya periode nyata tetap
