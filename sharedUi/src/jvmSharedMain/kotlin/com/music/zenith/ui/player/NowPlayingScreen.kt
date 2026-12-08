@@ -2518,7 +2518,7 @@ fun NowPlayingScreen(
         // on screen until this one is ready.
         prepare = !legacyMesh || landscape || tabletArtworkBackdrop || lyricsOpen || queueOpen ||
             playerPrewarmStage >= 1,
-        appleMusicStyle = appleMusicBlur,
+        appleMusicStyle = appleDock,
     )
     val fullArtworkSourceImage = rememberFullArtworkSourceImage(
         imageUrl = mixIncomingArt ?: remoteArt,
@@ -2583,7 +2583,7 @@ fun NowPlayingScreen(
     })
     // Strip hanya dibangun kalau memang ada klip yang sedang tampil; lagu tanpa
     // klip tetap memakai swirl/blur diam seperti sebelumnya.
-    val washClip = canvas != null && appleMusicBlur
+    val washClip = canvas != null && appleDock
     LaunchedEffect(canvas?.url, washClip, currentFullArtworkSourceImage.value) {
         if (!washClip) {
             liveWashStrip.value = null
@@ -2600,7 +2600,7 @@ fun NowPlayingScreen(
     // swirl tiga lapis dari artwork diam tidak perlu dihitung dan tidak boleh
     // menutupinya. Tanpa klip, swirl tetap dipakai seperti sebelumnya.
     val currentAppleMusicWash = rememberUpdatedState(
-        appleMusicBlur && currentHasLiveCanvasFrame.value,
+        appleDock && currentHasLiveCanvasFrame.value,
     )
     val fullArtworkBlurContent = remember {
         movableContentOf<Modifier> { backdropModifier ->
@@ -2615,7 +2615,7 @@ fun NowPlayingScreen(
                 clipOverlay = dissolve.heldClipBlur,
                 clipOverlayAlpha = { clipMixFade.value },
                 seam = { blurSeamPx.value },
-                appleMusicStyle = appleMusicBlur,
+                appleMusicStyle = appleDock,
             )
         }
     }
@@ -3608,7 +3608,7 @@ fun NowPlayingScreen(
                     FullArtworkBlurBackdrop(
                         image = if (spotifyFrameOnly && !spotifyDefaultBackdrop) canvasPanelFrameBlur
                             else canvasPanelFrameBlur ?: fullArtworkBlurImage,
-                        motionSource = if (!appleMusicBlur) {
+                        motionSource = if (!appleDock) {
                             null
                         } else if (spotifyFrameOnly && !spotifyDefaultBackdrop) {
                             canvasPanelFrame
@@ -3624,7 +3624,7 @@ fun NowPlayingScreen(
                                 smootherStep(p().coerceIn(0f, 1f))
                             }
                         },
-                        appleMusicStyle = appleMusicBlur,
+                        appleMusicStyle = appleDock,
                     )
                 }
                 fullArtworkBlurContent(
