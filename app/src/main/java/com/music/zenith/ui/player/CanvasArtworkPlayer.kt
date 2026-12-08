@@ -647,7 +647,7 @@ internal fun AndroidCanvasArtworkPlayer(
                 Log.w(TAG, "periodic frame capture returned null")
             }
             // A slow readback stalls the main thread: back off instead of piling on.
-            lastCostMs = costMs
+            lastCostMs = if (interval <= FRAME_CAPTURE_FAST_INTERVAL_MS) costMs else 0L
             wait = if (costMs > budgetMs) (wait * 2).coerceAtMost(maxWait) else interval
         }
     }

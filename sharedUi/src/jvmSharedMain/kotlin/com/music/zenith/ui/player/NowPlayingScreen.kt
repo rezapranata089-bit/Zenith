@@ -1406,7 +1406,13 @@ fun NowPlayingScreen(
         // menulisnya tiap 42 ms membuat seluruh layar ini merekomposisi 24 kali
         // sedetik. Apple Music tidak punya beban itu — L0.a hanya memasang shader
         // ke background view.
-        val paletteMs = if (legacyMesh) LEGACY_MESH_PALETTE_REFRESH_MS else LIVE_BLUR_REFRESH_MS
+        // Default dan legacy mesh: kadens lama (default menerima tiap frame, legacy memakai
+        // LEGACY_MESH_PALETTE_REFRESH_MS). Throttle hanya untuk Apple Music blur.
+        val paletteMs = when {
+            legacyMesh -> LEGACY_MESH_PALETTE_REFRESH_MS
+            appleMusicBlur -> LIVE_BLUR_REFRESH_MS
+            else -> 0L
+        }
         if (canvasFrame == null || nowMs - meshFrameClock[0] >= paletteMs) {
             meshFrameClock[0] = nowMs
             canvasFrame = frame
@@ -2481,7 +2487,7 @@ fun NowPlayingScreen(
     // dengan lagu tanpa canvas: dari cover diam, bukan dari frame/strip klip. Baru
     // berlaku setelah transisi lewat setengah, jadi blur di bawah cover main player
     // dan awal transisi tidak berubah.
-    val panelBackdropAsStill = canvas != null && canvas.source != CanvasSource.SPOTIFY &&
+    val panelBackdropAsStill = appleDock && canvas != null && canvas.source != CanvasSource.SPOTIFY &&
         !liveCanvasPanels && collapsePastHalf
     val currentPanelBackdropAsStill = rememberUpdatedState(panelBackdropAsStill)
     val emptyWashStrip = remember { mutableStateOf<MotionStrip?>(null) }
@@ -2517,8 +2523,11 @@ fun NowPlayingScreen(
     val fullArtworkSourceImage = rememberFullArtworkSourceImage(
         imageUrl = mixIncomingArt ?: remoteArt,
         artPx = ART_PX,
-        prepare = !legacyMesh || landscape || tabletArtworkBackdrop || lyricsOpen || queueOpen ||
-            playerPrewarmStage >= 1,
+        // Cover mentah hanya dipakai swirl Apple Music; default dan legacy mesh tidak memuatnya.
+        prepare = appleDock && (
+            !legacyMesh || landscape || tabletArtworkBackdrop || lyricsOpen || queueOpen ||
+                playerPrewarmStage >= 1
+            ),
     )
     // Palet mesh legacy dihitung di level layar, bukan di dalam blok mesh: state-nya
     // tidak hilang saat blok mesh keluar-masuk composition, dan palet sudah siap
@@ -2527,10 +2536,7 @@ fun NowPlayingScreen(
         // Selagi klip belum memberi frame (player baru dibuka / di-drag), pakai frame
         // klip yang terakhir ditahan, bukan palet cover diam. Warna klip biasanya
         // berbeda dari cover diam, jadi tanpa ini mesh berganti warna setelah penuh.
-        rememberArtworkColors(
-            mixIncomingArt ?: remoteArt,
-            canvasFrame ?: CanvasStills.current?.takeIf { it.url == canvas?.url }?.image,
-        )
+        rememberArtworkColors(mixIncomingArt ?: remoteArt, canvasFrame)
     } else {
         null
     }
@@ -3438,9 +3444,11 @@ fun NowPlayingScreen(
                 // not the legacy mesh. Live blur on: the clip itself stays playing instead.
                 // Legacy mesh aktif + canvas non-Spotify (Apple Music): panel lirik/queue
                 // memakai mesh legacy, bukan blur cover/frame. Spotify tetap seperti semula.
-                // Mode default: lirik/antrean lagu ber-canvas tidak lagi memakai blur frame
-                // terakhir klip, tetapi blur cover yang sama dengan lagu tanpa canvas.
-                val canvasPanelMesh = false
+                // Default dan legacy mesh: perilaku lama (lirik/antrean lagu ber-canvas memakai
+                // blur frame terakhir klip). Apple Music blur memakai blur cover yang sama.
+                val canvasPanelMesh = !appleDock && !tabletArtworkBackdrop && canvas != null && heroMode &&
+                    (lyricsOpen || queueOpen) && !liveCanvasPanels &&
+                    canvas.source != CanvasSource.SPOTIFY && !legacyMesh
                 // Blur statis dari frame terakhir canvas: tetap tampil selama panel terbuka.
                 // Di-key per frame beku: tanpa key, blur dari pembukaan panel sebelumnya
                 // masih tersimpan dan tampil dulu (frame basi), lalu dilebur ke blur baru.
@@ -3514,7 +3522,7 @@ fun NowPlayingScreen(
                         // Tetap penuh di bawah blur panel (canvasPanelMesh): panel naik di
                         // atasnya, tidak bersilang. Dua lapisan setengah transparan yang
                         // bertukar meninggalkan titik tembus yang terlihat sebagai blink.
-                        !legacyMeshBackdrop && !spotifyFrameHold &&
+                        !legacyMeshBackdrop && !canvasPanelMesh && !spotifyFrameHold &&
                         (tabletArtworkBackdrop || fullArtworkBlurImage != null) &&
                         (!spotifyCanvasPresentation || lyricsOpen || queueOpen || spotifyDefaultHold ||
                             mixing || crossfading || clipDimmed || dissolve.fullFrame != null)
@@ -3596,7 +3604,7 @@ fun NowPlayingScreen(
                         )
                     }
                 }
-                if (canvasMeshAlpha > 0.001f || (canvasPanelMesh && !spotifyFrameOnly)) {
+                if (canvasMeshAlpha > 0.001f || (appleDock && canvasPanelMesh && !spotifyFrameOnly)) {
                     FullArtworkBlurBackdrop(
                         image = if (spotifyFrameOnly && !spotifyDefaultBackdrop) canvasPanelFrameBlur
                             else canvasPanelFrameBlur ?: fullArtworkBlurImage,
@@ -3610,7 +3618,7 @@ fun NowPlayingScreen(
                         modifier = backdropDockFadeModifier.graphicsLayer {
                             // Non-Spotify: ikut progres panel (jari/animasi), bukan tween
                             // waktu, supaya naik dan turun seirama dengan sambungan canvas.
-                            alpha = if (spotifyFrameOnly) {
+                            alpha = if (spotifyFrameOnly || !appleDock) {
                                 canvasMeshAlpha
                             } else {
                                 smootherStep(p().coerceIn(0f, 1f))

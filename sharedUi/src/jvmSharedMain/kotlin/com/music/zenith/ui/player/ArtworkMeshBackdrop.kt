@@ -146,8 +146,23 @@ fun rememberFullArtworkBlurImage(
     // Sekarang satu loop mengambil frame terbaru, menyelesaikan blur-nya, lalu
     // mengambil yang terbaru lagi; frame di antaranya dilewati (latest wins).
     val pendingLiveFrame = remember { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(liveFrame) { pendingLiveFrame.value = liveFrame }
+    LaunchedEffect(liveFrame, appleMusicStyle) {
+        if (appleMusicStyle) {
+            pendingLiveFrame.value = liveFrame
+            return@LaunchedEffect
+        }
+        // Default dan legacy mesh: blur frame klip seperti semula (frame 128 px, tiap frame
+        // baru me-restart blur).
+        val frame = liveFrame ?: return@LaunchedEffect
+        val blurred = withContext(Dispatchers.Default) {
+            val small = frame.downscaledTo(FULL_BLUR_SOURCE_PX)
+            if (rejectBlackFrame && isLikelyBlackFrame(small)) null
+            else small.boxBlurred(FULL_BLUR_PASSES)
+        } ?: return@LaunchedEffect
+        image = blurred
+    }
     LaunchedEffect(appleMusicStyle, rejectBlackFrame) {
+        if (!appleMusicStyle) return@LaunchedEffect
         var applied: ImageBitmap? = null
         while (isActive) {
             val frame = pendingLiveFrame.value
@@ -571,7 +586,7 @@ fun FullArtworkBlurBackdrop(
                 // LIVE_BLUR_GAP_MS langsung menimpa; hanya ganti lagu yang di-fade
                 // 700 ms, supaya blur tidak selalu tertinggal satu tween di belakang
                 // klip dan dua frame tidak saling menumpuk setengah transparan.
-                if (firstChange || gapMs < LIVE_BLUR_GAP_MS) {
+                if (appleMusicStyle && (firstChange || gapMs < LIVE_BLUR_GAP_MS)) {
                     base = next
                     incoming = null
                     return@LaunchedEffect
