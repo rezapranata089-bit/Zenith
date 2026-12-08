@@ -747,6 +747,42 @@ private const val DOCK_RIDE_SHARE = 1f
 /** Blur radius (dp) and dim of a Spotify Canvas kept playing behind the lyrics and queue. */
 private const val CANVAS_PANEL_BLUR_DP = 28f
 
+/**
+ * Single source of truth for how the Apple-style canvas layers fade while the
+ * player collapses into lyrics/queue. `p` is the panel progress: 0 = player, 1 = panel.
+ *
+ * Change a curve here and every layer stays in step. Layers fed by it:
+ * - the clip itself (`video`, NowPlayingScreen presentationAlpha),
+ * - the blur extension under the clip (`extension`, extension graphicsLayer),
+ * - the sleeve arc mask on top of it (`sleeveArc`, drawAppleArcMask caller),
+ * - the backdrop wash (`wash`, currentWashPanelAlpha).
+ */
+private object AppleCanvasFade {
+    /** The clip is fully gone at this progress. */
+    const val VIDEO_END = 0.5f
+
+    /** The blur extension is fully gone at this progress. */
+    const val EXTENSION_END = 1f / 1.5f
+
+    /** The backdrop wash starts fading here and is gone at p = 1. */
+    const val WASH_START = 0.5f
+
+    fun video(p: Float): Float = (1f - p / VIDEO_END).coerceIn(0f, 1f)
+
+    fun extension(p: Float): Float = (1f - p / EXTENSION_END).coerceIn(0f, 1f)
+
+    fun wash(p: Float): Float =
+        1f - smootherStep(((p - WASH_START) / (1f - WASH_START)).coerceIn(0f, 1f))
+
+    /**
+     * Strength of the sleeve's arc mask. It is the complement of [extension], so the
+     * sleeve gives up exactly what the extension fills in. [shown] already carries the
+     * banner's own (1 - p) share, which is divided out here.
+     */
+    fun sleeveArc(shown: Float, p: Float): Float =
+        (shown * extension(p) / (1f - p).coerceAtLeast(0.001f)).coerceIn(0f, 1f)
+}
+
 /** Percobaan ambil frame terakhir klip saat panel dibuka (satu per frame) sebelum menyerah. */
 private const val PANEL_FRAME_GRAB_ATTEMPTS = 8
 private const val CANVAS_PANEL_DIM = 0.35f
@@ -2623,7 +2659,7 @@ fun NowPlayingScreen(
     // bukan dibuang seketika di p = 0.5, supaya background tidak loncat.
     val currentWashPanelAlpha = rememberUpdatedState<() -> Float>({
         if (appleDock && canvas != null && canvas.source != CanvasSource.SPOTIFY && !liveCanvasPanels) {
-            1f - smootherStep(((p() - 0.5f) / 0.5f).coerceIn(0f, 1f))
+            AppleCanvasFade.wash(p())
         } else {
             1f
         }
@@ -3709,13 +3745,13 @@ fun NowPlayingScreen(
                                 alpha = if (growBox) {
                                     (1f - collapse).coerceIn(0f, 1f)
                                 } else {
-                                    (1f - 2f * collapse).coerceIn(0f, 1f)
+                                    AppleCanvasFade.video(collapse)
                                 }
                                 compositingStrategy = CompositingStrategy.Offscreen
                                 // Sambungan menempel di sleeve yang mengecil, jadi tidak perlu
                                 // habis di p = 0.5; memudar sampai sleeve sudah kecil.
                                 if (!liveCanvasPanels) {
-                                    alpha = (1f - 1.5f * collapse).coerceIn(0f, 1f)
+                                    alpha = AppleCanvasFade.extension(collapse)
                                 }
                                 // Live blur panel + klip portrait: klip tetap tampil dan di-blur
                                 // live, jadi sambungan ikut tampil dan di-blur sama besar (radius
@@ -3985,7 +4021,7 @@ fun NowPlayingScreen(
                                         // frame beku-nya siap, lalu melebur ke sana.
                                         if (spotifyFrameOnly && (lyricsOpen || queueOpen)) minOf(spotifyFrameHandoff, queueReleaseAlpha)
                                         else 1f - smootherStep(((p() - 0.05f) / 0.55f).coerceIn(0f, 1f))
-                                    } else (1f - 2f * p()).coerceIn(0f, 1f)
+                                    } else AppleCanvasFade.video(p())
                                     ) * dockFade() * clipMixFade.value
                             },
                             // A full-screen Spotify Canvas holds its frame for a beat
@@ -5548,8 +5584,7 @@ fun NowPlayingScreen(
                                                 val arcShown = if (liveCanvasPanels) {
                                                     shown
                                                 } else {
-                                                    (shown * (1f - 1.5f * p()).coerceIn(0f, 1f) /
-                                                        (1f - p()).coerceAtLeast(0.001f)).coerceIn(0f, 1f)
+                                                    AppleCanvasFade.sleeveArc(shown, p())
                                                 }
                                                 drawAppleArcMask(
                                                     endY = dockCoverHeight(size.width, size.height),
