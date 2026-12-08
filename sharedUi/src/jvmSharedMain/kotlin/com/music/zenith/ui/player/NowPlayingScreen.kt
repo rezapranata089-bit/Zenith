@@ -2250,6 +2250,9 @@ fun NowPlayingScreen(
     // Efek drag baru (sambungan blur, fade log, dll) hanya untuk gaya Apple Music blur.
     // Default dan legacy mesh memakai animasi drag lama.
     val appleDock = appleMusicBlur && !legacyMesh
+    // Transisi (fade, portal sambungan, layer kontrol) memakai jalur tunggal seperti
+    // legacy mesh. Tampilan blur Apple tetap lewat appleDock.
+    val appleSplitFade = false
     heroClipGeometry.fade = when {
         appleCanvasHero -> 0f
         clipPortrait -> clipFadeFraction
@@ -2492,8 +2495,8 @@ fun NowPlayingScreen(
     // dengan lagu tanpa canvas: dari cover diam, bukan dari frame/strip klip. Baru
     // berlaku setelah transisi lewat setengah, jadi blur di bawah cover main player
     // dan awal transisi tidak berubah.
-    val panelBackdropAsStill = appleDock && canvas != null && canvas.source != CanvasSource.SPOTIFY &&
-        !liveCanvasPanels && collapsePastHalf
+    // Backdrop lirik/antrean sama dengan halaman utama (tidak ditukar di tengah transisi).
+    val panelBackdropAsStill = false
     val currentPanelBackdropAsStill = rememberUpdatedState(panelBackdropAsStill)
     val emptyWashStrip = remember { mutableStateOf<MotionStrip?>(null) }
     val coverMeshPalette = if (legacyMesh) {
@@ -2601,12 +2604,15 @@ fun NowPlayingScreen(
     // Strip hanya dibangun kalau memang ada klip yang sedang tampil; lagu tanpa
     // klip tetap memakai swirl/blur diam seperti sebelumnya.
     val washClip = canvas != null && appleDock
-    LaunchedEffect(canvas?.url, washClip, currentFullArtworkSourceImage.value) {
+    val washFrozen = lyricsOpen || queueOpen
+    LaunchedEffect(canvas?.url, washClip, currentFullArtworkSourceImage.value, washFrozen) {
         if (!washClip) {
             liveWashStrip.value = null
             return@LaunchedEffect
         }
         snapshotFlow { canvasEdgeFrame }.collectLatest { frame ->
+            // Selama lirik/antrean terbuka strip ditahan, supaya backdrop tidak berganti warna.
+            if (washFrozen && liveWashStrip.value != null) return@collectLatest
             val source = frame ?: currentWashFallback.value()
             if (source == null) return@collectLatest
             val built = withContext(Dispatchers.Default) { buildMotionStrip(source) }
@@ -2621,13 +2627,7 @@ fun NowPlayingScreen(
     )
     // Wash memudar halus dari p = 0.5 ke 1 saat membuka lirik/antrean (dan sebaliknya),
     // bukan dibuang seketika di p = 0.5, supaya background tidak loncat.
-    val currentWashPanelAlpha = rememberUpdatedState<() -> Float>({
-        if (appleDock && canvas != null && canvas.source != CanvasSource.SPOTIFY && !liveCanvasPanels) {
-            1f - smootherStep(((p() - 0.5f) / 0.5f).coerceIn(0f, 1f))
-        } else {
-            1f
-        }
-    })
+    val currentWashPanelAlpha = rememberUpdatedState<() -> Float>({ 1f })
     val currentWashCollapsed = rememberUpdatedState(collapseDone)
     val fullArtworkBlurContent = remember {
         movableContentOf<Modifier> { backdropModifier ->
@@ -2734,7 +2734,7 @@ fun NowPlayingScreen(
     // Apple Music blur: kurva log ala Apple. Default dan legacy mesh: fade linear lama.
     val dockFade: () -> Float = {
         val t = dockT()
-        if (!appleDock) {
+        if (!appleSplitFade) {
             ((t - DOCK_FADE_LEAD) / (DOCK_FADE_FULL - DOCK_FADE_LEAD)).coerceIn(0f, 1f)
         } else if (t <= 0f) {
             0f
@@ -2932,7 +2932,7 @@ fun NowPlayingScreen(
                         val portalScale = dockFrame.portalScale
                         scale(portalScale, portalScale, pivot = Offset.Zero) { drawLayer(sleeveLayer) }
                     }
-                    if (appleCanvasHero) drawLayer(extensionLayer)
+                    if (appleCanvasHero && appleSplitFade) drawLayer(extensionLayer)
                 }
                 // The title and menu stand above the artwork, whose dissolving
                 // foot would otherwise wash them out.
@@ -2950,7 +2950,7 @@ fun NowPlayingScreen(
                     translate(at.x, at.y) { drawLayer(stripLayer) }
                 }
                 val controlsAt = dockFrame.controls?.takeIf { it.isAttached }
-                if (appleDock && controlsAt != null && titleHost != null && controlsLayer.size.width > 0) {
+                if (appleSplitFade && controlsAt != null && titleHost != null && controlsLayer.size.width > 0) {
                     val at = titleHost.localPositionOf(controlsAt, Offset.Zero)
                     controlsLayer.alpha = dockFade().coerceAtLeast(DOCK_FADE_FLOOR)
                     translate(at.x, at.y) { drawLayer(controlsLayer) }
@@ -3446,7 +3446,7 @@ fun NowPlayingScreen(
         } else {
             // Hanya Apple Music blur: backdrop naik cepat di awal drag. Default dan legacy mesh
             // ikut fade seluruh player (dockHost) seperti semula.
-            val backdropDockFadeModifier = if (appleDock) {
+            val backdropDockFadeModifier = if (appleSplitFade) {
                 Modifier.graphicsLayer {
                     alpha = if (docking()) (dockT() / 0.12f).coerceIn(DOCK_FADE_FLOOR, 1f) else 1f
                 }
@@ -3457,7 +3457,7 @@ fun NowPlayingScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .onSizeChanged { playerBounds = it }
-                    .then(if (appleDock) dockHostBase else dockHost)
+                    .then(if (appleSplitFade) dockHostBase else dockHost)
                     .background(
                         if (fullArtworkBlurImage == null || legacyMesh) Color.Black else Color.Transparent,
                     ),
@@ -3697,7 +3697,7 @@ fun NowPlayingScreen(
                             .drawWithContent {
                                 extensionLayer.record { this@drawWithContent.drawContent() }
                                 // Selagi docking, portal player menggambarnya di atas sleeveLayer.
-                                if (!docking()) drawLayer(extensionLayer)
+                                if (!appleSplitFade || !docking()) drawLayer(extensionLayer)
                             }
                             .graphicsLayer {
                                 // Memudar habis bersama hilangnya video (p = 0.5) agar tidak bertabrakan
@@ -3892,7 +3892,7 @@ fun NowPlayingScreen(
 
                 // Mount once, behind the controls. A known portrait aspect changes the
                 // invisible view to full-player bounds before its first frame is shown.
-                PlayerBoxSlice(modifier = if (appleDock) dockUiFadeModifier else Modifier) {
+                PlayerBoxSlice(modifier = if (appleSplitFade) dockUiFadeModifier else Modifier) {
                 if (heroMode && heroHeight > 0.dp) {
                     heroClipMounted?.let { clip ->
                         val stillStart = remember(clip.url) { stillAtMount() }
@@ -4403,7 +4403,7 @@ fun NowPlayingScreen(
                     )
                 }
 
-                PlayerBoxSlice(modifier = if (appleDock) dockUiFadeModifier else Modifier) {
+                PlayerBoxSlice(modifier = if (appleSplitFade) dockUiFadeModifier else Modifier) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -5526,7 +5526,7 @@ fun NowPlayingScreen(
                                             // sleeve, sama seperti di atas klip saat diam. Pudar busur
                                             // sleeve di sini membuat dua pudar bertumpuk (cover lebih
                                             // gelap di area lingkaran), jadi hanya dipakai saat diam.
-                                            if (!docking()) {
+                                            if (!appleSplitFade || !docking()) {
                                                 drawAppleArcMask(
                                                     endY = dockCoverHeight(size.width, size.height),
                                                     shown = shown,
@@ -6712,7 +6712,7 @@ Spacer(Modifier.width(12.dp))
                             .graphicsLayer { alpha = deckDockFade() }
                             .onGloballyPositioned { dockFrame.controls = it }
                             .drawWithContent {
-                                if (appleDock && docking()) {
+                                if (appleSplitFade && docking()) {
                                     controlsLayer.record { this@drawWithContent.drawContent() }
                                 } else {
                                     drawContent()
