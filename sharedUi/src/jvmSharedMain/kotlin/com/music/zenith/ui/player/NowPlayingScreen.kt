@@ -648,7 +648,7 @@ private const val CLIP_MIX_HOLD_MS = 2_000
 
 
 /** Seberapa jauh drag (0..1 dari mini ke penuh) saat cover sudah selebar panel dan menutup sudutnya. */
-private const val DOCK_COVER_FULL_AT = 0.85f
+private const val DOCK_COVER_FULL_AT = 0.6f
 
 
 
@@ -664,7 +664,7 @@ private fun dockEaseThumb(t: Float): Float {
 }
 
 /** Drag sejauh ini cover masih seukuran cover mini, supaya muat di panel yang baru setinggi pill. */
-private const val DOCK_COVER_START_AT = 0.15f
+private const val DOCK_COVER_START_AT = 0.05f
 
 /**
  * Di awal drag cover kartu ditahan di tengah tinggi panel (jarak atas dan bawah
@@ -3588,13 +3588,9 @@ fun NowPlayingScreen(
                             },
                             frozen = dockMoving || collapseStarted,
                             seam = {
-                                if (docking() && dockFrame.sleeve.height > 0f) {
-                                    dockFrame.portalTop + dockFrame.sleeve.height
-                                } else {
-                                    with(density) {
-                                        heroHeight.toPx() +
-                                            CanvasFadeTuning.offset().coerceAtLeast(0f).dp.toPx()
-                                    }
+                                with(density) {
+                                    heroHeight.toPx() +
+                                        CanvasFadeTuning.offset().coerceAtLeast(0f).dp.toPx()
                                 }
                             },
                             modifier = Modifier.graphicsLayer {
@@ -3603,8 +3599,7 @@ fun NowPlayingScreen(
                                 // Sama dengan fade backdrop blur: sambungan tepi cover sudah
                                 // penuh di awal drag, bukan baru muncul saat player penuh.
                                 alpha = (1f - fullArtworkBackdropAlpha) *
-                                    minOf(edgeAlpha, 1f - queueSlide.floatValue) *
-                                    (if (appleDock) (dockT() / 0.12f).coerceIn(0f, 1f) else dockEase(dockT()))
+                                    minOf(edgeAlpha, 1f - queueSlide.floatValue)
                             },
                         )
                     }
