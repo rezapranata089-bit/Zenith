@@ -3723,8 +3723,12 @@ fun NowPlayingScreen(
                                 // yang membuka tepi bawah klip.
                                 if (liveCanvasPanels && !growBox) {
                                     alpha = 1f
-                                    val extensionBlurPx = CANVAS_PANEL_BLUR_DP.dp.toPx() *
-                                        smootherStep(p().coerceIn(0f, 1f))
+                                    // Same radius as the clip's own blur: base * blurScale, rounded per 2px.
+                                    val extensionBlurPx = (
+                                        CANVAS_PANEL_BLUR_DP.dp.toPx() *
+                                            smootherStep(p().coerceIn(0f, 1f)) *
+                                            CanvasFadeTuning.blurScale.floatValue
+                                        ).let { if (it < 0.5f) 0f else (it / 2f).roundToInt() * 2f }
                                     renderEffect = if (extensionBlurPx > 0.5f) {
                                         BlurEffect(extensionBlurPx, extensionBlurPx, TileMode.Clamp)
                                     } else {
