@@ -2581,6 +2581,18 @@ fun NowPlayingScreen(
     // background view. State ini tidak dibaca di komposisi.
     val liveWashStrip = remember { mutableStateOf<MotionStrip?>(null) }
     LaunchedEffect(canvas?.url) { liveWashStrip.value = null }
+    // Strip sambungan blur dipegang di level layar, bukan di dalam blok sambungan,
+    // supaya tidak kembali null (fallback hitam) tiap blok itu masuk composition lagi
+    // saat player dibuka dari mini player. Reveal hanya memudar-masukkan strip pertama.
+    val shownExtensionStrip = remember(canvas?.url) { mutableStateOf<MotionStrip?>(null) }
+    val extensionHasStrip by remember(shownExtensionStrip) {
+        derivedStateOf { shownExtensionStrip.value != null || liveWashStrip.value != null }
+    }
+    val extensionReveal by animateFloatAsState(
+        targetValue = if (extensionHasStrip) 1f else 0f,
+        animationSpec = tween(durationMillis = 220),
+        label = "appleExtensionReveal",
+    )
     val currentWashFallback = rememberUpdatedState<() -> ImageBitmap?>({
         CanvasStills.current?.takeIf { it.url == canvas?.url }?.image
             ?: currentFullArtworkSourceImage.value
@@ -2607,13 +2619,28 @@ fun NowPlayingScreen(
     val currentAppleMusicWash = rememberUpdatedState(
         appleDock && currentHasLiveCanvasFrame.value,
     )
+    // Wash memudar halus dari p = 0.5 ke 1 saat membuka lirik/antrean (dan sebaliknya),
+    // bukan dibuang seketika di p = 0.5, supaya background tidak loncat.
+    val currentWashPanelAlpha = rememberUpdatedState<() -> Float>({
+        if (appleDock && canvas != null && canvas.source != CanvasSource.SPOTIFY && !liveCanvasPanels) {
+            1f - smootherStep(((p() - 0.5f) / 0.5f).coerceIn(0f, 1f))
+        } else {
+            1f
+        }
+    })
+    val currentWashCollapsed = rememberUpdatedState(collapseDone)
     val fullArtworkBlurContent = remember {
         movableContentOf<Modifier> { backdropModifier ->
             FullArtworkBlurBackdrop(
                 image = currentFullArtworkBlurImage.value,
                 motionSource = if (currentAppleMusicWash.value) null else currentFullArtworkSourceImage.value,
                 modifier = backdropModifier,
-                washStrip = if (currentPanelBackdropAsStill.value) emptyWashStrip else liveWashStrip,
+                washStrip = if (currentPanelBackdropAsStill.value && currentWashCollapsed.value) {
+                    emptyWashStrip
+                } else {
+                    liveWashStrip
+                },
+                washAlpha = { currentWashPanelAlpha.value() },
                 mediaBottom = { currentMediaBottomPx.value },
                 outgoing = dissolve.heldBlur,
                 progress = { dissolve.progress },
@@ -3643,7 +3670,7 @@ fun NowPlayingScreen(
                     // hasilnya hanya dibaca di draw phase — strip baru tidak
                     // merekomposisi apa pun, sama seperti Apple Music yang cuma
                     // mengganti shader background.
-                    val shownStrip = remember(canvas?.url) { mutableStateOf<MotionStrip?>(null) }
+                    val shownStrip = shownExtensionStrip
                     LaunchedEffect(canvas?.url) {
                         snapshotFlow { liveWashStrip.value }.collectLatest { next ->
                             if (next == null) return@collectLatest
@@ -3705,10 +3732,11 @@ fun NowPlayingScreen(
                                     }
                                 }
                             }
+                            .graphicsLayer { alpha = extensionReveal }
                             .drawBehind {
-                                val liveStrip = shownStrip.value
-                                val extensionTint = liveStrip?.tint ?: Color.Black
-                                val image = liveStrip?.image ?: fullArtworkBlurImage ?: return@drawBehind
+                                val liveStrip = shownStrip.value ?: liveWashStrip.value ?: return@drawBehind
+                                val extensionTint = liveStrip.tint
+                                val image = liveStrip.image
                                 if (playerBounds.width <= 0 || image.width <= 0) return@drawBehind
                                 val docked = docking() && dockFrame.sleeve.height > 0f
                                 // Cover mengecil ke header / tumbuh dari header (live blur mati):

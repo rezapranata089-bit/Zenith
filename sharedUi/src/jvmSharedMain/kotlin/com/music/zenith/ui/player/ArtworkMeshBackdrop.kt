@@ -498,6 +498,8 @@ fun FullArtworkBlurBackdrop(
      * fase gambar, jadi frame baru (24 fps) tidak merekomposisi apa pun.
      */
     washStrip: State<MotionStrip?>? = null,
+    /** Opasitas wash, dibaca di fase gambar. Memudar selama peralihan ke lirik/antrean. */
+    washAlpha: () -> Float = { 1f },
     /** Batas bawah artwork di backdrop ini, yaitu `y2` pada `L0$b`. */
     mediaBottom: () -> Float = { 0f },
     appleMusicStyle: Boolean = false,
@@ -638,7 +640,7 @@ fun FullArtworkBlurBackdrop(
             // menginvalidasi satu lapisan ini — setara Apple Music yang hanya
             // mengganti shader background, tanpa measure/layout/recompose.
             if (washStripState != null) {
-                Canvas(Modifier.fillMaxSize()) {
+                Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = washAlpha().coerceIn(0f, 1f) }) {
                     val strip = washStripState.value
                     if (strip != null) drawAppleMusicWash(strip, mediaBottom())
                 }
