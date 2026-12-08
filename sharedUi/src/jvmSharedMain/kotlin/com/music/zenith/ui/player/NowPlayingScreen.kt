@@ -1081,8 +1081,13 @@ private fun BoxScope.PlayerBoxSlice(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    Box(modifier = modifier.fillMaxSize()) {
+    // Default dan legacy mesh: tanpa pembungkus, seperti semula.
+    if (modifier === Modifier) {
         content()
+    } else {
+        Box(modifier = modifier.fillMaxSize()) {
+            content()
+        }
     }
 }
 
@@ -5249,7 +5254,7 @@ fun NowPlayingScreen(
                             }
                             return minOf(full * width / playerBounds.width, height)
                         }
-                        val dockCover = Modifier.layout { measurable, constraints ->
+                        val dockCoverLayout = Modifier.layout { measurable, constraints ->
                             val height = dockCoverHeight(
                                 constraints.maxWidth.toFloat(),
                                 constraints.maxHeight.toFloat(),
@@ -5261,6 +5266,8 @@ fun NowPlayingScreen(
                                 placeable.place(0, 0)
                             }
                         }
+                        // Default dan legacy mesh: ukuran cover tidak dimodifikasi.
+                        val dockCover: Modifier = if (appleDock) dockCoverLayout else Modifier
                         fun sleeveCorner(): Dp {
                             val corner = 8.dp * (1f - sleeveShown())
                             val t = dockT()
