@@ -705,7 +705,7 @@ private fun dockFlyEase(t: Float): Float {
 
 /** Kurva lama untuk default dan legacy mesh. */
 private fun dockFlyEaseClassic(t: Float): Float {
-    val x = (t / 0.65f).coerceIn(0f, 1f)
+    val x = t.coerceIn(0f, 1f)
     return (1f - (1f - x) * (1f - x)) * dockSmooth(x / DOCK_FLY_SOFT_START_AT)
 }
 
@@ -5135,6 +5135,8 @@ fun NowPlayingScreen(
                             // awal buka / akhir tutup). Cover selalu di antara mini dan
                             // tujuan ini, jadi geraknya satu arah: tidak melewati tepi atas
                             // panel, tidak berhenti di layar lalu turun saat sheet menyusul.
+                            val cap = (mini.top + dockFrame.offset - rect.top).coerceAtLeast(0f)
+                            val unridden = (dockFrame.offset - cap).coerceAtLeast(0f) * (1f - p())
                             val open = dockT()
                             val fullBleedFlight = heroMode || (appleDock && bannerShare() > 0f)
                             // Apple Music blur: hanya canvas yang penuh lebih awal; cover statis linear.
@@ -5154,7 +5156,7 @@ fun NowPlayingScreen(
                             // Both card and canvas move in panel-local coordinates from mini to
                             // target, rising together with the sheet so the bottom backdrop stays
                             // directly connected below the cover like Apple Music.
-                            val target = rect
+                            val target = if (appleDock) rect else rect.translate(0f, if (heroMode) -unridden else 0f)
                             val pillTravel = dock?.travel() ?: 0f
                             // Titik awal dihitung relatif terhadap panel (seperti Apple Music):
                             // jarak cover ke tepi atas panel menyusut lurus dari posisinya
@@ -5165,7 +5167,8 @@ fun NowPlayingScreen(
                             // Vertical position leads the size a little, so the cover climbs
                             // toward the panel's top-left instead of hanging low in it. The
                             // lead is zero at both ends, so it still leaves and lands exactly.
-                            val lifted = ease
+                            val lift = if (!appleDock && heroMode) 0.25f else 0f
+                            val lifted = ease + (1f - ease) * ease * lift * (1f - p())
                             val left = start.left + (target.left - start.left) * ease
                             val right = start.right + (target.right - start.right) * ease
                             val height = start.height + (target.height - start.height) * ease
