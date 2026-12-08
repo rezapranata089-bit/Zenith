@@ -549,7 +549,13 @@ fun FullArtworkBlurBackdrop(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    alpha = if (outgoing != null) progress().coerceIn(0f, 1f) else 1f
+                    alpha = if (!CanvasFadeTuning.layerOn(CanvasFadeTuning.layerBackdropBlur)) {
+                        0f
+                    } else if (outgoing != null) {
+                        progress().coerceIn(0f, 1f)
+                    } else {
+                        1f
+                    }
                 },
         ) {
             // Blur baru yang baru selesai di tengah dissolve ikut dilebur di sini,
