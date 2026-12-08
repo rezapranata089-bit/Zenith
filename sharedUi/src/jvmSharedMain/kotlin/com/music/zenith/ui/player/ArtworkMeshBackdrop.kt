@@ -515,8 +515,6 @@ fun FullArtworkBlurBackdrop(
     // dipakai dua tempat: wash ini dan cermin sambungan di bawah klip. Di sini
     // hanya dibaca di fase gambar, jadi frame baru cuma menginvalidasi satu
     // lapisan ini — setara Apple Music yang hanya memasang shader background.
-    val washStripState = if (appleMusicStyle) washStrip else null
-
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -609,10 +607,8 @@ fun FullArtworkBlurBackdrop(
                 base = next
                 incoming = null
             }
-            // Edge ramp hanya untuk blur diam. Begitu wash L0.a yang menggambar
-            // backdrop, lapisan arc + tint itu tidak perlu lagi: satu saveLayer
-            // layar penuh per frame tidak gratis.
-            val useEdgeRamp = appleMusicStyle && motionFrame == null && washStripState == null
+            // Wash dihapus: backdrop hanya blur sampul biasa, tanpa edge ramp arc + tint.
+            val useEdgeRamp = false
             base?.let { bitmap ->
                 val painter = remember(bitmap, seam, appleMusicStyle, useEdgeRamp) {
                     SeamAlignedBlurPainter(bitmap, seam, highQuality = appleMusicStyle, edgeRamp = useEdgeRamp)
@@ -639,12 +635,6 @@ fun FullArtworkBlurBackdrop(
             // diam. Hanya fase gambar yang membaca strip, jadi frame baru cuma
             // menginvalidasi satu lapisan ini — setara Apple Music yang hanya
             // mengganti shader background, tanpa measure/layout/recompose.
-            if (washStripState != null) {
-                Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = washAlpha().coerceIn(0f, 1f) }) {
-                    val strip = washStripState.value
-                    if (strip != null) drawAppleMusicWash(strip, mediaBottom())
-                }
-            }
         }
 
         // Everything on this is white: the lyrics, the queue and the main

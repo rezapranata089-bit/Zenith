@@ -2629,17 +2629,6 @@ fun NowPlayingScreen(
     val currentAppleMusicWash = rememberUpdatedState(
         appleDock && currentHasLiveCanvasFrame.value,
     )
-    // Wash memudar halus dari p = 0.5 ke 1 saat membuka lirik/antrean (dan sebaliknya),
-    // bukan dibuang seketika di p = 0.5, supaya background tidak loncat.
-    val currentWashPanelAlpha = rememberUpdatedState<() -> Float>({
-        if (!CanvasFadeTuning.layerOn(CanvasFadeTuning.layerWash)) {
-            0f
-        } else if (appleDock && canvas != null && canvas.source != CanvasSource.SPOTIFY && !liveCanvasPanels) {
-            AppleCanvasFade.wash(p())
-        } else {
-            1f
-        }
-    })
     val currentWashCollapsed = rememberUpdatedState(collapseDone)
     val fullArtworkBlurContent = remember {
         movableContentOf<Modifier> { backdropModifier ->
@@ -2652,7 +2641,6 @@ fun NowPlayingScreen(
                 } else {
                     liveWashStrip
                 },
-                washAlpha = { currentWashPanelAlpha.value() },
                 mediaBottom = { currentMediaBottomPx.value },
                 outgoing = dissolve.heldBlur,
                 progress = { dissolve.progress },
