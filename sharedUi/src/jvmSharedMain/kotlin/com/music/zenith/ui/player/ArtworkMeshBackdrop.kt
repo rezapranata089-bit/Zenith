@@ -4,6 +4,10 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -16,19 +20,37 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.State
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Canvas as ComposeCanvas
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.ImageShader
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.VertexMode
+import androidx.compose.ui.graphics.Vertices
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import coil3.compose.LocalPlatformContext
 import com.music.zenith.ui.graphics.argbPixels
 import com.music.zenith.ui.graphics.forPixelAccess
@@ -50,6 +72,7 @@ import com.music.zenith.data.model.PLAYER_ART_MEMORY_CACHE_KEY_EXTRA
 import com.music.zenith.data.model.artworkAt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import kotlin.math.floor
 import kotlin.math.roundToInt
@@ -110,16 +133,27 @@ fun rememberFullArtworkBlurImage(
     liveFrame: ImageBitmap? = null,
     /** Frame hampir hitam dilewati (refresh mesh). Frame beku panel tetap di-blur apa adanya. */
     rejectBlackFrame: Boolean = true,
+    appleMusicStyle: Boolean = false,
 ): ImageBitmap? {
     val context = LocalPlatformContext.current
-    var image by remember { mutableStateOf(imageUrl?.let(fullBlurCache::get)) }
+    val cache = if (appleMusicStyle) appleMusicBlurCache else fullBlurCache
+    var image by remember(appleMusicStyle) { mutableStateOf(imageUrl?.let(cache::get)) }
 
-    // The clip's own colours, so the light under the cover follows the clip. Small
-    // frame, blurred off the main thread; the Crossfade in the backdrop eases it in.
-    LaunchedEffect(liveFrame) {
+    // Frame klip datang tiap ~42 ms. Dulu tiap frame me-restart LaunchedEffect
+    // (key = liveFrame), jadi blur yang belum selesai dibatalkan dan backdrop
+    // tertinggal di belakang klip — itu sebabnya terasa tidak realtime. L0.a
+    // Apple Music tidak pernah membatalkan apa pun: strip ditimpa tiap 42 ms.
+    // Sekarang satu loop mengambil frame terbaru, menyelesaikan blur-nya, lalu
+    // mengambil yang terbaru lagi; frame di antaranya dilewati (latest wins).
+    val pendingLiveFrame = remember { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(liveFrame, appleMusicStyle) {
+        if (appleMusicStyle) {
+            pendingLiveFrame.value = liveFrame
+            return@LaunchedEffect
+        }
+        // Default dan legacy mesh: blur frame klip seperti semula (frame 128 px, tiap frame
+        // baru me-restart blur).
         val frame = liveFrame ?: return@LaunchedEffect
-        // Frame grab bisa ~720px; diperkecil dulu ke ukuran blur supaya blur selesai
-        // dalam hitungan milidetik dan panel tidak menunggu lama sebelum klip melebur.
         val blurred = withContext(Dispatchers.Default) {
             val small = frame.downscaledTo(FULL_BLUR_SOURCE_PX)
             if (rejectBlackFrame && isLikelyBlackFrame(small)) null
@@ -127,9 +161,31 @@ fun rememberFullArtworkBlurImage(
         } ?: return@LaunchedEffect
         image = blurred
     }
+    LaunchedEffect(appleMusicStyle, rejectBlackFrame) {
+        if (!appleMusicStyle) return@LaunchedEffect
+        var applied: ImageBitmap? = null
+        while (isActive) {
+            val frame = pendingLiveFrame.value
+            if (frame == null || frame === applied) {
+                delay(LIVE_BLUR_FRAME_POLL_MS)
+                continue
+            }
+            applied = frame
+            val blurred = withContext(Dispatchers.Default) {
+                val small = frame.downscaledTo(LIVE_BLUR_SOURCE_PX)
+                if (rejectBlackFrame && isLikelyBlackFrame(small)) null
+                else small.boxBlurred(
+                    passes = if (appleMusicStyle) APPLE_MUSIC_BLUR_PASSES else FULL_BLUR_PASSES,
+                    wideRadius = appleMusicStyle,
+                    saturationBoost = if (appleMusicStyle) APPLE_MUSIC_BLUR_SATURATION else 1f,
+                )
+            } ?: continue
+            image = blurred
+        }
+    }
 
-    LaunchedEffect(imageUrl, artPx, prepare) {
-        imageUrl?.let(fullBlurCache::get)?.let {
+    LaunchedEffect(imageUrl, artPx, prepare, appleMusicStyle) {
+        imageUrl?.let(cache::get)?.let {
             image = it
             return@LaunchedEffect
         }
@@ -143,13 +199,209 @@ fun rememberFullArtworkBlurImage(
             .build()
         val result = SingletonImageLoader.get(context).execute(request)
         val bitmap = (result as? SuccessResult)?.image?.toImageBitmap() ?: return@LaunchedEffect
-        val blurred = withContext(Dispatchers.Default) { bitmap.boxBlurred(FULL_BLUR_PASSES) }
-        val ready = blurred
-        fullBlurCache[imageUrl] = ready
-        image = ready
+        val blurred = withContext(Dispatchers.Default) {
+            bitmap.boxBlurred(
+                passes = if (appleMusicStyle) APPLE_MUSIC_BLUR_PASSES else FULL_BLUR_PASSES,
+                wideRadius = appleMusicStyle,
+                saturationBoost = if (appleMusicStyle) APPLE_MUSIC_BLUR_SATURATION else 1f,
+            )
+        }
+        fullRawArtCache[imageUrl] = bitmap
+        cache[imageUrl] = blurred
+        image = blurred
     }
     return image
 }
+
+/**
+ * Unblurred 128px copy of the artwork for Apple Music's moving 3-layer blur
+ * backdrop when a track has no motion canvas.
+ */
+@Composable
+fun rememberFullArtworkSourceImage(
+    imageUrl: String?,
+    artPx: Int = CARD_ART_PX,
+    prepare: Boolean = true,
+): ImageBitmap? {
+    val context = LocalPlatformContext.current
+    var image by remember { mutableStateOf(imageUrl?.let(fullRawArtCache::get)) }
+
+    LaunchedEffect(imageUrl, artPx, prepare) {
+        imageUrl?.let(fullRawArtCache::get)?.let {
+            image = it
+            return@LaunchedEffect
+        }
+        if (!prepare || imageUrl == null) return@LaunchedEffect
+        val request = ImageRequest.Builder(context)
+            .data(imageUrl.artworkAt(artPx))
+            .size(FULL_BLUR_SOURCE_PX)
+            .forPixelAccess()
+            .build()
+        val result = SingletonImageLoader.get(context).execute(request)
+        val bitmap = (result as? SuccessResult)?.image?.toImageBitmap() ?: return@LaunchedEffect
+        fullRawArtCache[imageUrl] = bitmap
+        image = bitmap
+    }
+    return image
+}
+
+/**
+ * Renders one frame of Apple Music's `LyricsBackgroundLayerView` motion blur:
+ * 3 overlapping copies of [source] (2.5x saturation) rotating at 120s (-360°),
+ * 90s (+360°), and 70s (+360°), warped through one of the 5x5 mesh presets
+ * (`M1..M5`), heavily blurred, and cropped to remove the 1.3x overscan border.
+ */
+@Composable
+private fun rememberAppleMusicMotionFrame(
+    source: ImageBitmap?,
+    viewWidthPx: Int,
+    viewHeightPx: Int,
+): ImageBitmap? {
+    var frame by remember { mutableStateOf<ImageBitmap?>(null) }
+    val density = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
+
+    LaunchedEffect(source, viewWidthPx, viewHeightPx) {
+        val src = source ?: run {
+            frame = null
+            return@LaunchedEffect
+        }
+        if (viewWidthPx <= 0 || viewHeightPx <= 0 || src.width < 2 || src.height < 2) return@LaunchedEffect
+
+        // Match Apple Music's 24x downscale with 1.3x overscan border.
+        val bw = ((viewWidthPx * MOTION_OVERSCAN) / MOTION_DOWNSCALE).roundToInt().coerceIn(48, 96)
+        val bh = ((viewHeightPx * MOTION_OVERSCAN) / MOTION_DOWNSCALE).roundToInt().coerceIn(48, 160)
+        val cropW = (bw / MOTION_OVERSCAN).roundToInt().coerceIn(1, bw)
+        val cropH = (bh / MOTION_OVERSCAN).roundToInt().coerceIn(1, bh)
+        val cropX = ((bw - cropW) / 2f).roundToInt().coerceIn(0, bw - cropW)
+        val cropY = ((bh - cropH) / 2f).roundToInt().coerceIn(0, bh - cropH)
+
+        val maxDim = (maxOf(bw, bh) * MOTION_OVERSCAN).roundToInt().coerceAtLeast(2)
+        val maxDimF = maxDim.toFloat()
+        val dx = (bw - maxDimF) / 2f
+        val dy = (bh - maxDimF) / 2f
+
+        val meshPreset = APPLE_MOTION_MESHES[(src.hashCode() and 0x7FFFFFFF) % APPLE_MOTION_MESHES.size]
+        val meshVertices = rememberMotionVertices(meshPreset, bw.toFloat(), bh.toFloat())
+        val satFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(MOTION_SATURATION) })
+
+        val compositeBmp = ImageBitmap(bw, bh)
+        val compositeCanvas = ComposeCanvas(compositeBmp)
+        val warpedBmp = ImageBitmap(bw, bh)
+        val warpedCanvas = ComposeCanvas(warpedBmp)
+        val drawScope = CanvasDrawScope()
+        val meshPaint = Paint().apply {
+            shader = ImageShader(compositeBmp, TileMode.Mirror, TileMode.Mirror)
+            filterQuality = FilterQuality.Low
+        }
+
+        val pixels = IntArray(bw * bh)
+        val scratch = IntArray(bw * bh)
+        val cropped = IntArray(cropW * cropH)
+        // Match Apple Music's Toolkit.blur(..., 25) on ~59x127 downscaled canvas.
+        val blurRadius = (minOf(bw, bh) * 0.42f).roundToInt().coerceAtLeast(12)
+        val startMs = System.nanoTime() / 1_000_000L
+
+        while (isActive) {
+            val elapsedMs = (System.nanoTime() / 1_000_000L) - startMs
+            val angle1 = -360f * ((elapsedMs % 120_000L) / 120_000f)
+            val angle2 = 360f * ((elapsedMs % 90_000L) / 90_000f)
+            val angle3 = 360f * ((elapsedMs % 70_000L) / 70_000f)
+
+            drawScope.draw(density, layoutDirection, compositeCanvas, Size(bw.toFloat(), bh.toFloat())) {
+                // Layer 1: 120s counter-clockwise
+                withTransform({
+                    translate(dx, dy)
+                    rotate(angle1, pivot = Offset(maxDimF / 2f, maxDimF / 2f))
+                }) {
+                    drawImage(
+                        image = src,
+                        dstSize = IntSize(maxDim, maxDim),
+                        colorFilter = satFilter,
+                        filterQuality = FilterQuality.Low,
+                    )
+                }
+                // Layer 2: 90s clockwise, shifted top-left (-0.95w, -0.7h)
+                withTransform({
+                    translate(dx - 0.95f * bw, dy - 0.7f * bh)
+                    rotate(angle2, pivot = Offset(maxDimF / 2f, maxDimF / 2f))
+                }) {
+                    drawImage(
+                        image = src,
+                        dstSize = IntSize(maxDim, maxDim),
+                        colorFilter = satFilter,
+                        filterQuality = FilterQuality.Low,
+                    )
+                }
+                // Layer 3: 70s clockwise, shifted bottom (-0.5w, +0.7h) and rotated around canvas center
+                withTransform({
+                    rotate(angle3, pivot = Offset(bw / 2f, bh / 2f))
+                    translate(dx - 0.5f * bw, dy + 0.7f * bh)
+                    rotate(angle3, pivot = Offset(maxDimF / 2f, maxDimF / 2f))
+                }) {
+                    drawImage(
+                        image = src,
+                        dstSize = IntSize(maxDim, maxDim),
+                        colorFilter = satFilter,
+                        filterQuality = FilterQuality.Low,
+                    )
+                }
+            }
+
+            // 5x5 mesh warp (L.M1..M5)
+            warpedCanvas.drawVertices(meshVertices, BlendMode.Modulate, meshPaint)
+
+            // Blur + crop 1.3x overscan border off the main thread
+            val nextFrame = withContext(Dispatchers.Default) {
+                warpedBmp.readPixels(pixels)
+                repeat(FULL_BLUR_PASSES) {
+                    boxBlurPass(pixels, scratch, bw, bh, blurRadius, horizontal = true)
+                    boxBlurPass(scratch, pixels, bw, bh, blurRadius, horizontal = false)
+                }
+                for (row in 0 until cropH) {
+                    System.arraycopy(pixels, (cropY + row) * bw + cropX, cropped, row * cropW, cropW)
+                }
+                imageBitmapOf(cropped, cropW, cropH)
+            }
+            frame = nextFrame
+            delay(MOTION_FRAME_DELAY_MS)
+        }
+    }
+    return frame
+}
+
+private fun rememberMotionVertices(normalized: FloatArray, width: Float, height: Float): Vertices {
+    val positions = ArrayList<Offset>(36)
+    val texCoords = ArrayList<Offset>(36)
+    for (row in 0..5) {
+        for (col in 0..5) {
+            val idx = (row * 6 + col) * 2
+            positions.add(Offset(normalized[idx] * width, normalized[idx + 1] * height))
+            texCoords.add(Offset((col / 5f) * width, (row / 5f) * height))
+        }
+    }
+    val indices = ArrayList<Int>(5 * 5 * 6)
+    for (row in 0 until 5) {
+        for (col in 0 until 5) {
+            val tl = row * 6 + col
+            val tr = tl + 1
+            val bl = tl + 6
+            val br = bl + 1
+            indices.add(tl); indices.add(tr); indices.add(bl)
+            indices.add(tr); indices.add(br); indices.add(bl)
+        }
+    }
+    return Vertices(
+        vertexMode = VertexMode.Triangles,
+        positions = positions,
+        textureCoordinates = texCoords,
+        colors = List(positions.size) { Color.White },
+        indices = indices,
+    )
+}
+
+/** Blur cover diam yang sudah tersimpan untuk [url] (tanpa memuat apa pun), atau null. */
+internal fun cachedStillBlur(url: String?): ImageBitmap? = url?.let { fullBlurCache[it] }
 
 /**
  * Warms everything the next cover needs the moment it is on screen: its
@@ -213,6 +465,11 @@ fun FullArtworkBlurBackdrop(
     image: ImageBitmap?,
     modifier: Modifier = Modifier,
     /**
+     * Unblurred artwork for Apple Music's moving 3-layer swirl when no live
+     * canvas frame is driving the backdrop.
+     */
+    motionSource: ImageBitmap? = null,
+    /**
      * Blur cover yang sedang dipudarkan. Selama ada, ia tetap tergambar di
      * bawah [image] dan [image] masuk mengikuti [progress], jadi blur bawah
      * berganti dengan jam yang sama dengan cover di atasnya.
@@ -228,15 +485,66 @@ fun FullArtworkBlurBackdrop(
      * draw phase.
      */
     seam: () -> Float = { 0f },
+    /**
+     * Blur dari frame klip lama yang tetap digambar di atas [outgoing] lalu memudar
+     * bersama klipnya, supaya peralihan dari blur klip ke blur cover diam tidak melompat.
+     */
+    clipOverlay: ImageBitmap? = null,
+    /** Opasitas [clipOverlay], dibaca di fase gambar. */
+    clipOverlayAlpha: () -> Float = { 0f },
+    /**
+     * Strip wash `L0.a` Apple Music, dibangun pemilik layar di worker dan dipakai
+     * bersama oleh wash ini dan cermin sambungan di bawah klip. Hanya dibaca di
+     * fase gambar, jadi frame baru (24 fps) tidak merekomposisi apa pun.
+     */
+    washStrip: State<MotionStrip?>? = null,
+    /** Opasitas wash, dibaca di fase gambar. Memudar selama peralihan ke lirik/antrean. */
+    washAlpha: () -> Float = { 1f },
+    /** Batas bawah artwork di backdrop ini, yaitu `y2` pada `L0$b`. */
+    mediaBottom: () -> Float = { 0f },
+    appleMusicStyle: Boolean = false,
 ) {
-    Box(modifier = modifier.fillMaxSize().background(FallbackBackdrop)) {
+    var viewSize by remember { mutableStateOf(IntSize.Zero) }
+    val motionFrame = rememberAppleMusicMotionFrame(
+        source = if (appleMusicStyle) motionSource else null,
+        viewWidthPx = viewSize.width,
+        viewHeightPx = viewSize.height,
+    )
+    val activeImage = motionFrame ?: image
+    // Strip wash dibangun pemilik layar (NowPlayingScreen) sekali di worker, lalu
+    // dipakai dua tempat: wash ini dan cermin sambungan di bawah klip. Di sini
+    // hanya dibaca di fase gambar, jadi frame baru cuma menginvalidasi satu
+    // lapisan ini — setara Apple Music yang hanya memasang shader background.
+    val washStripState = if (appleMusicStyle) washStrip else null
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(FallbackBackdrop)
+            .onSizeChanged { viewSize = it },
+    ) {
         if (outgoing != null) {
-            val outgoingPainter = remember(outgoing, seam) { SeamAlignedBlurPainter(outgoing, seam) }
+            val outgoingPainter = remember(outgoing, seam, appleMusicStyle) {
+                SeamAlignedBlurPainter(outgoing, seam, highQuality = appleMusicStyle)
+            }
             Image(
                 painter = outgoingPainter,
                 contentDescription = null,
                 contentScale = ContentScale.FillBounds,
                 modifier = Modifier.fillMaxSize(),
+            )
+        }
+        if (clipOverlay != null) {
+            val overlayPainter = remember(clipOverlay, seam, appleMusicStyle) {
+                SeamAlignedBlurPainter(clipOverlay, seam, highQuality = appleMusicStyle)
+            }
+            Image(
+                painter = overlayPainter,
+                contentDescription = null,
+                contentScale = ContentScale.FillBounds,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { alpha = clipOverlayAlpha().coerceIn(0f, 1f) },
             )
         }
         Box(
@@ -252,18 +560,37 @@ fun FullArtworkBlurBackdrop(
             // one stays opaque beneath. A Crossfade fades both out and in together, so
             // midway neither fully covers the dark backdrop and every refresh dipped
             // the light: a dark pulse each second while a clip plays.
-            var base by remember { mutableStateOf(image) }
+            var base by remember { mutableStateOf(activeImage) }
             var incoming by remember { mutableStateOf<ImageBitmap?>(null) }
             val incomingAlpha = remember { Animatable(0f) }
             val lastChangeNs = remember { longArrayOf(0L) }
-            LaunchedEffect(image) {
-                val next = image ?: return@LaunchedEffect
+            val outgoingNow by rememberUpdatedState(outgoing)
+            LaunchedEffect(activeImage) {
+                val next = activeImage ?: return@LaunchedEffect
                 if (next === base || next === incoming) return@LaunchedEffect
+                // Dissolve baru mulai: blur tujuan langsung dipasang, karena alpha
+                // lapisan ini sudah mengikuti progres mix (warna berubah merata).
+                if (outgoingNow != null && progress() < 0.08f) {
+                    base = next
+                    incoming = null
+                    return@LaunchedEffect
+                }
                 val now = System.nanoTime()
+                val firstChange = lastChangeNs[0] == 0L
                 val gapMs = (now - lastChangeNs[0]) / 1_000_000L
                 lastChangeNs[0] = now
                 if (base == null) {
                     base = next
+                    return@LaunchedEffect
+                }
+                // Apple Music tidak melebur antar frame: L0.a menimpa strip tiap
+                // 42 ms. Frame klip (dan swirl 24 fps) yang datang lebih rapat dari
+                // LIVE_BLUR_GAP_MS langsung menimpa; hanya ganti lagu yang di-fade
+                // 700 ms, supaya blur tidak selalu tertinggal satu tween di belakang
+                // klip dan dua frame tidak saling menumpuk setengah transparan.
+                if (appleMusicStyle && (firstChange || gapMs < LIVE_BLUR_GAP_MS)) {
+                    base = next
+                    incoming = null
                     return@LaunchedEffect
                 }
                 incoming?.let { base = it }
@@ -282,8 +609,14 @@ fun FullArtworkBlurBackdrop(
                 base = next
                 incoming = null
             }
+            // Edge ramp hanya untuk blur diam. Begitu wash L0.a yang menggambar
+            // backdrop, lapisan arc + tint itu tidak perlu lagi: satu saveLayer
+            // layar penuh per frame tidak gratis.
+            val useEdgeRamp = appleMusicStyle && motionFrame == null && washStripState == null
             base?.let { bitmap ->
-                val painter = remember(bitmap, seam) { SeamAlignedBlurPainter(bitmap, seam) }
+                val painter = remember(bitmap, seam, appleMusicStyle, useEdgeRamp) {
+                    SeamAlignedBlurPainter(bitmap, seam, highQuality = appleMusicStyle, edgeRamp = useEdgeRamp)
+                }
                 Image(
                     painter = painter,
                     contentDescription = null,
@@ -292,13 +625,25 @@ fun FullArtworkBlurBackdrop(
                 )
             }
             incoming?.let { bitmap ->
-                val painter = remember(bitmap, seam) { SeamAlignedBlurPainter(bitmap, seam) }
+                val painter = remember(bitmap, seam, appleMusicStyle, useEdgeRamp) {
+                    SeamAlignedBlurPainter(bitmap, seam, highQuality = appleMusicStyle, edgeRamp = useEdgeRamp)
+                }
                 Image(
                     painter = painter,
                     contentDescription = null,
                     contentScale = ContentScale.FillBounds,
                     modifier = Modifier.fillMaxSize().graphicsLayer { alpha = incomingAlpha.value },
                 )
+            }
+            // Apple Music L0.a + L0$b: wash dari strip frame klip, di atas blur
+            // diam. Hanya fase gambar yang membaca strip, jadi frame baru cuma
+            // menginvalidasi satu lapisan ini — setara Apple Music yang hanya
+            // mengganti shader background, tanpa measure/layout/recompose.
+            if (washStripState != null) {
+                Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = washAlpha().coerceIn(0f, 1f) }) {
+                    val strip = washStripState.value
+                    if (strip != null) drawAppleMusicWash(strip, mediaBottom())
+                }
             }
         }
 
@@ -321,7 +666,7 @@ fun FullArtworkBlurBackdrop(
                     ),
                 )
             } else {
-                drawRect(brush = FullArtworkScrim)
+                drawRect(brush = if (appleMusicStyle) AppleMusicArtworkScrim else FullArtworkScrim)
             }
         }
     }
@@ -584,6 +929,80 @@ private fun DrawScope.drawMesh(mesh: ArtworkMesh, seamY: Float, alpha: Float) {
 }
 
 /**
+ * `L0$b` Apple Music apa adanya. Strip direntangkan 1.25x lebar dan setinggi
+ * backdrop, ujung atasnya di `-y2` (dasar artwork), sisanya dipantulkan —
+ * sama dengan `BitmapShader` bertile MIRROR milik Apple. Setelah itu mask
+ * radial yang bening sampai `fPow/f2` dan pekat di tepi, lalu `L0$c`
+ * menambahkan ambient dari rata-rata strip.
+ */
+private fun DrawScope.drawAppleMusicWash(strip: MotionStrip, mediaBottomPx: Float) {
+    val canvasW = size.width
+    val canvasH = size.height
+    val image = strip.image
+    if (canvasW <= 0f || canvasH <= 0f || image.width < 1 || image.height < 1) return
+
+    // y2 = dasar artwork, f = setengahnya, fPow = jari-jari busur yang melewati
+    // puncak backdrop dan kedua sudut bawah artwork (L0$b.resize).
+    val y2 = (if (mediaBottomPx > 1f) mediaBottomPx else canvasH * 0.42f).coerceIn(1f, canvasH)
+    val half = (y2 * 0.5f).coerceAtLeast(1f)
+    val arcRadius = (canvasW * canvasW) / (8f * half) + half * 0.5f
+    val maskRadius = ((y2 - half) + arcRadius).coerceAtLeast(1f)
+    val innerStop = (arcRadius / maskRadius).coerceIn(0f, 0.98f)
+    val maskCenter = Offset(canvasW / 2f, (canvasH - half) + arcRadius)
+    val dstW = (canvasW * 1.25f).roundToInt().coerceAtLeast(1)
+    val dstX = (-0.125f * canvasW).roundToInt()
+    val dstTop = (-y2).roundToInt()
+    val dstH = canvasH.roundToInt().coerceAtLeast(1)
+
+    drawIntoCanvas { canvas ->
+        canvas.saveLayer(androidx.compose.ui.geometry.Rect(0f, 0f, canvasW, canvasH), Paint())
+        drawImage(
+            image = image,
+            srcOffset = IntOffset.Zero,
+            srcSize = IntSize(image.width, image.height),
+            dstOffset = IntOffset(dstX, dstTop),
+            dstSize = IntSize(dstW, dstH),
+            filterQuality = FilterQuality.Low,
+        )
+        // TileMode.MIRROR: salinan yang dipantulkan di bawah strip.
+        withTransform({ scale(1f, -1f, Offset(0f, canvasH - y2)) }) {
+            drawImage(
+                image = image,
+                srcOffset = IntOffset.Zero,
+                srcSize = IntSize(image.width, image.height),
+                dstOffset = IntOffset(dstX, dstTop),
+                dstSize = IntSize(dstW, dstH),
+                filterQuality = FilterQuality.Low,
+            )
+        }
+        drawRect(
+            brush = Brush.radialGradient(
+                0f to Color.Transparent,
+                innerStop to Color.Transparent,
+                1f to Color.White,
+                center = maskCenter,
+                radius = maskRadius,
+            ),
+            blendMode = BlendMode.DstIn,
+        )
+        canvas.restore()
+    }
+    // L0$c: ambient dari rata-rata strip. Apple memasangnya di view kedua; di
+    // sini satu gradasi dengan warna yang sama menutup bagian bawah.
+    val tint = strip.tint
+    drawRect(
+        brush = Brush.verticalGradient(
+            0f to Color.Transparent,
+            0.40f to Color.Transparent,
+            0.56f to tint.copy(alpha = 0.80f),
+            0.74f to tint.copy(alpha = 0.95f),
+            0.90f to tint,
+            1f to tint,
+        ),
+    )
+}
+
+/**
  * The blurred cover laid out the way the full-bleed banner lays out the sharp one.
  *
  * Above [seam] it is a centre crop to the banner's own width and height, so each
@@ -595,7 +1014,13 @@ private fun DrawScope.drawMesh(mesh: ArtworkMesh, seamY: Float, alpha: Float) {
 private class SeamAlignedBlurPainter(
     private val image: ImageBitmap,
     private val seam: () -> Float,
+    private val highQuality: Boolean = false,
+    private val edgeRamp: Boolean = highQuality,
 ) : androidx.compose.ui.graphics.painter.Painter() {
+    private val bottomEdgeColor: Color by lazy {
+        if (!edgeRamp) Color.Transparent else sampleBottomEdgeColor(image)
+    }
+
     override val intrinsicSize: androidx.compose.ui.geometry.Size =
         androidx.compose.ui.geometry.Size.Unspecified
 
@@ -616,8 +1041,60 @@ private class SeamAlignedBlurPainter(
             srcSize = IntSize(srcW, srcH),
             dstOffset = IntOffset.Zero,
             dstSize = IntSize(w.roundToInt(), coverH.roundToInt().coerceAtLeast(1)),
-            filterQuality = FilterQuality.Low,
+            filterQuality = if (highQuality) FilterQuality.High else FilterQuality.Low,
         )
+        if (edgeRamp && seamY <= 1f) {
+            // Implementasi Apple Music L0$b + L0$c:
+            // Busur RadialGradient (sagitta) untuk lengkungan kanan-kiri + Bitmap scale 1.25x,
+            // lalu diramp menggunakan stop [0, 0.4, 0.7, 0.9] dengan warna tepi bawah cover.
+            val edgeColor = bottomEdgeColor
+            val y0 = h * 0.42f
+            val sagitta = (w * 0.06f).coerceAtLeast(1f)
+            val arcRadius = (w * w) / (8f * sagitta) + sagitta / 2f
+            val fadeSpan = sagitta * 2.2f
+            val maskRadius = arcRadius + fadeSpan * 0.35f
+            val innerStop = ((maskRadius - fadeSpan) / maskRadius).coerceIn(0f, 0.98f)
+            val arcCenter = Offset(w / 2f, y0 + maskRadius)
+
+            val srcEdgeY = (srcY + srcH * 0.80f).roundToInt().coerceIn(0, image.height - 1)
+            val srcEdgeH = (srcY + srcH - srcEdgeY).coerceAtLeast(1)
+            val dstW = (w * 1.25f).roundToInt().coerceAtLeast(1)
+            val dstX = (-0.125f * w).roundToInt()
+            val dstTop = (y0 - sagitta).roundToInt()
+
+            drawIntoCanvas { canvas ->
+                canvas.saveLayer(androidx.compose.ui.geometry.Rect(0f, 0f, w, h), Paint())
+                drawImage(
+                    image = image,
+                    srcOffset = IntOffset(srcX, srcEdgeY),
+                    srcSize = IntSize(srcW, srcEdgeH),
+                    dstOffset = IntOffset(dstX, dstTop),
+                    dstSize = IntSize(dstW, (h.roundToInt() - dstTop).coerceAtLeast(1)),
+                    filterQuality = FilterQuality.High,
+                )
+                drawRect(
+                    brush = Brush.radialGradient(
+                        0f to Color.Black,
+                        innerStop to Color.Black,
+                        1f to Color.Transparent,
+                        center = arcCenter,
+                        radius = maskRadius,
+                    ),
+                    blendMode = BlendMode.DstIn,
+                )
+                canvas.restore()
+            }
+            drawRect(
+                brush = Brush.verticalGradient(
+                    0f to Color.Transparent,
+                    0.40f to Color.Transparent,
+                    0.56f to edgeColor.copy(alpha = 0.80f),
+                    0.74f to edgeColor.copy(alpha = 0.95f),
+                    0.90f to edgeColor,
+                    1f to edgeColor,
+                ),
+            )
+        }
         if (seamY > 1f && seamY < h - 1f) {
             // Only the last row or two: the colour below the seam has to be the colour
             // the cover ended on, or the join shows as a line across the screen.
@@ -658,11 +1135,28 @@ private val FullArtworkScrim = Brush.verticalGradient(
     1f to Color.Black.copy(alpha = 0.44f),
 )
 
+private val AppleMusicArtworkScrim = Brush.verticalGradient(
+    0f to Color.Transparent,
+    0.45f to Color.Black.copy(alpha = 0.04f),
+    0.75f to Color.Black.copy(alpha = 0.12f),
+    1f to Color.Black.copy(alpha = 0.20f),
+)
+
 /** Drawn only until an artwork has been read — never a colour anyone chose. */
 private val FallbackBackdrop = Color(0xFF121212)
 
 /** A screen cannot recover detail discarded here; small is the performance feature. */
 private const val FULL_BLUR_SOURCE_PX = 128
+
+/**
+ * Sisi terpanjang frame klip sebelum di-blur. Apple Music mem-blur strip 140×18
+ * (L0.a); ini seluruh frame pada anggaran yang sebanding, empat kali lebih murah
+ * daripada pass 128 px milik cover diam.
+ */
+private const val LIVE_BLUR_SOURCE_PX = 96
+
+/** Jeda loop frame hidup sebelum memeriksa frame yang lebih baru. */
+private const val LIVE_BLUR_FRAME_POLL_MS = 8L
 
 /** Image changes closer together than this are a live clip's frames, not a new track. */
 private const val LIVE_BLUR_GAP_MS = 1_000L
@@ -671,8 +1165,99 @@ private const val LIVE_BLUR_GAP_MS = 1_000L
 private const val LIVE_FADE_MIN_MS = 80
 private const val FULL_BLUR_PASSES = 3
 
+/** Apple Music `LyricsBackgroundLayerView` motion blur constants. */
+private const val MOTION_OVERSCAN = 1.3f
+private const val MOTION_DOWNSCALE = 24f
+private const val MOTION_SATURATION = 2.5f
+private const val MOTION_FRAME_DELAY_MS = 42L
+
+private val APPLE_MOTION_MESHES = arrayOf(
+    floatArrayOf(
+        0.0f, 0.0f, 0.2f, 0.0f, 0.4f, 0.0f, 0.6f, 0.0f, 0.8f, 0.0f, 1.0f, 0.0f,
+        0.0f, 0.2f, -0.0933f, 0.4f, 0.4f, 0.2f, 0.6f, 0.2f, 0.3653f, 0.1335f, 1.0f, 0.2f,
+        0.0f, 0.4f, 0.4232f, 0.359f, 0.3429f, 0.5349f, 0.6f, 0.4f, 0.832f, 0.4148f, 1.0f, 0.4f,
+        0.0f, 0.6f, 0.2f, 0.6f, 0.2293f, 0.7775f, 0.7829f, 0.5595f, 0.6514f, 0.7302f, 1.0f, 0.6f,
+        0.0f, 0.8f, 0.2f, 0.8f, 0.28f, 0.9195f, 0.4773f, 0.8f, 0.8f, 0.8f, 1.0f, 0.8f,
+        0.0f, 1.0f, 0.6514f, 1.1073f, 0.4f, 1.0f, 1.0f, 1.0317f, 1.0f, 1.1302f, 1.0f, 1.0f,
+    ),
+    floatArrayOf(
+        0.0f, 0.0f, 0.2f, 0.0f, 0.4f, 0.0f, 0.6f, 0.0f, 0.8f, 0.0f, 1.0f, 0.0f,
+        0.0f, 0.2f, 0.3265f, 0.3839f, 0.4f, 0.2f, 0.462f, 0.3424f, 0.683f, 0.2797f, 1.0f, 0.2f,
+        0.0f, 0.4f, 0.2f, 0.4f, 0.4f, 0.4f, 0.6f, 0.4903f, 0.6574f, 0.4903f, 1.1357f, 0.4f,
+        -0.1173f, 0.4597f, 0.3771f, 0.4384f, 0.6415f, 0.5947f, 0.8254f, 0.6935f, 0.9334f, 0.5862f, 1.0f, 0.6f,
+        -0.0437f, 0.6533f, 0.2f, 0.6618f, 0.683f, 0.7362f, 0.8139f, 0.833f, 0.9104f, 0.8085f, 1.0f, 0.8f,
+        0.0f, 1.0f, 0.2f, 1.0f, 0.4f, 1.0f, 0.6f, 1.0f, 0.8f, 1.0f, 1.0f, 1.0f,
+    ),
+    floatArrayOf(
+        0.0f, 0.0f, 0.2f, 0.0f, 0.4f, 0.0f, 0.7465f, -0.0935f, 0.9702f, -0.0872f, 1.5935f, -0.0308f,
+        -0.1675f, 0.2878f, 0.7185f, 0.3087f, 0.5952f, 0.0728f, 0.7823f, 0.0815f, 0.9318f, 0.301f, 1.1369f, 0.3756f,
+        0.0f, 0.4f, 0.3295f, 0.4607f, 0.7823f, 0.3087f, 0.7465f, 0.365f, 0.9514f, 0.4305f, 1.1514f, 0.4424f,
+        0.0f, 0.6f, 0.2f, 0.6f, 0.3295f, 0.4424f, 0.5703f, 0.5f, 0.7887f, 0.4847f, 1.0f, 0.6f,
+        0.0f, 0.8f, 0.2414f, 0.7926f, 0.0418f, 0.7303f, 0.5952f, 0.4688f, 0.9433f, 0.6929f, 1.0f, 0.8f,
+        0.0f, 1.0f, 0.2f, 1.0f, 0.4f, 1.0f, 0.6f, 1.0f, 0.8f, 1.0f, 1.0f, 1.0f,
+    ),
+    floatArrayOf(
+        -0.1739f, -0.0461f, 0.0712f, -0.0699f, 0.4773f, -0.0551f, 0.5871f, -0.0342f, 0.8f, 0.0f, 1.0f, 0.0f,
+        -0.1192f, 0.0943f, 0.1034f, 0.0661f, 0.3712f, 0.1801f, 0.6161f, 0.2997f, 0.8f, 0.2f, 1.0f, 0.2f,
+        -0.2158f, 0.2997f, 0.1034f, 0.1515f, 0.3712f, 0.2244f, 0.6676f, 0.3435f, 0.8f, 0.3911f, 1.2928f, 0.4824f,
+        0.0f, 0.6f, 0.4225f, 0.5539f, 0.8283f, 0.5345f, 0.6676f, 0.4601f, 0.9739f, 0.4542f, 1.4767f, 0.5345f,
+        0.0f, 0.8f, 0.2f, 0.8f, 0.6512f, 0.8179f, 0.6f, 0.8f, 1.2928f, 0.7271f, 1.6892f, 0.9235f,
+        0.0f, 1.0f, 0.2f, 1.0f, 0.4f, 1.0f, 0.6f, 1.0f, 0.8f, 1.0f, 1.0f, 1.0f,
+    ),
+    floatArrayOf(
+        -0.2351f, -0.0967f, 0.2135f, -0.1414f, 0.9221f, -0.0908f, 0.9221f, -0.0685f, 1.3027f, 0.0253f, 1.2351f, 0.1786f,
+        -0.3768f, 0.1851f, 0.2f, 0.2f, 0.6615f, 0.3146f, 0.9543f, 0.0f, 0.6969f, 0.1911f, 1.0f, 0.2f,
+        0.0f, 0.4f, 0.2f, 0.4f, 0.0776f, 0.2318f, 0.6f, 0.4f, 0.6615f, 0.3851f, 1.0f, 0.4f,
+        0.0f, 0.6f, 0.1291f, 0.6f, 0.4f, 0.6f, 0.4f, 0.4304f, 0.4264f, 0.5792f, 1.2029f, 0.8188f,
+        -0.1192f, 1.0f, 0.6f, 0.8f, 0.4264f, 0.8104f, 0.6f, 0.8f, 0.8f, 0.8f, 1.0f, 0.8f,
+        0.0f, 1.0f, 0.0776f, 1.0283f, 0.4f, 1.0f, 0.6f, 1.0f, 0.8f, 1.0f, 1.1868f, 1.0283f,
+    ),
+)
+
+private val fullRawArtCache = object : LinkedHashMap<String, ImageBitmap>(0, 0.75f, true) {
+    override fun removeEldestEntry(eldest: Map.Entry<String, ImageBitmap>) = size > 8
+}
+private fun sampleBottomEdgeColor(image: ImageBitmap): Color {
+    val w = image.width
+    val h = image.height
+    if (w <= 0 || h <= 0) return FallbackBackdrop
+    // Hanya beberapa baris bawah yang dibaca. `argbPixels()` menyalin seluruh
+    // bitmap (64 KiB pada 128²) di setiap draw — 24 kali sedetik saat klip jalan,
+    // dan itu terjadi di fase draw, bukan di worker.
+    val startY = (h * 0.92f).roundToInt().coerceIn(0, h - 1)
+    val rows = h - startY
+    val pixels = IntArray(w * rows)
+    image.readPixels(pixels, startX = 0, startY = startY, width = w, height = rows)
+    var rSum = 0L
+    var gSum = 0L
+    var bSum = 0L
+    var count = 0L
+    for (y in 0 until rows) {
+        val row = y * w
+        for (x in 0 until w) {
+            val c = pixels[row + x]
+            rSum += (c ushr 16) and 0xFF
+            gSum += (c ushr 8) and 0xFF
+            bSum += c and 0xFF
+            count++
+        }
+    }
+    if (count == 0L) return FallbackBackdrop
+    val r = (rSum / count).toInt().coerceIn(0, 255)
+    val g = (gSum / count).toInt().coerceIn(0, 255)
+    val b = (bSum / count).toInt().coerceIn(0, 255)
+    return Color(r, g, b)
+}
+
+private const val APPLE_MUSIC_BLUR_PASSES = 3
+private const val APPLE_MUSIC_BLUR_SATURATION = 1.4f
+
 /** A handful of recent covers; each entry is only 64 KiB at 128x128 ARGB. */
 private val fullBlurCache = object : LinkedHashMap<String, ImageBitmap>(0, 0.75f, true) {
+    override fun removeEldestEntry(eldest: Map.Entry<String, ImageBitmap>) = size > 8
+}
+
+private val appleMusicBlurCache = object : LinkedHashMap<String, ImageBitmap>(0, 0.75f, true) {
     override fun removeEldestEntry(eldest: Map.Entry<String, ImageBitmap>) = size > 8
 }
 
@@ -711,17 +1296,38 @@ private fun ImageBitmap.downscaledTo(maxSide: Int): ImageBitmap {
 }
 
 /** Three small box passes approximate a broad Gaussian blur at thumbnail scale. */
-private fun ImageBitmap.boxBlurred(passes: Int): ImageBitmap {
+private fun ImageBitmap.boxBlurred(
+    passes: Int,
+    wideRadius: Boolean = false,
+    saturationBoost: Float = 1f,
+): ImageBitmap {
     val width = width
     val height = height
     if (width < 2 || height < 2) return this
     var source = argbPixels()
     var target = IntArray(source.size)
-    val radius = (minOf(width, height) / 12).coerceAtLeast(2)
+    val radius = if (wideRadius) {
+        (minOf(width, height) / 16).coerceAtLeast(4)
+    } else {
+        (minOf(width, height) / 12).coerceAtLeast(2)
+    }
 
     repeat(passes) {
         boxBlurPass(source, target, width, height, radius, horizontal = true)
         boxBlurPass(target, source, width, height, radius, horizontal = false)
+    }
+    if (saturationBoost != 1f) {
+        for (i in source.indices) {
+            val c = source[i]
+            val r = (c ushr 16) and 0xFF
+            val g = (c ushr 8) and 0xFF
+            val b = c and 0xFF
+            val lum = 0.213f * r + 0.715f * g + 0.072f * b
+            val sr = (lum + (r - lum) * saturationBoost).roundToInt().coerceIn(0, 255)
+            val sg = (lum + (g - lum) * saturationBoost).roundToInt().coerceIn(0, 255)
+            val sb = (lum + (b - lum) * saturationBoost).roundToInt().coerceIn(0, 255)
+            source[i] = argb(sr, sg, sb)
+        }
     }
     return imageBitmapOf(source, width, height)
 }

@@ -147,6 +147,6 @@ module.exports = async (req, res) => {
     if (!commit.ok) throw new Error("firestore commit " + commit.status);
     res.status(200).json({ ok: true });
   } catch (error) {
-    res.status(502).json({ error: "server_error", detail: String(error.message || error).slice(0, 120) });
+    res.status(502).json({ error: "server_error" });
   }
 };

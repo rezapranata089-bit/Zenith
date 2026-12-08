@@ -572,6 +572,13 @@
     <string name="replay_story_final_a">Setiap lagu </string>
     <string name="replay_story_final_b">punya cerita.</string>
     <string name="replay_story_final_sub">Ini milik Anda.</string>
+    <string name="replay_story_discovery_a">Anda menemukan </string>
+    <string name="replay_story_discovery_b">favorit baru.</string>
+    <string name="replay_story_journey_a">Tahun Anda, </string>
+    <string name="replay_story_journey_b">bulan demi bulan.</string>
+    <string name="replay_kicker_discovery">Artis baru yang Anda temukan</string>
+    <string name="replay_kicker_journey">Perjalanan mendengarkan Anda</string>
+    <string name="replay_stat_new_artists">Artis baru</string>
     <string name="replay_total_minutes">Total menit mendengarkan</string>
     <string name="replay_stat_hours">Jam</string>
     <string name="replay_stat_per_day">Per hari</string>
@@ -748,6 +755,7 @@
     <string name="this_month">Bulan ini</string>
     <string name="this_year">Tahun ini</string>
     <string name="all_time">Sepanjang waktu</string>
+    <string name="replay_preparing_audio">Menyiapkan Replay…</string>
 
     <!-- Listen together -->
     <string name="listen_together">Dengar bersama</string>
@@ -876,8 +884,35 @@
     <string name="automix_performance">Performa Automix</string>
 
     <string name="automix_performance_subtitle">Mengatur seberapa banyak CPU yang dapat digunakan analisis latar belakang</string>
+    <string name="automix_length">Panjang mix</string>
+    <string name="automix_length_subtitle">Mengatur berapa lama Automix menumpuk dua lagu</string>
+    <string name="automix_length_auto">Otomatis</string>
+    <string name="automix_length_auto_subtitle">Automix memilih panjang untuk tiap pasangan lagu</string>
+    <string name="automix_length_short">8 bar</string>
+    <string name="automix_length_short_subtitle">Campuran lebih rapat sepanjang 8 bar</string>
+    <string name="automix_length_long">16 bar</string>
+    <string name="automix_length_long_subtitle">Campuran panjang dan halus sepanjang 16 bar</string>
+    <string name="automix_style">Gaya mix</string>
+    <string name="automix_style_subtitle">Mengatur cara Automix mencampur dua lagu</string>
+    <string name="automix_style_auto">Otomatis</string>
+    <string name="automix_style_auto_subtitle">Blend beat-match atau filter, dipilih untuk tiap pasangan lagu</string>
+    <string name="automix_style_filter">Sapuan filter</string>
+    <string name="automix_style_filter_subtitle">Lagu keluar menutup di balik filter low-pass</string>
+    <string name="automix_style_crossfade">Crossfade</string>
+    <string name="automix_style_crossfade_subtitle">Fade equal-power biasa, tanpa beat-match</string>
+    <string name="automix_style_blend">Blend</string>
+    <string name="automix_style_blend_subtitle">Blend beat-match dengan pertukaran bass, bila tempo kedua lagu cocok</string>
+    <string name="mix_edit_transition">Edit transisi</string>
+    <string name="mix_edit_transition_hint">Panjang, gaya, dan titik dalam satu halaman</string>
+    <string name="mix_button">Mix</string>
+    <string name="automix_custom_footer">Panjang atau gaya tetap menggantikan loop mix. Pasangan yang tidak muat dengan panjang tetap kembali ke Otomatis.</string>
 
     <string name="automix_performance_warning">Performa lebih tinggi menganalisis lebih cepat tetapi menggunakan lebih banyak baterai.</string>
+    <string name="mix_out_here">Mix keluar di sini</string>
+    <string name="mix_in_here">Mix masuk di sini</string>
+    <string name="mix_point_auto">Otomatis</string>
+    <string name="mix_point_this_song_only">Memakai posisi putar saat ini · hanya lagu ini</string>
+    <string name="mix_points_reset">Atur ulang titik mix</string>
 
     <string name="blur_unfocused_lyrics">Buramkan lirik yang tidak aktif</string>
 

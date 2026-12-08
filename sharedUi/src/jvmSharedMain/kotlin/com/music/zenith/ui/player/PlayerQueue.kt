@@ -383,6 +383,7 @@ internal fun InlineQueue(
                             isCurrent = false,
                             onClick = { onJumpTo(track.timelineIndex) },
                             onRemove = { onRemove(track.timelineIndex) },
+                            onLongPress = { onLongPress(track.song, track.timelineIndex) },
                             locked = controlsLocked,
                             modifier = queueMotion(),
                         )

@@ -21,6 +21,7 @@ import androidx.compose.foundation.clickable
 
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import com.music.zenith.ui.components.GLASS_JELLY_PRESS_WIDE
+import com.music.zenith.ui.components.PageChromeAccent
 import com.music.zenith.ui.components.PageChromeTint
 import com.music.zenith.ui.components.glassJelly
 import com.music.zenith.ui.components.liquidGlassRim
@@ -330,7 +331,14 @@ private const val ALBUM_LOGO_WIDTH = 0.7f
 private const val ALBUM_LOGO_MAX_HEIGHT_DP = 96
 
 /** A GIF logo is a full 16:9 frame the uploader already framed, so it gets the whole width and a taller cap. */
-private const val ALBUM_GIF_MAX_HEIGHT_DP = 220
+private const val ALBUM_GIF_MAX_HEIGHT_DP = 200
+
+/** Height the header reserves for a framed logo (one title line); the logo itself overflows upward. */
+private const val ALBUM_LOGO_SLOT_DP = 40
+
+/** Share of a GIF logo's frame height cut off at the top and bottom (transparent margin). */
+private const val ALBUM_GIF_TRIM_TOP = 0.08f
+private const val ALBUM_GIF_TRIM_BOTTOM = 0.08f
 
 private val CREDIT_SEPARATOR = Regex(""",\s|\s&\s|\s(?:x|and|feat\.?|ft\.?|with)\s""", RegexOption.IGNORE_CASE)
 
@@ -425,7 +433,10 @@ fun DetailScreen(
     reorder: (@Composable (ArtworkPalette) -> Unit)? = null,
     /** Membuka popup tambah lagu. Hanya diberikan untuk playlist milik akun; null menyembunyikan tombolnya. */
     onAddSongs: (() -> Unit)? = null,
+    /** Mengetuk chip transisi di halaman mix: daftar lagu dan indeks lagu keluar. Null membuat chip hanya tampilan. */
+    onEditMixTransition: ((List<Song>, Int) -> Unit)? = null,
 ) {
+    val mixPage = rememberMixPageState(page)
     val rawSongs = (page.songs as? UiState.Success)?.data.orEmpty()
     // A folder keeps its own sort — the one its top bar menu sets — rather
     // than the per-page one a release takes.
@@ -531,6 +542,52 @@ fun DetailScreen(
     if (isLikedPage) {
         SideEffect { PageChromeTint.set(page.browseId, palette.background) }
     }
+    // Apple tidak punya art untuk artis ini: foto header YouTube dan warna halaman
+    // dititipkan ke Song Info supaya salinannya bisa dipakai preview web.
+    val ytPhoto = page.thumbnailUrl
+    SideEffect {
+        if (isArtist && appleArt == null && ytPhoto != null && palette.ready) {
+            com.music.zenith.ui.components.ArtistPageSnapshot.set(
+                browseId = page.browseId,
+                name = page.title,
+                photoUrl = ytPhoto,
+                wash = palette.wash,
+                elevated = palette.elevated,
+                accent = palette.accent,
+            )
+        } else {
+            com.music.zenith.ui.components.ArtistPageSnapshot.clear(page.browseId)
+        }
+    }
+    androidx.compose.runtime.DisposableEffect(page.browseId) {
+        onDispose { com.music.zenith.ui.components.ArtistPageSnapshot.clear(page.browseId) }
+    }
+    // Cadangan untuk preview web saat Apple Music tidak punya album ini.
+    SideEffect {
+        if (page.type == BrowseType.ALBUM && ytPhoto != null && palette.ready) {
+            com.music.zenith.ui.components.ArtistPageSnapshot.setAlbum(
+                title = page.title,
+                coverUrl = ytPhoto.artworkAt(HEADER_ART_PX) ?: ytPhoto,
+                wash = palette.wash,
+                elevated = palette.elevated,
+            )
+        }
+    }
+    // Halaman artis dengan logo (Apple Music atau komunitas): warna dari server
+    // juga dipakai tombol back, share, tab aktif, dan mini player.
+    val chromeAccentColor: Color? = if (isArtist) {
+        val communityLogo = signature?.takeIf { it.framed }
+        val apple = appleArt
+        when {
+            communityLogo != null ->
+                (communityLogo.accent ?: apple?.keyColor)?.let { Color(it) }
+            apple?.logoUrl != null -> apple.keyColor?.let { Color(it) }
+            else -> null
+        }
+    } else {
+        null
+    }
+    SideEffect { PageChromeAccent.set(page.browseId, chromeAccentColor) }
 
     // Narrowing the running order in place — the release equivalent of the
     // filter box on the Local Music tab, and the one thing a long track list
@@ -795,7 +852,8 @@ fun DetailScreen(
                         subscription = page.subscription?.takeIf { onToggleSubscription != null },
                         onToggleSubscription = onToggleSubscription,
                         bottomSpace = 22.dp,
-                        playColor = appleArt?.keyColor?.let { Color(it) },
+                        playColor = signature?.takeIf { it.framed }?.accent?.let { Color(it) }
+                            ?: appleArt?.keyColor?.let { Color(it) },
                     )
                     }
                 }
@@ -831,7 +889,13 @@ fun DetailScreen(
             val hasStats = isArtist &&
                 (page.subscriberCountText != null || page.monthlyListenerCount != null)
             // The header holds Apple's logo here, so the ink goes at the foot of the page instead.
-            val aboutSignature = if (isArtist && appleArt?.logoUrl != null) signature else null
+            // A logo upload takes the header; the artist's regular signature then closes the page.
+            val aboutSignature = when {
+                !isArtist -> null
+                signature?.framed == true -> signature?.companion
+                appleArt?.logoUrl != null -> signature
+                else -> null
+            }
             val showAbout = (!description.isNullOrBlank() &&
                 (page.type == BrowseType.ALBUM || isArtist)) || hasStats || aboutSignature != null
             fun LazyListScope.aboutItem() {
@@ -949,6 +1013,11 @@ fun DetailScreen(
                     // numbers those rows instead, and so does this.
                     val numbered = page.type == BrowseType.ALBUM
                     val isCurrentRow = playingRowMatcher(matches.map { it.value }, currentSong)
+                    if (mixPage.isMix && state.data.isNotEmpty()) {
+                        item(key = "mix-toolbar") {
+                            MixToolbar(state = mixPage, palette = palette, onAddSongs = onAddSongs)
+                        }
+                    }
                     if (matches.isEmpty() && state.data.isNotEmpty()) {
                         item(key = "no-matches") {
                             MessageState(stringResource(R.string.nothing_matches, query))
@@ -985,7 +1054,7 @@ fun DetailScreen(
                             // what the filter — or a sort — left standing.
                             trackNumber = originalTrackNumbers[song.videoId].takeIf { numbered },
                             popular = numbered && song.videoId in popularIds,
-                            popularTint = albumLogo?.takeIf { isCatalogAlbumPage }?.let { LogoColors[it.imageUrl] },
+                            popularTint = albumLogo?.takeIf { isCatalogAlbumPage }?.let { logoInkOf(it) },
                             subtitleColor = palette.onBackgroundVariant,
                             // Apple Music: no artist line when it is the album's own
                             // artist, and no per-row duration on an album.
@@ -996,12 +1065,25 @@ fun DetailScreen(
                             isPlaying = isCurrent && isPlaying,
                             activeTint = palette.accent,
                             searchPlayingStyle = true,
+                            trailing = if (mixPage.active) {
+                                { MixTrackMeta(song, mixPage, palette) }
+                            } else {
+                                null
+                            },
                             swipeTint = if (isArtist) {
                                 appleArt?.keyColor?.let { Color(it) }
                             } else {
-                                albumLogo?.takeIf { isCatalogAlbumPage }?.let { LogoColors[it.imageUrl] }
+                                albumLogo?.takeIf { isCatalogAlbumPage }?.let { logoInkOf(it) }
                             },
                         )
+                        if (mixPage.active && query.isBlank() && position < matches.lastIndex) {
+                            MixTransitionChip(
+                                out = song,
+                                inn = matches[position + 1].value,
+                                palette = palette,
+                                onClick = onEditMixTransition?.let { edit -> { edit(queue, position) } },
+                            )
+                        }
                         if (position < matches.lastIndex) {
                             HorizontalDivider(
                                 modifier = Modifier.padding(
@@ -1350,14 +1432,18 @@ private fun ReleaseHeader(
         var logoShown by remember(albumLogo?.imageUrl) { mutableStateOf(false) }
         var logoFailed by remember(albumLogo?.imageUrl) { mutableStateOf(false) }
         val titleLogo = albumLogo.takeIf { isCatalogAlbum && !logoFailed }
-        var logoColor by remember(albumLogo?.imageUrl) {
-            mutableStateOf(albumLogo?.imageUrl?.let { LogoColors[it] })
+        var logoColor by remember(albumLogo?.imageUrl, albumLogo?.accent) {
+            mutableStateOf(albumLogo?.let { logoInkOf(it) })
         }
         // White until the logo's colour is read, and wherever there is no logo.
         val playColor by animateColorAsState(
             // Slightly paler than the logo's ink so the buttons don't glare.
             targetValue = logoColor?.takeIf { titleLogo != null }
-                ?.let { androidx.compose.ui.graphics.lerp(it, Color(0xFFD8D8D8), 0.25f) }
+                ?.let { ink ->
+                    // A manual colour from the web is used exactly as set.
+                    if (albumLogo?.accent != null) ink
+                    else androidx.compose.ui.graphics.lerp(ink, Color(0xFFD8D8D8), 0.25f)
+                }
                 ?: Color.White,
             animationSpec = tween(260),
             label = "albumPlayColor",
@@ -1786,7 +1872,9 @@ private fun ArtistHeader(
 ) {
     Box(Modifier.fillMaxWidth()) {
         Spacer(Modifier.fillMaxWidth().height(artHeight + HEADER_DROP - ARTIST_HEADER_LIFT))
-        val logoUrl = appleArt?.logoUrl
+        // An Apple Music style upload replaces Apple's own title logo.
+        val framedSignature = signature?.framed == true
+        val logoUrl = appleArt?.logoUrl?.takeIf { !framedSignature }
         // Secondary provider: drawn only when Apple has no title logo.
         val signatureUrl = signature?.imageUrl.takeIf { logoUrl == null }
         val imageUrl = logoUrl ?: signatureUrl
@@ -1812,7 +1900,7 @@ private fun ArtistHeader(
             // Scanned paper (jpeg/png) goes through the ink transformation
             // (white paper to transparency, strokes to white); vectors are
             // tinted at draw time instead.
-            val isSignatureScan = logoUrl == null && signature != null && !isSignatureSvg
+            val isSignatureScan = logoUrl == null && signature != null && !isSignatureSvg && !framedSignature
             val aspect = (if (logoUrl != null) appleArt?.logoAspect else signature?.aspect)
                 ?.coerceIn(0.4f, 6f) ?: 1f
             // Remembered, and at the size the URL already names: nothing about the
@@ -1845,7 +1933,7 @@ private fun ArtistHeader(
             // photograph it is meant to sit on. A signature is a panoramic ink
             // strip and reads best smaller than a title logo.
             val isSignature = logoUrl == null && signature != null
-            val sizeFactor = if (isSignature) SIGNATURE_SCALE else 1f
+            val sizeFactor = if (isSignature && !framedSignature) SIGNATURE_SCALE else 1f
             val maxLogoHeight = artHeight * ARTIST_LOGO_MAX_HEIGHT * sizeFactor
             Column(
                 modifier = Modifier.align(Alignment.BottomCenter).enterReveal(500),
@@ -1869,18 +1957,35 @@ private fun ArtistHeader(
                     }
                 },
                 modifier = Modifier
-                    .padding(top = 14.dp, bottom = if (isSignature) 6.dp else 20.dp)
+                    .padding(top = 14.dp, bottom = if (framedSignature) 14.dp else if (isSignature) 6.dp else 20.dp)
+                    .then(if (framedSignature) Modifier.padding(horizontal = HEADER_GUTTER) else Modifier)
                     // Sized from the incoming width in layout rather than through a
                     // BoxWithConstraints, which would subcompose the image.
                     .layout { measurable, constraints ->
-                        val widest = constraints.maxWidth * ARTIST_LOGO_WIDTH * sizeFactor
-                        val height = minOf(widest / aspect, maxLogoHeight.toPx()).roundToInt()
+                        val widest = if (framedSignature) {
+                            constraints.maxWidth.toFloat()
+                        } else {
+                            constraints.maxWidth * ARTIST_LOGO_WIDTH * sizeFactor
+                        }
+                        val height = minOf(
+                            widest / aspect,
+                            if (framedSignature) ALBUM_GIF_MAX_HEIGHT_DP.dp.toPx() else maxLogoHeight.toPx(),
+                        ).roundToInt()
                         val width = (height * aspect).roundToInt()
                         val placeable = measurable.measure(Constraints.fixed(width, height))
-                        layout(width, height) { placeable.place(0, 0) }
+                        if (framedSignature) {
+                            // Same placement as an album logo: the frame's lower edge (minus its
+                            // bottom margin) sits on a fixed slot and the rest is drawn upward
+                            // over the photo, so the buttons below never move.
+                            val slot = ALBUM_LOGO_SLOT_DP.dp.toPx().roundToInt()
+                            val bottomEdge = (height * (1f - ALBUM_GIF_TRIM_BOTTOM)).roundToInt()
+                            layout(width, slot) { placeable.place(0, slot - bottomEdge) }
+                        } else {
+                            layout(width, height) { placeable.place(0, 0) }
+                        }
                     },
             )
-            if (isSignature && logoShown) {
+            if (isSignature && !framedSignature && logoShown) {
                 SignedByCaption(
                     name = page.title,
                     palette = palette,
@@ -1942,6 +2047,10 @@ private fun gifVisibleRows(bitmap: androidx.compose.ui.graphics.ImageBitmap): Pa
 /** Title logo colours already read, so a revisited album starts tinted. */
 private val LogoColors = androidx.compose.runtime.mutableStateMapOf<String, Color>()
 
+/** The manual accent set on the web when present, else the colour read from the logo. */
+private fun logoInkOf(logo: AlbumLogo): Color? =
+    logo.accent?.let { Color(it) } ?: LogoColors[logo.imageUrl]
+
 /**
  * The dominant ink of a logo, favouring saturated colours over its white or
  * black trim. Null when that ink is too dark to fill a button on a dark page.
@@ -1998,6 +2107,8 @@ private fun AlbumTitleLogo(
     val isSvg = logo.format == "svg"
     val isGif = logo.format == "gif"
     val aspect = logo.aspect.coerceIn(0.4f, 6f)
+    // Community uploads are a pre-framed 16:9 canvas, handled like a GIF.
+    val framed = isGif || logo.framed
     // A GIF logo is a 16:9 frame with transparent padding; only its visible rows
     // should take up room on the page.
     var gifTrim by remember(logo.imageUrl) { mutableStateOf<Pair<Float, Float>?>(null) }
@@ -2033,6 +2144,11 @@ private fun AlbumTitleLogo(
                 gifVisibleRows(image.toImageBitmap())
             }
         }
+        // A manual colour wins over reading one (SVG, PNG and GIF alike).
+        if (logo.accent != null) {
+            onColor(Color(logo.accent))
+            return@LaunchedEffect
+        }
         // A vector is drawn in the page's text colour, so it has none of its own.
         if (isSvg) return@LaunchedEffect
         val color = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
@@ -2056,21 +2172,25 @@ private fun AlbumTitleLogo(
                 else -> Unit
             }
         },
-        modifier = modifier.layout { measurable, constraints ->
-            val widest = if (isGif) constraints.maxWidth.toFloat() else constraints.maxWidth * ALBUM_LOGO_WIDTH
-            val maxHeight = (if (isGif) ALBUM_GIF_MAX_HEIGHT_DP else ALBUM_LOGO_MAX_HEIGHT_DP).dp.toPx()
+        modifier = modifier.then(if (framed) Modifier else Modifier.clipToBounds()).layout { measurable, constraints ->
+            val widest = if (framed) constraints.maxWidth.toFloat() else constraints.maxWidth * ALBUM_LOGO_WIDTH
+            val maxHeight = (if (framed) ALBUM_GIF_MAX_HEIGHT_DP else ALBUM_LOGO_MAX_HEIGHT_DP).dp.toPx()
             val height = minOf(widest / aspect, maxHeight).roundToInt()
             val width = (height * aspect).roundToInt()
             val placeable = measurable.measure(Constraints.fixed(width, height))
-            val trim = gifTrim
-            if (isGif && trim != null) {
-                val top = (trim.first * height).roundToInt()
-                val shown = ((trim.second - trim.first) * height).roundToInt().coerceIn(1, height)
-                layout(width, shown) { placeable.place(0, -top) }
+            // Fixed trim for GIFs: the height is known before the first frame is
+            // decoded, so nothing below the logo moves while it loads or animates.
+            if (framed) {
+                // The header only reserves a fixed slot, so nothing below the logo
+                // moves. The frame's lower edge (minus its bottom margin) sits on the
+                // slot's bottom and the rest is drawn upward over the cover.
+                val slot = ALBUM_LOGO_SLOT_DP.dp.toPx().roundToInt()
+                val bottomEdge = (height * (1f - ALBUM_GIF_TRIM_BOTTOM)).roundToInt()
+                layout(width, slot) { placeable.place(0, slot - bottomEdge) }
             } else {
                 layout(width, height) { placeable.place(0, 0) }
             }
-        }.clipToBounds(),
+        },
     )
 }
 
@@ -2541,7 +2661,7 @@ private fun CircleIconButton(
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = tint?.takeIf { it.luminance() >= 0.08f } ?: MaterialTheme.colorScheme.onSurface,
+            tint = tint?.takeIf { it.luminance() >= 0.03f } ?: MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.size(size * iconScale),
         )
     }

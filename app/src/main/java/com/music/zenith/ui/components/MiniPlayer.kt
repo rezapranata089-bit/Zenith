@@ -596,7 +596,7 @@ fun MiniPlayer(
                     ExplicitSongTitle(
                         song = shown,
                         style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onBackground,
+                        color = PageChromeAccent.active ?: MaterialTheme.colorScheme.onBackground,
                         badgeColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         fadeOverflow = true,
                     )
@@ -618,7 +618,7 @@ fun MiniPlayer(
             } else {
                 MiniPlayerPlayPauseButton(
                     isPlaying = isPlaying,
-                    tint = MaterialTheme.colorScheme.onBackground,
+                    tint = PageChromeAccent.active ?: MaterialTheme.colorScheme.onBackground,
                     slot = GLYPH_SLOT,
                     glyphSize = GLYPH_SIZE,
                     onClick = {
@@ -631,7 +631,7 @@ fun MiniPlayer(
             // Faded and inert rather than removed while the host holds the
             // controls, so the bar keeps its shape — see [controlsLocked].
             MiniPlayerNextButton(
-                tint = MaterialTheme.colorScheme.onBackground
+                tint = (PageChromeAccent.active ?: MaterialTheme.colorScheme.onBackground)
                     .copy(alpha = if (controlsLocked) 0.3f else 1f),
                 enabled = !controlsLocked,
                 slot = GLYPH_SLOT,

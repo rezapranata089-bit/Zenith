@@ -234,7 +234,9 @@ private fun SongInfoDialogContent(song: Song, onDismiss: () -> Unit) {
                 emphasised = false,
                 onClick = {
                     val album = (info?.album ?: song.albumName).orEmpty()
-                    val text = "Judul: ${song.title}\nArtis: ${song.artist}\nAlbum: $album"
+                    val text = "Judul: ${song.title}\nArtis: ${song.artist}\nAlbum: $album" +
+                        ArtistPageSnapshot.lines(song.artist) +
+                        ArtistPageSnapshot.albumLines(album)
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                     clipboard?.setPrimaryClip(ClipData.newPlainText("song_info", text))
                     copied = true

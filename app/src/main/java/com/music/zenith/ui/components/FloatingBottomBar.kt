@@ -293,7 +293,7 @@ fun FloatingBottomBar(
                         scaleY = 1f - lag * STRETCH * SQUASH
                     }
                     .clip(pillShape)
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                    .background((PageChromeAccent.active ?: MaterialTheme.colorScheme.primary).copy(alpha = 0.14f)),
             )
         }
 
@@ -357,7 +357,7 @@ fun FloatingBottomBar(
                     tab = tab,
                     selected = index == selectedIndex,
                     glassSpec = glassSpec,
-                    selectedTint = MaterialTheme.colorScheme.primary,
+                    selectedTint = PageChromeAccent.active ?: MaterialTheme.colorScheme.primary,
                     unselectedTint = adaptiveTint.copy(alpha = 0.88f),
                     onClick = { onTabSelected(index) },
                     modifier = Modifier.weight(1f),
@@ -408,7 +408,7 @@ fun FloatingBottomBar(
                         tab = tab,
                         selected = index == selectedIndex,
                         glassSpec = glassSpec,
-                        selectedTint = MaterialTheme.colorScheme.primary,
+                        selectedTint = PageChromeAccent.active ?: MaterialTheme.colorScheme.primary,
                         unselectedTint = null,
                         maskLayer = true,
                         onClick = {},

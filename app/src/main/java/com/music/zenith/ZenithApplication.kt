@@ -155,7 +155,7 @@ class ZenithApplication : Application(), SingletonImageLoader.Factory, Configura
         Innertube.browseCacheDir = cacheDir.resolve("browse_cache")
         // Lirik yang sudah ketemu + jawaban lookup artis Apple, juga di disk.
         com.music.zenith.data.lyrics.LyricsDiskCache.dir = cacheDir.resolve("lyrics_cache")
-        com.music.zenith.data.canvas.AppleArtistArtRepository.init(cacheDir.resolve("apple_artist_art.json"))
+        com.music.zenith.data.canvas.AppleArtistArtRepository.init(cacheDir.resolve("apple_artist_art_v3.json"))
         // Before anything resolves a track: an addon with `checkValidLossless`
         // is gated on this, and the gate reads "no" until it has looked.
         com.music.zenith.playback.audio.LosslessOutput.init(this)

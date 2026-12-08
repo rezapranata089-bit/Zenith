@@ -706,8 +706,17 @@ class PlaybackService : MediaLibraryService() {
         scope.launch {
             val window = boundedContextWindow ?: return@launch
             if (snapshot.contextToken != boundedContextToken) return@launch
+            val extended = snapshot.songs.size > window.canonicalSize
             window.extendTo(snapshot.songs.size)
             boundedContextRequest?.let { BoundedContextRequests.publish(it, snapshot) }
+            val exoPlayer = player
+            if (extended && window.isShuffleEnabled && exoPlayer != null) {
+                if (ListenTogether.state.value.inParty || crossfade?.isTransitioning() == true) {
+                    boundedEditState = BoundedQueueEdits.requestRefresh(boundedEditState)
+                } else {
+                    replaceBoundedUpcoming(exoPlayer, window)
+                }
+            }
             player?.let(::saveBoundedContextSnapshot)
             scheduleBoundedContextTopUp()
         }
@@ -2045,6 +2054,11 @@ class PlaybackService : MediaLibraryService() {
             loopRegion = { item, durationMs, from, to, rate ->
                 item.localConfiguration?.uri?.let { uri ->
                     trackAnalyzer.loopRegion(item.mediaId, uri, durationMs / 1000.0, from, to, rate)
+                }
+            },
+            previewRegion = { item, durationMs, from, to, rate ->
+                item.localConfiguration?.uri?.let { uri ->
+                    trackAnalyzer.previewRegion(item.mediaId, uri, durationMs / 1000.0, from, to, rate)
                 }
             },
             syncedLines = ::loopMixLyrics,

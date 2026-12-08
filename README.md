@@ -21,6 +21,7 @@
 <a href="#features">Features</a> ·
 <a href="#whats-different-from-bitchord">What's different</a> ·
 <a href="#community">Community</a> ·
+<a href="#support">Support</a> ·
 <a href="#credits">Credits</a>
 </p>
 
@@ -151,6 +152,16 @@ Zenith is my personal fork of [BitChord](https://github.com/kushagrasinghx/BitCh
 ## Community
 
 Join the discussion, share feedback or ask for help on [r/ZenithMusic](https://www.reddit.com/r/ZenithMusic/s/gN6chb7onR). Bug reports and feature requests are still welcome as [GitHub issues](../../issues).
+
+---
+
+## Support
+
+Zenith is free and developed independently. If it is useful to you, your support helps cover the time and effort that go into maintaining and improving it. Thank you!
+
+<a href="https://ko-fi.com/zeuxxi"><img src="https://img.shields.io/badge/Support%20on-Ko--fi-ff4d6d?style=for-the-badge&amp;logo=ko-fi&amp;logoColor=white&amp;labelColor=0d1117" alt="Support on Ko-fi" /></a>
+<a href="https://www.paypal.com/ncp/payment/5SL3BAY8LEEB2"><img src="https://img.shields.io/badge/Support%20on-PayPal-ff4d6d?style=for-the-badge&amp;logo=paypal&amp;logoColor=white&amp;labelColor=0d1117" alt="Support on PayPal" /></a>
+<a href="https://saweria.co/Zeuxxi"><img src="https://img.shields.io/badge/Support%20on-Saweria-ff4d6d?style=for-the-badge&amp;labelColor=0d1117" alt="Support on Saweria" /></a>
 
 ---
 

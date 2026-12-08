@@ -670,6 +670,10 @@ object AppSettings {
 
     /** The CPU budget used by Beat This! and vocal analysis for Automix. */
     val automixPerformanceMode = MutableStateFlow(AutomixPerformanceMode.BALANCED)
+
+    /** Panjang dan gaya transisi Automix pilihan pendengar; AUTO menyerahkannya ke planner. */
+    val automixTransitionLength = MutableStateFlow(AutomixTransitionLength.AUTO)
+    val automixTransitionStyle = MutableStateFlow(AutomixTransitionStyle.AUTO)
     val skipSilence = MutableStateFlow(false)
 
     /** Requested PCM representation at the Android AudioTrack boundary. */
@@ -781,6 +785,30 @@ object AppSettings {
      * follows the global switch.
      */
     val spatialAudioByTrack = MutableStateFlow<Map<String, Boolean>>(emptyMap())
+
+    /** Titik mix keluar/masuk pilihan pendengar per lagu; lagu tanpa entri mengikuti Automix. */
+    val mixPointsByTrack = MutableStateFlow<Map<String, MixPoints>>(emptyMap())
+
+    /** Pengaturan transisi per pasangan lagu ("idKeluar>idMasuk"); pasangan tanpa entri mengikuti pengaturan global. */
+    val mixPairConfigs = MutableStateFlow<Map<String, MixPairConfig>>(emptyMap())
+
+    /** Id playlist (tanpa awalan "VL") yang dibuat sebagai Mix: hanya di sana pilihan transisi custom berlaku. */
+    val mixPlaylistIds = MutableStateFlow<Set<String>>(emptySet())
+
+    /** Pasangan lagu ("idKeluar>idMasuk") yang sedang diputar dari playlist Mix; hanya pasangan ini yang boleh diedit. */
+    val mixCustomizablePair = MutableStateFlow<String?>(null)
+
+    /** True selama editor transisi terbuka; controller hanya menyusun pratinjau transisi berikutnya saat itu. */
+    val mixEditorWanted = MutableStateFlow(false)
+
+    /** Transisi berikutnya yang sudah diletakkan untuk editor, atau null bila editor tertutup atau belum ada rencana. */
+    val mixPreview = MutableStateFlow<MixTransitionView?>(null)
+
+    /** Permintaan editor untuk memutar atau menghentikan pratinjau suara transisi; controller mengambilnya pada tick berikutnya. */
+    val mixPreviewRequest = MutableStateFlow<MixPreviewRequest?>(null)
+
+    /** True selama pratinjau suara transisi diputar. */
+    val mixPreviewPlaying = MutableStateFlow(false)
 
     /**
      * The app's own equaliser, master switch.
@@ -1122,6 +1150,9 @@ object AppSettings {
      * reason is one a listener has to agree with.
      */
     val legacyMeshGradient = MutableStateFlow(false)
+
+    /** Apple Music-style smooth, deeper artwork blur backdrop behind player controls. */
+    val appleMusicBlur = MutableStateFlow(false)
 
     /** Restores the expanded player to the surface the listener left open. */
     val lastPlayerScreen = MutableStateFlow(LastPlayerScreen.MAIN)
@@ -1592,6 +1623,7 @@ object AppSettings {
             .putBoolean(KEY_PROGRESSIVE_BLUR, false)
             .putBoolean(KEY_FROSTED_GLASS, lowRam)
             .putBoolean(KEY_LEGACY_MESH_GRADIENT, false)
+            .putBoolean(KEY_APPLE_MUSIC_BLUR, false)
             .putBoolean(KEY_LYRICS_BLUR, !lowRam)
             .putBoolean(KEY_LIQUID_FLOW, !lowRam)
             .putBoolean(KEY_LYRICS_SPARKLE, !lowRam)
@@ -1621,6 +1653,16 @@ object AppSettings {
                 prefs.getString(KEY_AUTOMIX_PERFORMANCE_MODE, null) ?: AutomixPerformanceMode.BALANCED.name,
             )
         }.getOrDefault(AutomixPerformanceMode.BALANCED)
+        automixTransitionLength.value = runCatching {
+            AutomixTransitionLength.valueOf(
+                prefs.getString(KEY_AUTOMIX_TRANSITION_LENGTH, null) ?: AutomixTransitionLength.AUTO.name,
+            )
+        }.getOrDefault(AutomixTransitionLength.AUTO)
+        automixTransitionStyle.value = runCatching {
+            AutomixTransitionStyle.valueOf(
+                prefs.getString(KEY_AUTOMIX_TRANSITION_STYLE, null) ?: AutomixTransitionStyle.AUTO.name,
+            )
+        }.getOrDefault(AutomixTransitionStyle.AUTO)
         skipSilence.value = prefs.getBoolean(KEY_SKIP_SILENCE, false)
         outputPcmMode.value = runCatching {
             OutputPcmMode.valueOf(
@@ -1641,6 +1683,9 @@ object AppSettings {
         youtubePremiumAudio.value = prefs.getBoolean(KEY_YOUTUBE_PREMIUM_AUDIO, false)
         spatialAudio.value = prefs.getBoolean(KEY_SPATIAL_AUDIO, false)
         spatialAudioByTrack.value = readSpatialAudioByTrack()
+        mixPointsByTrack.value = readMixPoints()
+        mixPairConfigs.value = readMixPairConfigs()
+        mixPlaylistIds.value = prefs.getStringSet(KEY_MIX_PLAYLIST_IDS, emptySet())?.toSet() ?: emptySet()
         equalizerEnabled.value = prefs.getBoolean(KEY_EQ_ENABLED, false)
         equalizerMode.value = runCatching {
             EqualizerMode.valueOf(prefs.getString(KEY_EQ_MODE, null) ?: EqualizerMode.DYNAMIC.name)
@@ -1799,6 +1844,7 @@ object AppSettings {
         canvasLiveBlurPanels.value = prefs.getBoolean(KEY_CANVAS_LIVE_BLUR_PANELS, false)
         canvasPanelDefaultBackdrop.value = prefs.getBoolean(KEY_CANVAS_PANEL_DEFAULT_BACKDROP, false)
         legacyMeshGradient.value = prefs.getBoolean(KEY_LEGACY_MESH_GRADIENT, false)
+        appleMusicBlur.value = prefs.getBoolean(KEY_APPLE_MUSIC_BLUR, false)
         lastPlayerScreen.value = runCatching {
             LastPlayerScreen.valueOf(
                 prefs.getString(KEY_LAST_PLAYER_SCREEN, null) ?: LastPlayerScreen.MAIN.name,
@@ -2053,6 +2099,16 @@ object AppSettings {
         prefs.edit().putString(KEY_AUTOMIX_PERFORMANCE_MODE, value.name).apply()
     }
 
+    fun setAutomixTransitionLength(value: AutomixTransitionLength) {
+        automixTransitionLength.value = value
+        prefs.edit().putString(KEY_AUTOMIX_TRANSITION_LENGTH, value.name).apply()
+    }
+
+    fun setAutomixTransitionStyle(value: AutomixTransitionStyle) {
+        automixTransitionStyle.value = value
+        prefs.edit().putString(KEY_AUTOMIX_TRANSITION_STYLE, value.name).apply()
+    }
+
     fun setSkipSilence(value: Boolean) {
         skipSilence.value = value
         prefs.edit().putBoolean(KEY_SKIP_SILENCE, value).apply()
@@ -2078,6 +2134,153 @@ object AppSettings {
     fun setSpatialAudio(value: Boolean) {
         spatialAudio.value = value
         prefs.edit().putBoolean(KEY_SPATIAL_AUDIO, value).apply()
+    }
+
+    /** Menyimpan titik mix keluar ([isOut]) atau masuk untuk [trackId]; [seconds] null menghapusnya. */
+    fun setMixPoint(trackId: String, isOut: Boolean, seconds: Double?) {
+        if (trackId.isBlank()) return
+        val valid = seconds?.takeIf { it.isFinite() && it > 0.0 }
+        val current = mixPointsByTrack.value[trackId] ?: MixPoints()
+        writeMixPoints(
+            trackId,
+            if (isOut) current.copy(outSeconds = valid) else current.copy(inSeconds = valid),
+        )
+    }
+
+    /** Menghapus kedua titik mix [trackId], kembali ke pilihan Automix. */
+    fun clearMixPoints(trackId: String) = writeMixPoints(trackId, null)
+
+    /** Menandai playlist [playlistId] sebagai Mix, sehingga edit transisi custom berlaku di dalamnya. */
+    fun addMixPlaylist(playlistId: String) {
+        val id = playlistId.removePrefix("VL")
+        if (id.isBlank()) return
+        val next = mixPlaylistIds.value + id
+        mixPlaylistIds.value = next
+        prefs.edit().putStringSet(KEY_MIX_PLAYLIST_IDS, next).apply()
+    }
+
+    /** Mencabut tanda Mix dari playlist [playlistId]. */
+    fun removeMixPlaylist(playlistId: String) {
+        val next = mixPlaylistIds.value - playlistId.removePrefix("VL")
+        mixPlaylistIds.value = next
+        prefs.edit().putStringSet(KEY_MIX_PLAYLIST_IDS, next).apply()
+    }
+
+    /** Menyimpan pengaturan transisi satu pasangan lagu; null atau semua kosong menghapusnya. */
+    fun setMixPairConfig(outId: String, inId: String, config: MixPairConfig?) {
+        if (outId.isBlank() || inId.isBlank()) return
+        val key = mixPairKey(outId, inId)
+        val next = LinkedHashMap(mixPairConfigs.value)
+        next.remove(key)
+        if (config != null && (
+                config.bars != null || config.style != null || config.fadeOut != null || config.fadeIn != null ||
+                    config.eqOut != null || config.eqIn != null || config.filterOut != null ||
+                    config.filterIn != null || config.effect != null
+                )
+        ) {
+            next[key] = config
+        }
+        while (next.size > MAX_MIX_PAIR_CONFIGS) next.remove(next.keys.first())
+        mixPairConfigs.value = next
+        val json = org.json.JSONObject()
+        next.forEach { (pair, value) ->
+            val entry = org.json.JSONObject()
+            value.bars?.let { entry.put("b", it) }
+            value.style?.let { entry.put("s", it.name) }
+            value.fadeOut?.let { entry.put("fo", curveToJson(it)) }
+            value.fadeIn?.let { entry.put("fi", curveToJson(it)) }
+            value.eqOut?.let { entry.put("eo", curveToJson(it)) }
+            value.eqIn?.let { entry.put("ei", curveToJson(it)) }
+            value.filterOut?.let { entry.put("lo", curveToJson(it)) }
+            value.filterIn?.let { entry.put("li", curveToJson(it)) }
+            value.effect?.let { entry.put("ec", curveToJson(it)) }
+            json.put(pair, entry)
+        }
+        prefs.edit().putString(KEY_MIX_PAIR_CONFIGS, json.toString()).apply()
+    }
+
+    private fun curveToJson(points: List<com.music.zenith.data.settings.MixCurvePoint>): org.json.JSONArray {
+        val array = org.json.JSONArray()
+        points.forEach { point ->
+            array.put(point.x.toDouble())
+            array.put(point.y.toDouble())
+        }
+        return array
+    }
+
+    private fun curveFromJson(array: org.json.JSONArray?): List<com.music.zenith.data.settings.MixCurvePoint>? {
+        if (array == null || array.length() < 4) return null
+        val points = ArrayList<com.music.zenith.data.settings.MixCurvePoint>()
+        var i = 0
+        while (i + 1 < array.length()) {
+            points.add(
+                com.music.zenith.data.settings.MixCurvePoint(
+                    array.getDouble(i).toFloat().coerceIn(0f, 1f),
+                    array.getDouble(i + 1).toFloat().coerceIn(0f, 1f),
+                ),
+            )
+            i += 2
+        }
+        return points.sortedBy { it.x }.takeIf { it.size >= 2 }
+    }
+
+    private fun readMixPairConfigs(): Map<String, MixPairConfig> {
+        val raw = prefs.getString(KEY_MIX_PAIR_CONFIGS, null) ?: return emptyMap()
+        return runCatching {
+            val json = org.json.JSONObject(raw)
+            val out = LinkedHashMap<String, MixPairConfig>()
+            json.keys().forEach { pair ->
+                val entry = json.getJSONObject(pair)
+                out[pair] = MixPairConfig(
+                    bars = if (entry.has("b")) entry.getInt("b") else null,
+                    style = if (entry.has("s")) {
+                        runCatching { AutomixTransitionStyle.valueOf(entry.getString("s")) }.getOrNull()
+                    } else {
+                        null
+                    },
+                    fadeOut = curveFromJson(entry.optJSONArray("fo")),
+                    fadeIn = curveFromJson(entry.optJSONArray("fi")),
+                    eqOut = curveFromJson(entry.optJSONArray("eo")),
+                    eqIn = curveFromJson(entry.optJSONArray("ei")),
+                    filterOut = curveFromJson(entry.optJSONArray("lo")),
+                    filterIn = curveFromJson(entry.optJSONArray("li")),
+                    effect = curveFromJson(entry.optJSONArray("ec")),
+                )
+            }
+            out as Map<String, MixPairConfig>
+        }.getOrDefault(emptyMap())
+    }
+
+    private fun writeMixPoints(trackId: String, value: MixPoints?) {
+        val next = LinkedHashMap(mixPointsByTrack.value)
+        next.remove(trackId)
+        if (value != null && (value.outSeconds != null || value.inSeconds != null)) next[trackId] = value
+        while (next.size > MAX_MIX_POINT_TRACKS) next.remove(next.keys.first())
+        mixPointsByTrack.value = next
+        val json = org.json.JSONObject()
+        next.forEach { (id, points) ->
+            val entry = org.json.JSONObject()
+            points.outSeconds?.let { entry.put("o", it) }
+            points.inSeconds?.let { entry.put("i", it) }
+            json.put(id, entry)
+        }
+        prefs.edit().putString(KEY_MIX_POINTS_BY_TRACK, json.toString()).apply()
+    }
+
+    private fun readMixPoints(): Map<String, MixPoints> {
+        val raw = prefs.getString(KEY_MIX_POINTS_BY_TRACK, null) ?: return emptyMap()
+        return runCatching {
+            val json = org.json.JSONObject(raw)
+            val out = LinkedHashMap<String, MixPoints>()
+            json.keys().forEach { id ->
+                val entry = json.getJSONObject(id)
+                out[id] = MixPoints(
+                    outSeconds = if (entry.has("o")) entry.getDouble("o") else null,
+                    inSeconds = if (entry.has("i")) entry.getDouble("i") else null,
+                )
+            }
+            out as Map<String, MixPoints>
+        }.getOrDefault(emptyMap())
     }
 
     /** Spatial audio for [trackId]: its own saved choice, else the global switch. */
@@ -3031,6 +3234,11 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_LEGACY_MESH_GRADIENT, value).apply()
     }
 
+    fun setAppleMusicBlur(value: Boolean) {
+        appleMusicBlur.value = value
+        prefs.edit().putBoolean(KEY_APPLE_MUSIC_BLUR, value).apply()
+    }
+
     fun setLastPlayerScreen(value: LastPlayerScreen) {
         if (lastPlayerScreen.value == value) return
         lastPlayerScreen.value = value
@@ -3640,6 +3848,8 @@ object AppSettings {
     private const val KEY_CROSSFADE_ON_SKIP = "crossfade_on_skip"
     private const val KEY_SMART_FADE = "smart_fade_enabled"
     private const val KEY_AUTOMIX_PERFORMANCE_MODE = "automix_performance_mode"
+    private const val KEY_AUTOMIX_TRANSITION_LENGTH = "automix_transition_length"
+    private const val KEY_AUTOMIX_TRANSITION_STYLE = "automix_transition_style"
     private const val KEY_SKIP_SILENCE = "skip_silence"
     private const val KEY_OUTPUT_PCM_MODE = "output_pcm_mode"
     private const val KEY_PREFER_USB_DAC = "prefer_usb_dac"
@@ -3654,6 +3864,11 @@ object AppSettings {
     private const val KEY_SPATIAL_AUDIO = "spatial_audio"
     private const val KEY_SPATIAL_AUDIO_BY_TRACK = "spatial_audio_by_track"
     private const val MAX_SPATIAL_TRACKS = 5000
+    private const val KEY_MIX_POINTS_BY_TRACK = "mix_points_by_track"
+    private const val MAX_MIX_POINT_TRACKS = 2000
+    private const val KEY_MIX_PAIR_CONFIGS = "mix_pair_configs"
+    private const val KEY_MIX_PLAYLIST_IDS = "mix_playlist_ids"
+    private const val MAX_MIX_PAIR_CONFIGS = 2000
     private const val KEY_EQ_ENABLED = "equalizer_enabled"
     private const val KEY_EQ_MODE = "equalizer_mode"
     private const val KEY_EQ_TONE_X = "equalizer_tone_x"
@@ -3777,6 +3992,7 @@ object AppSettings {
     private const val KEY_CANVAS_LIVE_BLUR_PANELS = "canvas_live_blur_panels"
     private const val KEY_CANVAS_PANEL_DEFAULT_BACKDROP = "canvas_panel_default_backdrop"
     private const val KEY_LEGACY_MESH_GRADIENT = "legacy_mesh_gradient"
+    private const val KEY_APPLE_MUSIC_BLUR = "apple_music_blur"
     private const val KEY_LAST_PLAYER_SCREEN = "last_player_screen"
     private const val KEY_SYNCED_LYRICS = "synced_lyrics"
     private const val KEY_LYRIC_STRIP = "lyric_strip"

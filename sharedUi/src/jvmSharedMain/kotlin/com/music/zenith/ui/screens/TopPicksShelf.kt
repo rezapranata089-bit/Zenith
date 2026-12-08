@@ -280,6 +280,7 @@ private fun topPickLabel(pick: TopPick): String = when (pick.kind) {
     TopPickKind.DISCOVERY_STATION -> stringResource(Res.string.top_pick_label_discover)
     TopPickKind.MOST_PLAYED -> stringResource(Res.string.top_pick_label_most_played)
     TopPickKind.MADE_FOR_YOU_MIX -> stringResource(Res.string.top_pick_label_mix)
+    TopPickKind.REPLAY_YEAR -> stringResource(Res.string.top_pick_label_replay)
 }
 
 /** What a card says: the small coloured line, the title, and an optional line under it. */
@@ -339,6 +340,11 @@ private fun cardText(pick: TopPick, listenerName: String?): CardText {
         TopPickKind.MADE_FOR_YOU_MIX -> CardText(
             eyebrow = "",
             title = pick.title,
+            subtitle = pick.subtitle,
+        )
+        TopPickKind.REPLAY_YEAR -> CardText(
+            eyebrow = stringResource(Res.string.top_pick_replay_tagline),
+            title = "Replay \u2019" + (pick.year % 100).toString().padStart(2, '0'),
             subtitle = pick.subtitle,
         )
         TopPickKind.MOST_PLAYED -> CardText(
@@ -479,6 +485,11 @@ private fun TopPickCard(
                 // Teksnya digambar MixCoverOverlay di bawah; tanpa glow dan band gelap.
                 branded = false
             }
+            TopPickKind.REPLAY_YEAR -> {
+                ReplayYearArt(pick.year, Modifier.fillMaxSize())
+                eyebrowColor = Color.White
+                branded = false
+            }
             TopPickKind.DISCOVERY_STATION -> {
                 DiscoveryStationArt(Modifier.fillMaxSize())
                 eyebrowColor = Color(0xFFCDBDFF)
@@ -574,6 +585,11 @@ private fun TopPickCard(
                     .fillMaxSize()
                     .hideDuringCoverFlight(coverToken)
                     .revealAfterCoverLanding(coverToken),
+            )
+        } else if (pick.kind == TopPickKind.REPLAY_YEAR) {
+            ReplayYearOverlay(
+                text = text,
+                modifier = Modifier.fillMaxSize().hideDuringCoverFlight(coverToken),
             )
         } else if (pick.kind == TopPickKind.MOST_PLAYED) {
             MostPlayedRecapOverlay(
@@ -865,6 +881,120 @@ private fun MostPlayedRecapOverlay(text: CardText, modifier: Modifier) {
                     text = text.subtitle,
                     style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 17.sp),
                     color = Color.White.copy(alpha = 0.92f),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+private val ReplayPalette = listOf(
+    Color(0xFFFF2D55),
+    Color(0xFF2A0B3F),
+    Color(0xFF7B1250),
+    Color(0xFFFF8A1F),
+    Color(0xFF6B3BFF),
+)
+
+/** Replay card cover: the app's AGSL fluid shader on a dark base, mesh gradient where there is none. */
+@Composable
+private fun ReplayYearArt(year: Int, modifier: Modifier = Modifier) {
+    val background = LocalMixCoverBackground.current
+    val motion = LocalArtworkMotion.current
+    val seed = remember(year) { mixSeed("Replay $year") }
+    Box(modifier.background(Color(0xFF0B0510))) {
+        if (background != null) {
+            background(ReplayPalette, motion, seed, Modifier.fillMaxSize())
+        } else {
+            com.music.zenith.ui.player.MeshGradientBackground(
+                palette = remember { com.music.zenith.ui.player.MeshPalette(ReplayPalette.take(4)) },
+                modifier = Modifier.fillMaxSize(),
+                trackKey = "replay-$year",
+                blurRadius = 32.dp,
+            )
+        }
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color.Black.copy(alpha = 0.25f),
+                        0.5f to Color.Transparent,
+                        1f to Color.Black.copy(alpha = 0.45f),
+                    ),
+                ),
+        )
+    }
+}
+
+/** "Replay" large over "'26", the tagline and top artists at the foot, as on Apple Music. */
+@Composable
+private fun ReplayYearOverlay(text: CardText, modifier: Modifier) {
+    val name = remember(text.title) { text.title.substringBefore(' ') }
+    val tail = remember(text.title) { text.title.substringAfter(' ', "") }
+    val style = MaterialTheme.typography.headlineMedium.copy(
+        fontSize = 40.sp,
+        lineHeight = 42.sp,
+        letterSpacing = (-0.8).sp,
+        shadow = Shadow(Color(0x45000000), Offset(0f, 2f), 12f),
+    )
+    Box(modifier) {
+        Wordmark(
+            logoHeight = 14.dp,
+            fontSize = 16.sp,
+            color = Color.White,
+            gap = 2.dp,
+            modifier = Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 12.dp),
+        )
+        Column(
+            Modifier.align(Alignment.Center).padding(horizontal = 18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                text = name,
+                color = Color.White,
+                style = style.copy(fontWeight = FontWeight.Bold),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                maxLines = 1,
+            )
+            if (tail.isNotEmpty()) {
+                Text(
+                    text = tail,
+                    color = Color.White.copy(alpha = 0.92f),
+                    style = style.copy(fontWeight = FontWeight.Normal),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    maxLines = 1,
+                )
+            }
+        }
+        Column(
+            Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .padding(start = 18.dp, end = 18.dp, bottom = 16.dp),
+        ) {
+            Text(
+                text = text.eyebrow,
+                color = Color.White.copy(alpha = 0.92f),
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontSize = 13.sp,
+                    lineHeight = 16.sp,
+                    fontWeight = FontWeight.Medium,
+                    shadow = Shadow(Color(0x40000000), Offset(0f, 1f), 6f),
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (text.subtitle.isNotBlank()) {
+                Text(
+                    text = text.subtitle,
+                    color = Color.White.copy(alpha = 0.88f),
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = 13.sp,
+                        lineHeight = 16.sp,
+                        shadow = Shadow(Color(0x40000000), Offset(0f, 1f), 6f),
+                    ),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )

@@ -400,6 +400,13 @@ internal class ArtworkDissolve(first: PlayerArtwork) {
     /** Blur backdrop yang sedang tampil; diisi layar tiap komposisi, dibaca saat [retarget]. */
     var shownBlur: ImageBitmap? = null
 
+    /** Blur cover diam dari lagu yang sedang tampil (bukan dari frame klip); diisi layar. */
+    var shownStillBlur: ImageBitmap? = null
+
+    /** Blur frame klip lama yang memudar bersama klipnya saat mix mulai dari klip. */
+    var heldClipBlur by mutableStateOf<ImageBitmap?>(null)
+        private set
+
     /** Blur backdrop dari cover yang sedang dipudarkan; ditahan selama [outgoing] ada. */
     var heldBlur by mutableStateOf<ImageBitmap?>(null)
         private set
@@ -434,12 +441,26 @@ internal class ArtworkDissolve(first: PlayerArtwork) {
             held = visible
             outgoing = visible
             progress = 0f
-            if (visible !== inFlight) heldBlur = shownBlur
+            if (visible !== inFlight) {
+                // Mix mulai saat klip masih tampil: blur dari frame klip memudar bersama
+                // klip, lalu yang bertahan adalah blur cover diamnya (sama dengan yang
+                // terlihat di sleeve), baru melebur ke blur lagu tujuan.
+                val still = shownStillBlur
+                val live = shownBlur
+                if (fromClip && still != null && live != null && still !== live) {
+                    heldClipBlur = live
+                    heldBlur = still
+                } else {
+                    heldClipBlur = null
+                    heldBlur = live
+                }
+            }
         } else if (holdOld && !framed && next.url != null && onScreen.url != null) {
             held = onScreen
             outgoing = null
             progress = 1f
             heldBlur = null
+            heldClipBlur = null
             cutHold = true
         } else {
             cutHold = false
@@ -448,6 +469,7 @@ internal class ArtworkDissolve(first: PlayerArtwork) {
             progress = 1f
             frame = null
             heldBlur = null
+            heldClipBlur = null
         }
     }
 
@@ -459,6 +481,7 @@ internal class ArtworkDissolve(first: PlayerArtwork) {
         held = current
         frame = null
         heldBlur = null
+        heldClipBlur = null
     }
 
     /** Simpan frame clip yang tampil sebelum skip; null membersihkan sisa sebelumnya. */

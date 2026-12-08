@@ -1155,6 +1155,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         privacy: PlaylistPrivacy,
         song: Song? = null,
         cover: android.net.Uri? = null,
+        mix: Boolean = false,
         onCreated: ((UserPlaylist) -> Unit)? = null,
     ) {
         if (!requireSignIn()) return
@@ -1166,6 +1167,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 videoIds = listOfNotNull(song?.videoId),
             ).fold(
                 onSuccess = { playlistId ->
+                    if (mix) com.music.zenith.data.settings.AppSettings.addMixPlaylist(playlistId)
                     // Nothing to look up for a playlist this account has just
                     // made: it is the owner by construction, so its card is
                     // editable the moment it appears rather than one request
