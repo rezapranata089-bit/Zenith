@@ -1005,7 +1005,7 @@ private class SeamAlignedBlurPainter(
     private val image: ImageBitmap,
     private val seam: () -> Float,
     private val highQuality: Boolean = false,
-    private val edgeRamp: Boolean = highQuality,
+    private val edgeRamp: Boolean = false,
 ) : androidx.compose.ui.graphics.painter.Painter() {
     private val bottomEdgeColor: Color by lazy {
         if (!edgeRamp) Color.Transparent else sampleBottomEdgeColor(image)
