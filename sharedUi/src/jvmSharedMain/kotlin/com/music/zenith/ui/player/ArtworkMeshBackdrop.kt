@@ -1097,23 +1097,7 @@ private class SeamAlignedBlurPainter(
                 dstSize = IntSize(w.roundToInt(), (h - seamY).roundToInt().coerceAtLeast(1)),
                 filterQuality = FilterQuality.Low,
             )
-            // Mirror: the blurred cover is reflected across the seam, so the area
-            // below it continues the picture instead of a stretched colour band.
-            // Still the same live-blurred bitmap, so it follows the clip.
-            val mirrorH = minOf(h - seamY, coverH)
-            val mirrorSrcH = (mirrorH / scale).roundToInt().coerceIn(1, srcH)
-            clipRect(top = seamY) {
-                withTransform({ scale(1f, -1f, Offset(0f, seamY)) }) {
-                    drawImage(
-                        image = image,
-                        srcOffset = IntOffset(srcX, srcY + srcH - mirrorSrcH),
-                        srcSize = IntSize(srcW, mirrorSrcH),
-                        dstOffset = IntOffset(0, (seamY - mirrorH).roundToInt()),
-                        dstSize = IntSize(w.roundToInt(), mirrorH.roundToInt().coerceAtLeast(1)),
-                        filterQuality = FilterQuality.Low,
-                    )
-                }
-            }
+            // Mirror dihapus: area di bawah seam hanya memakai warna baris terakhir cover.
         }
     }
 }
