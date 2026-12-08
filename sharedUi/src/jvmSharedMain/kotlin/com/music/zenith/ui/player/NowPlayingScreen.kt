@@ -5543,9 +5543,17 @@ fun NowPlayingScreen(
                                             // sleeve di sini membuat dua pudar bertumpuk (cover lebih
                                             // gelap di area lingkaran), jadi hanya dipakai saat diam.
                                             if (!docking()) {
+                                                // Complement of the blur extension's alpha (1 - 1.5p) so the
+                                                // sleeve and the extension cross-fade without a dip or a flat band.
+                                                val arcShown = if (liveCanvasPanels) {
+                                                    shown
+                                                } else {
+                                                    (shown * (1f - 1.5f * p()).coerceIn(0f, 1f) /
+                                                        (1f - p()).coerceAtLeast(0.001f)).coerceIn(0f, 1f)
+                                                }
                                                 drawAppleArcMask(
                                                     endY = dockCoverHeight(size.width, size.height),
-                                                    shown = shown,
+                                                    shown = arcShown,
                                                 )
                                             }
                                         } else {
