@@ -2658,7 +2658,9 @@ fun NowPlayingScreen(
     // Wash memudar halus dari p = 0.5 ke 1 saat membuka lirik/antrean (dan sebaliknya),
     // bukan dibuang seketika di p = 0.5, supaya background tidak loncat.
     val currentWashPanelAlpha = rememberUpdatedState<() -> Float>({
-        if (appleDock && canvas != null && canvas.source != CanvasSource.SPOTIFY && !liveCanvasPanels) {
+        if (!CanvasFadeTuning.layerOn(CanvasFadeTuning.layerWash)) {
+            0f
+        } else if (appleDock && canvas != null && canvas.source != CanvasSource.SPOTIFY && !liveCanvasPanels) {
             AppleCanvasFade.wash(p())
         } else {
             1f
@@ -2968,7 +2970,9 @@ fun NowPlayingScreen(
                         val portalScale = dockFrame.portalScale
                         scale(portalScale, portalScale, pivot = Offset.Zero) { drawLayer(sleeveLayer) }
                     }
-                    if (appleCanvasHero) drawLayer(extensionLayer)
+                    if (appleCanvasHero && CanvasFadeTuning.layerOn(CanvasFadeTuning.layerExtension)) {
+                        drawLayer(extensionLayer)
+                    }
                 }
                 // The title and menu stand above the artwork, whose dissolving
                 // foot would otherwise wash them out.
@@ -3733,7 +3737,9 @@ fun NowPlayingScreen(
                             .drawWithContent {
                                 extensionLayer.record { this@drawWithContent.drawContent() }
                                 // Selagi docking, portal player menggambarnya di atas sleeveLayer.
-                                if (!docking()) drawLayer(extensionLayer)
+                                if (!docking() && CanvasFadeTuning.layerOn(CanvasFadeTuning.layerExtension)) {
+                                    drawLayer(extensionLayer)
+                                }
                             }
                             .graphicsLayer {
                                 // Memudar habis bersama hilangnya video (p = 0.5) agar tidak bertabrakan
@@ -4009,7 +4015,8 @@ fun NowPlayingScreen(
                             //
                             // Out of sight altogether while its still stands in for it.
                             presentationAlpha = {
-                                if (stillTakesOver() ||
+                                if (!CanvasFadeTuning.layerOn(CanvasFadeTuning.layerVideo) ||
+                                    stillTakesOver() ||
                                     (dockMoving && !clipFullscreen && !(liveCanvasPanels && (lyricsOpen || queueOpen)))
                                 ) 0f
                                 else (
@@ -5578,7 +5585,7 @@ fun NowPlayingScreen(
                                             // sleeve, sama seperti di atas klip saat diam. Pudar busur
                                             // sleeve di sini membuat dua pudar bertumpuk (cover lebih
                                             // gelap di area lingkaran), jadi hanya dipakai saat diam.
-                                            if (!docking()) {
+                                            if (!docking() && CanvasFadeTuning.layerOn(CanvasFadeTuning.layerSleeveArc)) {
                                                 // Complement of the blur extension's alpha (1 - 1.5p) so the
                                                 // sleeve and the extension cross-fade without a dip or a flat band.
                                                 val arcShown = if (liveCanvasPanels) {

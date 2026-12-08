@@ -84,6 +84,16 @@ object CanvasFadeTuning {
      */
     val keepPlayingWhileDocking = mutableStateOf(false)
 
+    /** Saklar lapisan area bawah cover (klip Apple). Hanya berlaku saat mode debug aktif. */
+    val layerVideo = mutableStateOf(true)
+    val layerExtension = mutableStateOf(true)
+    val layerSleeveArc = mutableStateOf(true)
+    val layerWash = mutableStateOf(true)
+
+    /** Lapisan tampil kecuali dimatikan lewat panel debug. */
+    fun layerOn(layer: androidx.compose.runtime.MutableState<Boolean>): Boolean =
+        !unlocked.value || layer.value
+
     /** Klip dijeda selama player bergerak? Hanya bisa dimatikan lewat panel debug saat mode debug aktif. */
     fun pausesWhileDocking(): Boolean = !(unlocked.value && keepPlayingWhileDocking.value)
 
@@ -92,6 +102,10 @@ object CanvasFadeTuning {
         unlocked.value = false
         panelOpen.value = false
         keepPlayingWhileDocking.value = false
+        layerVideo.value = true
+        layerExtension.value = true
+        layerSleeveArc.value = true
+        layerWash.value = true
         ControlLayoutTuning.clearOverrides()
     }
 
@@ -892,6 +906,11 @@ private fun CanvasTab(canvasActive: Boolean, onClearCanvas: () -> Unit) {
     }
     val keepPlaying = CanvasFadeTuning.keepPlayingWhileDocking
     SwitchRow("Klip tetap jalan saat player bergerak (logika lama)", keepPlaying.value) { keepPlaying.value = it }
+    Caption("Lapisan area bawah cover: matikan satu per satu lalu drag ke lirik")
+    SwitchRow("Video klip", CanvasFadeTuning.layerVideo.value) { CanvasFadeTuning.layerVideo.value = it }
+    SwitchRow("Sambungan blur (di atas video)", CanvasFadeTuning.layerExtension.value) { CanvasFadeTuning.layerExtension.value = it }
+    SwitchRow("Busur pudar sleeve", CanvasFadeTuning.layerSleeveArc.value) { CanvasFadeTuning.layerSleeveArc.value = it }
+    SwitchRow("Wash backdrop", CanvasFadeTuning.layerWash.value) { CanvasFadeTuning.layerWash.value = it }
     TunerRow("Tinggi (batas blur)", height.floatValue, 0f..2.0f, 0.01f) { height.floatValue = it }
     TunerRow("Geser Y (dp, + turun)", offset.floatValue, -200f..400f, 1f) { offset.floatValue = it }
     TunerRow("Lekuk V (sisi)", curve.floatValue, 0f..3.0f, 0.01f) { curve.floatValue = it }
