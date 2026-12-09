@@ -354,6 +354,13 @@ private const val APPLE_MOTION_BLEND_MS = 45f
  */
 private const val APPLE_EXTENSION_SWITCH_MS = 1_200
 
+/**
+ * Jeda sebelum sambungan blur mulai memudar setelah lagu berganti dan canvas-nya sementara null.
+ * Canvas lagu baru biasanya datang dari cache dalam beberapa frame; selama jeda itu sambungan
+ * tetap tampil, jadi tidak hilang lalu muncul lagi saat next/prev manual.
+ */
+private const val APPLE_EXTENSION_LEAVE_GRACE_MS = 700L
+
 /** Legacy mesh only tints the cover edge off the clip: a slow readback is enough. */
 private const val LEGACY_MESH_EDGE_REFRESH_MS = 480L
 
@@ -2602,6 +2609,9 @@ fun NowPlayingScreen(
     LaunchedEffect(extensionLeaving.value) {
         if (!extensionLeaving.value) return@LaunchedEffect
         try {
+            // Canvas lagu baru bisa tiba sesaat lagi; kalau ya, efek ini dibatalkan
+            // (extensionLeaving jadi false) dan sambungan tidak sempat memudar.
+            delay(APPLE_EXTENSION_LEAVE_GRACE_MS)
             animate(
                 initialValue = extensionLeaveAlpha.floatValue,
                 targetValue = 0f,
@@ -3819,8 +3829,12 @@ fun NowPlayingScreen(
                                 // Selagi memudar (lagu tanpa canvas) tinggi terakhir klip ditahan,
                                 // supaya sambungan tidak melompat naik sebelum hilang.
                                 if (appleCanvasHero) extensionBaseHold[0] = liveBaseHeight
+                                // Tanpa canvas, tinggi tahanan tidak boleh melebihi tepi bawah cover yang
+                                // sedang tampil (frame tahanan mengerut ke banner saat skip), supaya
+                                // sambungan tetap menempel di cover dan tepinya tidak tajam.
                                 val baseHeight =
                                     if (appleCanvasHero || extensionBaseHold[0] <= 0f) liveBaseHeight
+                                    else if (heroHeight > 0.dp) minOf(extensionBaseHold[0], stillBaseHeight)
                                     else extensionBaseHold[0]
                                 // Klip hero tumbuh ke layar penuh mengikuti p() (growBox), jadi
                                 // sambungan blur ikut turun bersama tepi bawah klip, bukan diam
