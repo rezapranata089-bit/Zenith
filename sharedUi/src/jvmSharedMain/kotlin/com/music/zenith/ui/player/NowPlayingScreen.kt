@@ -12,7 +12,6 @@ import com.music.zenith.sharedui.resources.*
 
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.toPixelMap
 import com.music.zenith.ui.components.TrackTextSwitch
 import com.music.zenith.ui.components.VideoThumbnails
 import androidx.compose.animation.AnimatedVisibility
@@ -61,7 +60,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -744,9 +742,6 @@ private object AppleCanvasFade {
 /** Percobaan ambil frame terakhir klip saat panel dibuka (satu per frame) sebelum menyerah. */
 private const val PANEL_FRAME_GRAB_ATTEMPTS = 8
 private const val CANVAS_PANEL_DIM = 0.35f
-
-/** How far the static card cover trails the panel's progress while docking; 1 = in step, higher = more gap. */
-private const val DOCK_CARD_LAG = 1.0f
 
 /** Share of the dock travel after which a music video's picture fades in over the flying still. */
 private const val VIDEO_HANDOFF_FROM = 0.88f

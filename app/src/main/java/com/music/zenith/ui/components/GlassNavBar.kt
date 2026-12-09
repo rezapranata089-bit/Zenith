@@ -65,7 +65,6 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
 import com.music.zenith.data.model.artworkAt
-import com.music.zenith.playback.MusicOnlyPlayback
 import com.music.zenith.ui.components.floatingtabbar.FloatingTabBar
 import com.music.zenith.ui.components.floatingtabbar.FloatingTabBarDefaults
 import com.music.zenith.ui.components.floatingtabbar.FloatingTabBarScrollConnection

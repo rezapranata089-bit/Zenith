@@ -982,7 +982,6 @@
         <item quantity="other">%1$d minutes</item>
     </plurals>
     <string name="biggest_day_note">Your biggest day was %1$s with %2$s of listening.</string>
-    <string name="close_replay">Close Replay</string>
     <string name="replay_brand">Zenith Replay</string>
     <string name="replay_story_intro_a">Your year\n</string>
     <string name="replay_story_intro_b">in music.</string>
@@ -1014,7 +1013,6 @@
     <string name="replay_stat_per_day">Per day</string>
     <string name="replay_stat_busiest">Busiest day</string>
     <string name="replay_kicker_top_artist">Your top artist</string>
-    <string name="replay_kicker_personality">Your music personality</string>
     <string name="replay_share_of_listening">%1$d%% of everything you played</string>
     <string name="replay_persona_night_title">The Night Explorer</string>
     <string name="replay_persona_night_desc">Your best listening happens after dark, when the world goes quiet and the music gets louder.</string>
@@ -1033,7 +1031,6 @@
     <string name="replay_stat_plays">Plays</string>
     <string name="replay_stat_songs">Songs</string>
     <string name="replay_stat_artists">Artists</string>
-    <string name="replay_stat_albums">Albums</string>
     <string name="replay_stat_night">After dark</string>
     <string name="replay_stat_repeat">Plays / song</string>
     <string name="couldnt_draw_picture">Could not create the picture</string>
@@ -1185,7 +1182,6 @@
         <item quantity="other">%1$d months of listening</item>
     </plurals>
     <string name="no_local_albums">Nothing here belongs to an album or playlist yet. Download a complete album or playlist and it will appear here.</string>
-    <string name="play_your_replay">Play your Replay</string>
     <string name="replay_minutes_amount">%1$s minutes</string>
     <string name="replay_head_since">You\'ve listened for over %1$s since %2$s.</string>
     <string name="replay_head_in">You\'ve listened for over %1$s in %2$s.</string>
@@ -1196,10 +1192,6 @@
     <string name="counted_on_device_with_zenith">Counted on this device with Zenith</string>
     <string name="this_month">This month</string>
     <string name="replay_this_week">This week</string>
-    <string name="replay_period_weekly">Weekly</string>
-    <string name="replay_period_monthly">Monthly</string>
-    <string name="replay_period_yearly">Yearly</string>
-    <string name="replay_period_lifetime">Lifetime</string>
     <string name="this_year">This year</string>
     <string name="all_time">All time</string>
     <string name="replay_preparing_audio">Preparing your Replay…</string>

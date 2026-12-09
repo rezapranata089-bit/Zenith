@@ -40,7 +40,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -87,10 +86,8 @@ import coil3.compose.AsyncImage
 import com.music.zenith.data.settings.AppSettings
 import com.music.zenith.R
 import com.music.zenith.data.stats.ReplayPeriod
-import com.music.zenith.ui.theme.AccentRed
 import com.music.zenith.ui.components.GLASS_JELLY_PRESS
 import com.music.zenith.ui.components.GLASS_JELLY_PRESS_WIDE
-import com.music.zenith.ui.components.IosMenuRow
 import com.music.zenith.ui.components.IosMenuScrollEnvironment
 import com.music.zenith.ui.components.PAGE_GUTTER
 import com.music.zenith.ui.components.backdrop.Backdrop
@@ -101,7 +98,6 @@ import com.music.zenith.ui.components.iosMenuJelly
 import com.music.zenith.ui.components.iosMenuTouchHost
 import com.music.zenith.ui.components.isGlassSupported
 import com.music.zenith.ui.components.LocalLiquidGlassEnabled
-import com.music.zenith.ui.components.liquidGlass
 import com.music.zenith.ui.components.liquidGlassRim
 import com.music.zenith.ui.components.menuBackdropFrost
 import com.music.zenith.ui.components.rememberJellyMenuTouch

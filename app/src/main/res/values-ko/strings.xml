@@ -872,7 +872,6 @@
         <item quantity="other">%1$d분</item>
     </plurals>
     <string name="biggest_day_note">가장 많이 들은 날: %1$s (%2$s 청취)</string>
-    <string name="close_replay">Replay 닫기</string>
     <string name="couldnt_draw_picture">이미지를 만들 수 없어요</string>
     <string name="default_replay_holder">Zenith 리스너</string>
     <string name="different_albums">다양한 앨범</string>
@@ -1013,7 +1012,6 @@
         <item quantity="other">%1$d개월 분량의 청취 기록</item>
     </plurals>
     <string name="no_local_albums">아직 앨범이나 플레이리스트에 속한 항목이 없어요. 앨범이나 플레이리스트 전체를 다운로드하면 여기에 표시돼요.</string>
-    <string name="play_your_replay">Replay 재생</string>
     <string name="replay_minutes_amount">%1$s분</string>
     <string name="replay_head_since">%2$s부터 %1$s 넘게 들었어요.</string>
     <string name="replay_head_in">%2$s에 %1$s 넘게 들었어요.</string>
@@ -1024,10 +1022,6 @@
     <string name="counted_on_device_with_zenith">Zenith로 이 기기에서 집계했어요</string>
     <string name="this_month">이번 달</string>
     <string name="replay_this_week">이번 주</string>
-    <string name="replay_period_weekly">주간</string>
-    <string name="replay_period_monthly">월간</string>
-    <string name="replay_period_yearly">연간</string>
-    <string name="replay_period_lifetime">전체</string>
     <string name="this_year">올해</string>
     <string name="all_time">전체 기간</string>
     <string name="replay_preparing_audio">리플레이 준비 중…</string>

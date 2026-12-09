@@ -61,7 +61,6 @@ import com.music.zenith.data.model.artworkAt
 import com.music.zenith.ui.components.ExplicitSongTitle
 import com.music.zenith.ui.components.FadingLine
 import com.music.zenith.ui.components.TrackTextSwitch
-import com.music.zenith.ui.components.LocalLiquidGlassEnabled
 import com.music.zenith.ui.components.MiniPlayerNextButton
 import com.music.zenith.ui.components.MiniPlayerPlayPauseButton
 import com.music.zenith.ui.components.glassContentColor
@@ -90,9 +89,6 @@ private const val PANEL_FILL_UNTIL_DARK = 0.06f
 
 /** Sisa jarak buka tempat rim terus memudar setelah fill polos menggantikan glass, supaya tidak terpotong. */
 private const val PANEL_RIM_FADE_SPAN = 0.4f
-
-/** What the panel is filled with where the liquid glass is off. */
-private val PanelFallbackFill = Color(0xFF151517)
 
 private val MINI_ART_CORNER = 5.7.dp
 
