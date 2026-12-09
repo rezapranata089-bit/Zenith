@@ -6813,6 +6813,7 @@ class PlaybackService : MediaLibraryService() {
         // So whatever read-ahead writes for these can be named in the Cached
         // songs folder; its own requests carry nothing but an id.
         AudioCache.noteSongs(upcomingSongs)
+        prefetchNextCanvas(upcomingSongs.firstOrNull())
         val request = upcomingSongs.map { it.videoId }
         if (request == preferredPrefetchRequest) return
         preferredPrefetchRequest = request
@@ -6832,6 +6833,32 @@ class PlaybackService : MediaLibraryService() {
         }
 
         warm(upcomingSongs)
+    }
+
+    private var nextCanvasJob: Job? = null
+    private var nextCanvasFor: String? = null
+
+    /**
+     * Apple Music membawa URL video dan preview frame di metadata lagu, jadi lagu berikutnya
+     * langsung menampilkan videonya. Di sini canvas dicari lewat provider, jadi pencarian
+     * lagu berikutnya dijalankan selagi lagu sekarang diputar. Saat lagu berganti,
+     * CanvasRepository.cached() sudah menjawab dan klip langsung dimuat, bukan cover statis dulu.
+     */
+    private fun prefetchNextCanvas(song: Song?) {
+        if (song == null || song.videoId == nextCanvasFor) return
+        if (!AppSettings.animatedCanvas.value) return
+        if (AppSettings.meteredConnection.value == true && !AppSettings.canvasOverCellular.value) return
+        nextCanvasFor = song.videoId
+        nextCanvasJob?.cancel()
+        nextCanvasJob = scope.launch {
+            try {
+                CanvasRepository.canvasFor(song)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Dekorasi saja: tidak ketemu itu jawaban yang normal.
+            }
+        }
     }
 
     /** Audio-version lookups running for the music-only setting, by video id. */
