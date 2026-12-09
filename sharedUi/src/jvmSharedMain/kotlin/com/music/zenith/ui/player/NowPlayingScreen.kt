@@ -2626,9 +2626,7 @@ fun NowPlayingScreen(
     // Lagu berklip: wash L0.a (strip 1/8 bawah frame) yang menggambar backdrop, jadi
     // swirl tiga lapis dari artwork diam tidak perlu dihitung dan tidak boleh
     // menutupinya. Tanpa klip, swirl tetap dipakai seperti sebelumnya.
-    val currentAppleMusicWash = rememberUpdatedState(
-        appleDock && currentHasLiveCanvasFrame.value && !queueOpen && !queueDragging && !lyricsOpen,
-    )
+    val currentAppleMusicWash = rememberUpdatedState(false)
     val currentWashCollapsed = rememberUpdatedState(collapseDone)
     val fullArtworkBlurContent = remember {
         movableContentOf<Modifier> { backdropModifier ->
