@@ -506,7 +506,7 @@ fun FullArtworkBlurBackdrop(
 ) {
     var viewSize by remember { mutableStateOf(IntSize.Zero) }
     val motionFrame = rememberAppleMusicMotionFrame(
-        source = if (appleMusicStyle) motionSource else null,
+        source = null,
         viewWidthPx = viewSize.width,
         viewHeightPx = viewSize.height,
     )
@@ -568,10 +568,16 @@ fun FullArtworkBlurBackdrop(
             var incoming by remember { mutableStateOf<ImageBitmap?>(null) }
             val incomingAlpha = remember { Animatable(0f) }
             val lastChangeNs = remember { longArrayOf(0L) }
+            val lastWasMotion = remember { booleanArrayOf(false) }
             val outgoingNow by rememberUpdatedState(outgoing)
             LaunchedEffect(activeImage) {
                 val next = activeImage ?: return@LaunchedEffect
                 if (next === base || next === incoming) return@LaunchedEffect
+                // Swirl <-> blur diam: jenis gambar berganti, jadi harus di-crossfade,
+                // bukan ditimpa langsung seperti frame swirl yang berurutan.
+                val isMotionNow = motionFrame != null
+                val kindChanged = lastWasMotion[0] != isMotionNow
+                lastWasMotion[0] = isMotionNow
                 // Dissolve baru mulai: blur tujuan langsung dipasang, karena alpha
                 // lapisan ini sudah mengikuti progres mix (warna berubah merata).
                 if (outgoingNow != null && progress() < 0.08f) {
@@ -592,7 +598,7 @@ fun FullArtworkBlurBackdrop(
                 // LIVE_BLUR_GAP_MS langsung menimpa; hanya ganti lagu yang di-fade
                 // 700 ms, supaya blur tidak selalu tertinggal satu tween di belakang
                 // klip dan dua frame tidak saling menumpuk setengah transparan.
-                if (appleMusicStyle && (firstChange || gapMs < LIVE_BLUR_GAP_MS)) {
+                if (appleMusicStyle && !kindChanged && (firstChange || gapMs < LIVE_BLUR_GAP_MS)) {
                     base = next
                     incoming = null
                     return@LaunchedEffect
@@ -604,7 +610,7 @@ fun FullArtworkBlurBackdrop(
                 // one fades in over just under the gap before the next, linearly,
                 // so the blur keeps moving instead of easing in and stopping per
                 // frame. A track change or a stray refresh keeps the slow ease.
-                val spec = if (gapMs < LIVE_BLUR_GAP_MS) {
+                val spec = if (gapMs < LIVE_BLUR_GAP_MS && !kindChanged) {
                     tween<Float>((gapMs * 0.9f).toInt().coerceIn(LIVE_FADE_MIN_MS, 700), easing = LinearEasing)
                 } else {
                     tween<Float>(700, easing = FastOutSlowInEasing)

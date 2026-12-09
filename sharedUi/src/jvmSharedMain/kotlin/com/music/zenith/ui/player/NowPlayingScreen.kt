@@ -2627,7 +2627,7 @@ fun NowPlayingScreen(
     // swirl tiga lapis dari artwork diam tidak perlu dihitung dan tidak boleh
     // menutupinya. Tanpa klip, swirl tetap dipakai seperti sebelumnya.
     val currentAppleMusicWash = rememberUpdatedState(
-        appleDock && currentHasLiveCanvasFrame.value && !queueOpen && !queueDragging && !lyricsOpen,
+        appleDock && currentHasLiveCanvasFrame.value,
     )
     val currentWashCollapsed = rememberUpdatedState(collapseDone)
     val fullArtworkBlurContent = remember {
