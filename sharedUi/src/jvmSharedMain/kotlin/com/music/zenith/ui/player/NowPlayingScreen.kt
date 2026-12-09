@@ -347,6 +347,12 @@ private const val APPLE_MOTION_REFRESH_MS = 42L
 /** Lama peleburan antar strip blur Apple Music; sekitar dua frame refresh. */
 private const val APPLE_MOTION_BLEND_MS = 45f
 
+/** Apple Music: motion_switcher alpha ke 0 saat lagu berikut tanpa video (config_mediumAnimTime). */
+private const val APPLE_MOTION_LEAVE_MS = 400
+
+/** AccelerateInterpolator(1.0) Android: f(t) = t * t. */
+private val AppleMotionLeaveEasing = androidx.compose.animation.core.Easing { it * it }
+
 /** Legacy mesh only tints the cover edge off the clip: a slow readback is enough. */
 private const val LEGACY_MESH_EDGE_REFRESH_MS = 480L
 
@@ -2548,11 +2554,16 @@ fun NowPlayingScreen(
     // terakhir yang Apple Music tidak punya, karena L0.a cuma memasang shader ke
     // background view. State ini tidak dibaca di komposisi.
     val liveWashStrip = remember { mutableStateOf<MotionStrip?>(null) }
-    LaunchedEffect(canvas?.url) { liveWashStrip.value = null }
+    // Kunci strip = url klip terakhir. Saat lagu berikut tanpa canvas, kunci ditahan
+    // (bukan null) supaya strip tidak dibuang sebelum sambungan blur selesai memudar.
+    val extensionKeyHold = remember { arrayOfNulls<String>(1) }
+    canvas?.url?.let { extensionKeyHold[0] = it }
+    val extensionKey = extensionKeyHold[0]
+    LaunchedEffect(extensionKey) { liveWashStrip.value = null }
     // Strip sambungan blur dipegang di level layar, bukan di dalam blok sambungan,
     // supaya tidak kembali null (fallback hitam) tiap blok itu masuk composition lagi
     // saat player dibuka dari mini player. Reveal hanya memudar-masukkan strip pertama.
-    val shownExtensionStrip = remember(canvas?.url) { mutableStateOf<MotionStrip?>(null) }
+    val shownExtensionStrip = remember(extensionKey) { mutableStateOf<MotionStrip?>(null) }
     val extensionHasStrip by remember(shownExtensionStrip) {
         derivedStateOf { shownExtensionStrip.value != null || liveWashStrip.value != null }
     }
@@ -2561,6 +2572,35 @@ fun NowPlayingScreen(
         animationSpec = tween(durationMillis = 220),
         label = "appleExtensionReveal",
     )
+    // Lagu berikut tanpa canvas: sambungan blur di bawah klip tidak dihapus seketika.
+    // PlayerSongViewFragment Apple Music menurunkan alpha motion_switcher ke 0 selama
+    // 400 ms (AccelerateInterpolator) dan motion_blur ada di dalamnya, jadi blur ikut
+    // memudar di tempat. Flag dihitung sinkron di komposisi supaya tidak ada frame kosong.
+    val extensionLeaving = remember { mutableStateOf(false) }
+    val extensionLeaveAlpha = remember { mutableFloatStateOf(1f) }
+    val extensionHadCanvas = remember { BooleanArray(1) }
+    val extensionBaseHold = remember { FloatArray(1) }
+    remember(canvas == null) {
+        val had = extensionHadCanvas[0]
+        extensionHadCanvas[0] = canvas != null
+        val leaving = canvas == null && had && appleDock && !liveReduceMotion &&
+            !lyricsOpen && !queueOpen && extensionHasStrip
+        if (leaving) extensionLeaveAlpha.floatValue = 1f
+        extensionLeaving.value = leaving
+        true
+    }
+    LaunchedEffect(extensionLeaving.value) {
+        if (!extensionLeaving.value) return@LaunchedEffect
+        try {
+            animate(
+                initialValue = 1f,
+                targetValue = 0f,
+                animationSpec = tween(APPLE_MOTION_LEAVE_MS, easing = AppleMotionLeaveEasing),
+            ) { value, _ -> extensionLeaveAlpha.floatValue = value }
+        } finally {
+            extensionLeaving.value = false
+        }
+    }
     val currentWashFallback = rememberUpdatedState<() -> ImageBitmap?>({
         CanvasStills.current?.takeIf { it.url == canvas?.url }?.image
             ?: currentFullArtworkSourceImage.value
@@ -2570,10 +2610,7 @@ fun NowPlayingScreen(
     // klip tetap memakai swirl/blur diam seperti sebelumnya.
     val washClip = canvas != null && appleDock
     LaunchedEffect(canvas?.url, washClip, currentFullArtworkSourceImage.value) {
-        if (!washClip) {
-            liveWashStrip.value = null
-            return@LaunchedEffect
-        }
+        if (!washClip) return@LaunchedEffect
         snapshotFlow { canvasEdgeFrame }.collectLatest { frame ->
             val source = frame ?: currentWashFallback.value()
             if (source == null) return@collectLatest
@@ -3607,7 +3644,7 @@ fun NowPlayingScreen(
                 // sama dipakai saat di-drag dan saat diam. Cover statis tidak memakainya.
                 // Disimpan dulu, dipanggil setelah klip video supaya berada di atasnya.
                 val canvasExtension: @Composable () -> Unit = {
-                if (appleCanvasHero) {
+                if (appleCanvasHero || extensionLeaving.value) {
                     // Strip wash datang dari builder bersama di atas: dibangun sekali di
                     // worker dari frame klip terbaru, bukan di main thread di sini.
                     // Pergantian strip dilebur ~2 frame (APPLE_MOTION_BLEND_MS), dan
@@ -3682,7 +3719,10 @@ fun NowPlayingScreen(
                                     }
                                 }
                             }
-                            .graphicsLayer { alpha = extensionReveal }
+                            .graphicsLayer {
+                                alpha = extensionReveal *
+                                    (if (extensionLeaving.value) extensionLeaveAlpha.floatValue else 1f)
+                            }
                             .drawBehind {
                                 val liveStrip = shownStrip.value ?: liveWashStrip.value ?: return@drawBehind
                                 val extensionTint = liveStrip.tint
@@ -3714,12 +3754,18 @@ fun NowPlayingScreen(
                                 } else {
                                     size.height
                                 }
-                                val baseHeight = if (canvasAspect > 0f && canvasAspect < 1f) {
+                                val liveBaseHeight = if (canvasAspect > 0f && canvasAspect < 1f) {
                                     size.width / canvasAspect
                                 } else {
                                     (stillBottomPx().takeIf { it > 0f } ?: heroHeight.toPx()) +
                                         CanvasFadeTuning.offset().coerceAtLeast(0f).dp.toPx()
                                 }
+                                // Selagi memudar (lagu tanpa canvas) tinggi terakhir klip ditahan,
+                                // supaya sambungan tidak melompat naik sebelum hilang.
+                                if (appleCanvasHero) extensionBaseHold[0] = liveBaseHeight
+                                val baseHeight =
+                                    if (appleCanvasHero || extensionBaseHold[0] <= 0f) liveBaseHeight
+                                    else extensionBaseHold[0]
                                 // Klip hero tumbuh ke layar penuh mengikuti p() (growBox), jadi
                                 // sambungan blur ikut turun bersama tepi bawah klip, bukan diam
                                 // di tinggi banner sementara klipnya memanjang di bawahnya.
