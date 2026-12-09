@@ -296,6 +296,12 @@ internal fun PlayerScrubber(
             mixing = mixing,
             mixPulse = mixPulse,
             transitionWindow = transitionWindow,
+            // Nilai Apple Music: track #2EFFFFFF, isi #54FFFFFF, ditekan #F0FFFFFF, ADD.
+            additive = true,
+            activeColor = Color.White.copy(alpha = 0.33f),
+            inactiveColor = Color.White.copy(alpha = 0.18f),
+            markerColor = Color.White.copy(alpha = 0.26f),
+            pressedActiveColor = Color.White.copy(alpha = 0.94f),
         )
         Box(
             modifier = Modifier
@@ -305,18 +311,19 @@ internal fun PlayerScrubber(
                 .offset(y = (-2).dp),
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().plusLighter(),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
+                // Apple Music: player_vibrant_tertiary #2EFFFFFF + ADD.
                 Text(
                     text = formatTime((shown * durationMs).toLong()),
                     style = MaterialTheme.typography.labelMedium,
-                    color = LocalPlayerTint.current.copy(alpha = 0.55f),
+                    color = Color.White.copy(alpha = 0.18f),
                 )
                 Text(
                     text = "-" + formatTime(durationMs - (shown * durationMs).toLong()),
                     style = MaterialTheme.typography.labelMedium,
-                    color = LocalPlayerTint.current.copy(alpha = 0.55f),
+                    color = Color.White.copy(alpha = 0.18f),
                 )
             }
             // Pinned to the box's own centre rather than squeezed into the gap
@@ -757,7 +764,12 @@ internal fun PlayerActionRow(
             ) {
                 Box(
                     modifier = Modifier
-                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                        .graphicsLayer {
+                            compositingStrategy = CompositingStrategy.Offscreen
+                            // Layer luar harus ikut Plus, kalau tidak glyph di dalamnya
+                            // dikomposit biasa dan efeknya hilang.
+                            blendMode = BlendMode.Plus
+                        }
                         .drawWithContent {
                             drawContent()
                             val v = badgeVisibility
@@ -1086,6 +1098,7 @@ private fun Pill(
 ) {
     Row(
         modifier = modifier
+            .plusLighter()
             .height(BOTTOM_ACTION_SIZE)
             .clip(CircleShape)
             .background(LocalPlayerTint.current.copy(alpha = 0.12f))
@@ -1268,7 +1281,8 @@ private fun PillSegment(
             .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center,
     ) {
-        val tint = tintOverride ?: LocalPlayerTint.current.copy(alpha = if (highlighted) 1f else 0.75f)
+        val tint = tintOverride
+            ?: if (highlighted) LocalPlayerTint.current else Color.White.copy(alpha = 0.45f)
         Crossfade(
             targetState = loading,
             animationSpec = tween(durationMillis = 200),
@@ -1457,7 +1471,10 @@ private fun BottomGlyph(
             .then(
                 if (highlighted) {
                     Modifier
-                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                        .graphicsLayer {
+                            compositingStrategy = CompositingStrategy.Offscreen
+                            blendMode = BlendMode.Plus
+                        }
                         .drawWithContent {
                             drawContent()
                             val side = BOTTOM_ACTIVE_TILE_SIZE.toPx()
@@ -1471,7 +1488,7 @@ private fun BottomGlyph(
                             )
                         }
                 } else {
-                    Modifier
+                    Modifier.plusLighter()
                 },
             )
             .clickable(
@@ -1488,7 +1505,8 @@ private fun BottomGlyph(
             .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center,
     ) {
-        val tint = tintOverride ?: LocalPlayerTint.current.copy(alpha = if (highlighted) 1f else 0.75f)
+        val tint = tintOverride
+            ?: if (highlighted) LocalPlayerTint.current else Color.White.copy(alpha = 0.45f)
         if (icon != null) {
             Icon(
                 imageVector = icon,

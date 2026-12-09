@@ -41,8 +41,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import com.music.zenith.ui.icons.SfIcons
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -68,10 +66,8 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -87,13 +83,10 @@ import com.music.zenith.data.model.artworkAt
 import com.music.zenith.data.stats.ArtistFacts
 import com.music.zenith.data.stats.ReplayPeriod
 import com.music.zenith.data.stats.ReplaySummary
-import com.music.zenith.ui.components.GlassSegmentedControl
 import com.music.zenith.ui.components.backdrop.backdrops.layerBackdrop
 import com.music.zenith.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.music.zenith.ui.components.PAGE_GUTTER
 import com.music.zenith.ui.icons.ZenithIcons
-import com.music.zenith.ui.player.MeshGradientBackground
-import com.music.zenith.ui.player.rememberArtworkColors
 import com.music.zenith.ui.theme.AccentRed
 
 /** Whether the Replay page is being shown in dark mode (vs light). */
@@ -406,37 +399,6 @@ private fun PeriodPicker(anchor: Modifier) {
 
 // ── The cards ───────────────────────────────────────────────────────────────
 
-/**
- * Steps the month or year being shown back and forth, from the first month
- * anything was recorded up to the current one.
- */
-@Composable
-private fun AnchorStepper(state: ReplayState, textColor: Color) {
-    val period = state.period
-    val today = java.time.LocalDate.now()
-    val first = state.firstMonth
-    val canPrev = first != null && when (period) {
-        ReplayPeriod.THIS_MONTH -> java.time.YearMonth.from(state.anchor).isAfter(first)
-        else -> state.anchor.year > first.year
-    }
-    val canNext = !period.stepAnchor(state.anchor, 1L).isAfter(today)
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        StepButton(rotated = true, enabled = canPrev, tint = textColor) {
-            state.onAnchorChange(period.stepAnchor(state.anchor, -1L))
-        }
-        Text(
-            text = period.anchorLabel(state.anchor),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.W700,
-            color = textColor,
-            modifier = Modifier.padding(horizontal = 12.dp),
-        )
-        StepButton(rotated = false, enabled = canNext, tint = textColor) {
-            state.onAnchorChange(period.stepAnchor(state.anchor, 1L))
-        }
-    }
-}
-
 @Composable
 private fun StepButton(rotated: Boolean, enabled: Boolean, tint: Color, onClick: () -> Unit) {
     Box(
@@ -511,49 +473,6 @@ private fun replayChartIndex(summary: ReplaySummary, page: ReplayStoryPage): Int
         ReplayStoryPage.SONGS -> base + span(artists)
         ReplayStoryPage.ALBUMS -> base + span(artists) + span(songs)
         else -> 0
-    }
-}
-
-/**
- * The two things this page can do, drawn the same way.
- *
- * They sit at either end of it and are the same kind of act — open the Replay,
- * send the Replay — so they have no business looking unalike. The share button
- * used to be a filled red slab, which on a page with no destructive control on
- * it was the loudest thing there and read like one.
- */
-@Composable
-private fun ReplayActionRow(icon: ImageVector, label: String, dark: Boolean, onClick: () -> Unit) {
-    val textColor = if (dark) Color.White else Color.Black
-    Row(
-        Modifier
-            .padding(horizontal = PAGE_GUTTER + 4.dp, vertical = 18.dp)
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(textColor.copy(alpha = 0.12f))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = textColor,
-            modifier = Modifier.size(18.dp),
-        )
-        Spacer(Modifier.width(12.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.titleMedium,
-            color = textColor,
-            modifier = Modifier.weight(1f),
-        )
-        Icon(
-            imageVector = ZenithIcons.ChevronRight,
-            contentDescription = null,
-            tint = textColor.copy(alpha = 0.5f),
-            modifier = Modifier.size(16.dp),
-        )
     }
 }
 
@@ -772,8 +691,6 @@ private const val SONG_COUNT = 9
 private const val SONGS_PER_COLUMN = 3
 private const val CARD_IMAGE_PX = 640
 private val BACKDROP_HEIGHT = 520.dp
-private val ReplayTint = Color(0xFFB45CF0)
-
 /**
  * The soft multicolour wash behind the top of the page, fading into the page
  * colour. It scrolls away with the heading rather than staying fixed.
@@ -818,26 +735,6 @@ private fun ReplayBackdrop(dark: Boolean, listState: LazyListState) {
                 drawRect(Brush.verticalGradient(0.35f to page.copy(alpha = 0f), 0.92f to page))
             },
     )
-}
-
-@Composable
-private fun ReplayRoundButton(icon: ImageVector, dark: Boolean, onClick: () -> Unit) {
-    val textColor = if (dark) Color.White else Color.Black
-    Box(
-        Modifier
-            .size(44.dp)
-            .clip(CircleShape)
-            .background(ReplayTint.copy(alpha = if (dark) 0.34f else 0.26f))
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = stringResource(R.string.share_my_replay),
-            tint = textColor,
-            modifier = Modifier.size(20.dp),
-        )
-    }
 }
 
 /** "You've listened for over N minutes since 2015." with the amount in bold. */
@@ -919,23 +816,6 @@ private fun ArtistCarousel(rows: List<ReplayRow>, onClick: (Int) -> Unit) {
     ) {
         items(rows, key = { it.key }) { row ->
             ArtistCard(row, cardWidth) { onClick(row.rank - 1) }
-        }
-    }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun GenreCarousel(rows: List<ReplayRow>) {
-    val cardWidth = minOf((LocalConfiguration.current.screenWidthDp * 0.44f).dp, 200.dp)
-    val rowState = rememberLazyListState()
-    LazyRow(
-        state = rowState,
-        contentPadding = PaddingValues(horizontal = PAGE_GUTTER + 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        flingBehavior = rememberSnapFlingBehavior(lazyListState = rowState),
-    ) {
-        items(rows, key = { it.key }) { row ->
-            GenreCard(row, cardWidth)
         }
     }
 }
@@ -1078,72 +958,6 @@ private fun ReplayHighlightCard(progress: Float?, onClick: () -> Unit) {
             fontWeight = FontWeight.W700,
             color = if (progress == null) content else content.copy(alpha = 0.7f),
         )
-    }
-}
-
-/** Kartu genre: gradien warna dari nama genre, huruf besar samar, rank di kiri atas. */
-@Composable
-private fun GenreCard(row: ReplayRow, width: Dp) {
-    val hue = (row.title.hashCode().toFloat() % 360f + 360f) % 360f
-    Box(
-        Modifier
-            .width(width)
-            .aspectRatio(0.8f)
-            .clip(RoundedCornerShape(26.dp))
-            .background(
-                Brush.linearGradient(
-                    listOf(Color.hsl(hue, 0.55f, 0.46f), Color.hsl((hue + 40f) % 360f, 0.60f, 0.28f)),
-                ),
-            ),
-    ) {
-        Text(
-            text = row.title.take(1).uppercase(),
-            fontSize = 120.sp,
-            fontWeight = FontWeight.W800,
-            color = Color.White.copy(alpha = 0.16f),
-            modifier = Modifier.align(Alignment.Center),
-        )
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0.55f to Color.Transparent,
-                        1f to Color.Black.copy(alpha = 0.40f),
-                    ),
-                ),
-        )
-        Text(
-            text = row.rank.toString(),
-            style = MaterialTheme.typography.displayMedium.copy(
-                fontSize = 44.sp,
-                shadow = Shadow(color = Color.Black.copy(alpha = 0.30f), blurRadius = 14f),
-            ),
-            fontWeight = FontWeight.W800,
-            color = Color.White,
-            modifier = Modifier.align(Alignment.TopStart).padding(start = 16.dp, top = 6.dp),
-        )
-        Column(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .padding(start = 10.dp, end = 10.dp, bottom = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(
-                text = row.title,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.W600,
-                color = Color.White,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = stringResource(R.string.replay_minutes_amount, grouped(row.ms / 60_000)),
-                style = MaterialTheme.typography.bodyMedium,
-                color = Color.White.copy(alpha = 0.85f),
-                maxLines = 1,
-            )
-        }
     }
 }
 

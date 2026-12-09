@@ -336,8 +336,6 @@ private const val ALBUM_GIF_MAX_HEIGHT_DP = 200
 /** Height the header reserves for a framed logo (one title line); the logo itself overflows upward. */
 private const val ALBUM_LOGO_SLOT_DP = 40
 
-/** Share of a GIF logo's frame height cut off at the top and bottom (transparent margin). */
-private const val ALBUM_GIF_TRIM_TOP = 0.08f
 private const val ALBUM_GIF_TRIM_BOTTOM = 0.08f
 
 private val CREDIT_SEPARATOR = Regex(""",\s|\s&\s|\s(?:x|and|feat\.?|ft\.?|with)\s""", RegexOption.IGNORE_CASE)

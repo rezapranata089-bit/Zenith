@@ -87,8 +87,6 @@ object CanvasFadeTuning {
     /** Saklar lapisan area bawah cover (klip Apple). Hanya berlaku saat mode debug aktif. */
     val layerVideo = mutableStateOf(true)
     val layerExtension = mutableStateOf(true)
-    val layerSleeveArc = mutableStateOf(true)
-    val layerBackdropBlur = mutableStateOf(true)
 
     /** Lapisan tampil kecuali dimatikan lewat panel debug. */
     fun layerOn(layer: androidx.compose.runtime.MutableState<Boolean>): Boolean =
@@ -104,8 +102,6 @@ object CanvasFadeTuning {
         keepPlayingWhileDocking.value = false
         layerVideo.value = true
         layerExtension.value = true
-        layerSleeveArc.value = true
-        layerBackdropBlur.value = true
         ControlLayoutTuning.clearOverrides()
     }
 
@@ -909,8 +905,6 @@ private fun CanvasTab(canvasActive: Boolean, onClearCanvas: () -> Unit) {
     Caption("Lapisan area bawah cover: matikan satu per satu lalu drag ke lirik")
     SwitchRow("Video klip", CanvasFadeTuning.layerVideo.value) { CanvasFadeTuning.layerVideo.value = it }
     SwitchRow("Sambungan blur (di atas video)", CanvasFadeTuning.layerExtension.value) { CanvasFadeTuning.layerExtension.value = it }
-    SwitchRow("Busur pudar sleeve", CanvasFadeTuning.layerSleeveArc.value) { CanvasFadeTuning.layerSleeveArc.value = it }
-    SwitchRow("Blur latar layar penuh", CanvasFadeTuning.layerBackdropBlur.value) { CanvasFadeTuning.layerBackdropBlur.value = it }
     TunerRow("Tinggi (batas blur)", height.floatValue, 0f..2.0f, 0.01f) { height.floatValue = it }
     TunerRow("Geser Y (dp, + turun)", offset.floatValue, -200f..400f, 1f) { offset.floatValue = it }
     TunerRow("Lekuk V (sisi)", curve.floatValue, 0f..3.0f, 0.01f) { curve.floatValue = it }

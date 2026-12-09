@@ -227,6 +227,17 @@ internal fun PrefetchNeighbourArtwork(queue: List<Song>, queueIndex: Int) {
             .mapNotNull { index -> queue.getOrNull(index)?.thumbnailUrl.artworkAt(ART_PX) }
             .distinct()
     }
+    // URL mentah (tanpa artworkAt) = kunci cache sumber swirl Apple Music.
+    val swirlUrls = remember(queue, queueIndex) {
+        listOf(queueIndex + 1, queueIndex - 1, queueIndex + 2)
+            .mapNotNull { index -> queue.getOrNull(index)?.thumbnailUrl }
+            .distinct()
+    }
+    LaunchedEffect(swirlUrls) {
+        if (!PlayerSettings.appleMusicBlur.value) return@LaunchedEffect
+        delay(600L)
+        swirlUrls.forEach { prefetchAppleSwirlSource(context, it) }
+    }
     LaunchedEffect(urls) {
         // Beri cover lagu yang sedang tampil jalan lebih dulu.
         delay(400L)

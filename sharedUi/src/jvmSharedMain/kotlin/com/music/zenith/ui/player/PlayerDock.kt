@@ -16,19 +16,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.LayoutDirection
-
 /**
  * The mini player the expanded player docks into, for a host that has one.
  *
@@ -217,12 +207,6 @@ class PlayerDock {
     /** Cover mentah untuk swirl Apple Music, sama dengan `motionSource` latar player utama. */
     var panelBlurSource by mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
 
-    /** Strip wash Apple Music (lagu berklip) yang sama dengan latar player utama. */
-    var panelWashStrip by mutableStateOf<androidx.compose.runtime.State<MotionStrip?>?>(null)
-
-    /** Dasar artwork di backdrop, dibaca di fase gambar oleh blur panel. */
-    var panelMediaBottom: () -> Float = { 0f }
-
     /** From the panel's root, once placed: where its window starts on screen. */
     fun panelPlaced(coordinates: LayoutCoordinates) {
         windowOrigin = coordinates.localToScreen(Offset.Zero)
@@ -368,43 +352,6 @@ internal fun panelWideEase(t: Float): Float {
 }
 
 internal class PlayerMorph(val rect: Rect, val corner: Float, val progress: Float)
-
-private class MorphShape(private val rect: Rect, private val corner: Float) : Shape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
-        Outline.Rounded(RoundRect(rect, CornerRadius(corner, corner)))
-}
-
-/**
- * Clips the player to a rounded rect that grows from the mini player's pill to
- * the whole window as the sheet opens (and shrinks back as it closes), with a
- * dark fill that comes up quickly so the pill reads as turning into the player.
- * Read in the graphics layer and draw only: no recomposition per frame.
- * No-op without a dock, and once the player is fully open.
- */
-fun Modifier.playerMorph(dock: PlayerDock?): Modifier {
-    if (dock == null) return this
-    return this
-        .onGloballyPositioned { dock.measureWindow(it) }
-        .graphicsLayer {
-            val morph = dock.morph(size)
-            if (morph != null) {
-                shape = MorphShape(morph.rect, morph.corner)
-                clip = true
-                // Until the player has placed itself, its first frame would
-                // show full-size UI inside the pill.
-                alpha = if (!dock.attached && morph.progress < 0.02f) 0f else 1f
-            } else {
-                clip = false
-                alpha = 1f
-            }
-        }
-        .drawBehind {
-            val morph = dock.morph(size) ?: return@drawBehind
-            drawRect(Color(0xFF151517).copy(alpha = (morph.progress * 4f).coerceIn(0f, 1f)))
-        }
-}
-
-
 
 /**
  * Leaves the page undrawn while the portrait player fully covers it: its own

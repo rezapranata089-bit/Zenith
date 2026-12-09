@@ -171,14 +171,6 @@ fun ReplayPeriod.localizedChip(context: Context): String = when (this) {
     ReplayPeriod.ALL_TIME -> context.getString(R.string.all_time)
 }
 
-/** The period picker's short name for each stretch — see `PeriodPicker`. */
-fun ReplayPeriod.localizedTab(context: Context): String = when (this) {
-    ReplayPeriod.THIS_WEEK -> context.getString(R.string.replay_period_weekly)
-    ReplayPeriod.THIS_MONTH -> context.getString(R.string.replay_period_monthly)
-    ReplayPeriod.THIS_YEAR -> context.getString(R.string.replay_period_yearly)
-    ReplayPeriod.ALL_TIME -> context.getString(R.string.replay_period_lifetime)
-}
-
 fun ReplaySummary.localizedLabel(context: Context): String = when (period) {
     ReplayPeriod.THIS_WEEK -> "This week"
     ReplayPeriod.THIS_MONTH -> DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())
@@ -320,22 +312,6 @@ fun ReplaySummary.averageMsPerDay(): Long {
         }.getOrDefault(1L)
     }
     return totalMs / days.coerceAtLeast(1L)
-}
-
-/** The label for the month or year being browsed; empty for periods that are not stepped. */
-fun ReplayPeriod.anchorLabel(anchor: LocalDate): String = when (this) {
-    ReplayPeriod.THIS_MONTH -> DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())
-        .format(anchor)
-        .replaceFirstChar { it.titlecase(Locale.getDefault()) }
-    ReplayPeriod.THIS_YEAR -> anchor.year.toString()
-    else -> ""
-}
-
-/** [anchor] moved [delta] months or years, landing on the first day of that month or year. */
-fun ReplayPeriod.stepAnchor(anchor: LocalDate, delta: Long): LocalDate = when (this) {
-    ReplayPeriod.THIS_MONTH -> anchor.withDayOfMonth(1).plusMonths(delta)
-    ReplayPeriod.THIS_YEAR -> anchor.withDayOfYear(1).plusYears(delta)
-    else -> anchor
 }
 
 /**
