@@ -506,7 +506,7 @@ fun FullArtworkBlurBackdrop(
 ) {
     var viewSize by remember { mutableStateOf(IntSize.Zero) }
     val motionFrame = rememberAppleMusicMotionFrame(
-        source = null,
+        source = if (appleMusicStyle) motionSource else null,
         viewWidthPx = viewSize.width,
         viewHeightPx = viewSize.height,
     )
