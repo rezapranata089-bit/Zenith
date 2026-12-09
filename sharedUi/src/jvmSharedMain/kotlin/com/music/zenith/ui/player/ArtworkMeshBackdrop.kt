@@ -2,6 +2,7 @@ package com.music.zenith.ui.player
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -14,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -249,8 +251,9 @@ private fun rememberAppleMusicMotionFrame(
     source: ImageBitmap?,
     viewWidthPx: Int,
     viewHeightPx: Int,
-): ImageBitmap? {
-    var frame by remember { mutableStateOf<ImageBitmap?>(null) }
+): AppleMotionFrame? {
+    var frame by remember { mutableStateOf<AppleMotionFrame?>(null) }
+    val swapCounter = remember { intArrayOf(0) }
     val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
 
@@ -260,6 +263,14 @@ private fun rememberAppleMusicMotionFrame(
             return@LaunchedEffect
         }
         if (viewWidthPx <= 0 || viewHeightPx <= 0 || src.width < 2 || src.height < 2) return@LaunchedEffect
+
+        // Ganti lagu (Apple Music setArtwork): frame terakhir lagu lama dibawa sebagai
+        // [AppleMotionFrame.handoff] untuk di-crossfade. Artwork yang sama (misalnya hanya
+        // ukuran view berubah) memakai swapId lama, jadi tidak memicu crossfade lagi.
+        val before = frame
+        val carried = before?.takeIf { it.source === src }
+        val swapId = carried?.swapId ?: ++swapCounter[0]
+        val handoff = if (carried != null) carried.handoff else before?.image
 
         // Match Apple Music's 24x downscale with 1.3x overscan border.
         val bw = ((viewWidthPx * MOTION_OVERSCAN) / MOTION_DOWNSCALE).roundToInt().coerceIn(48, 96)
@@ -356,7 +367,7 @@ private fun rememberAppleMusicMotionFrame(
                 }
                 imageBitmapOf(cropped, cropW, cropH)
             }
-            frame = nextFrame
+            frame = AppleMotionFrame(nextFrame, src, swapId, handoff)
             delay(MOTION_FRAME_DELAY_MS)
         }
     }
@@ -490,19 +501,46 @@ fun FullArtworkBlurBackdrop(
     // Follows the in-app theme (ZenithTheme), like Apple Music's day/night color resources.
     val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
     var viewSize by remember { mutableStateOf(IntSize.Zero) }
-    val motionFrame = rememberAppleMusicMotionFrame(
+    val motionHolder = rememberAppleMusicMotionFrame(
         source = if (appleMusicStyle) motionSource else null,
         viewWidthPx = viewSize.width,
         viewHeightPx = viewSize.height,
     )
+    val motionFrame = motionHolder?.image
     val activeImage = motionFrame ?: image
+    // Swirl tampil: blur diam dari dissolve ([outgoing], [clipOverlay]) bukan yang ada di
+    // layar, jadi dilewati; pergantian lagu ditangani crossfade Apple Music di bawah.
+    val appleMotion = motionFrame != null
+    // Apple Music LyricsBackgroundLayerView.setArtwork(): shader lama dibekukan tetap
+    // opaque, shader baru naik alpha 0 -> 255 selama 1000 ms, PathInterpolator(0, 0, 0.3, 1).
+    // Dikunci ke pergantian lagu (swapId), bukan ke tiap frame swirl, supaya frame 42 ms
+    // berikutnya tidak membatalkan fade di tengah jalan.
+    val swapProgress = remember { Animatable(0f) }
+    var settledSwapId by remember { mutableIntStateOf(0) }
+    val swapFrom = if (appleMotion) {
+        motionHolder?.let { h -> h.handoff?.takeIf { h.swapId != settledSwapId } }
+    } else {
+        null
+    }
+    LaunchedEffect(motionHolder?.swapId) {
+        val holder = motionHolder ?: return@LaunchedEffect
+        if (holder.handoff == null) {
+            settledSwapId = holder.swapId
+            return@LaunchedEffect
+        }
+        swapProgress.snapTo(0f)
+        swapProgress.animateTo(1f, tween(APPLE_SWAP_MS, easing = AppleSwapEasing))
+        settledSwapId = holder.swapId
+        // Siap untuk pergantian berikutnya: alpha lapisan baru mulai dari 0 tanpa kedipan.
+        swapProgress.snapTo(0f)
+    }
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(FallbackBackdrop)
             .onSizeChanged { viewSize = it },
     ) {
-        if (outgoing != null) {
+        if (outgoing != null && !appleMotion) {
             val outgoingPainter = remember(outgoing, seam, appleMusicStyle) {
                 SeamAlignedBlurPainter(outgoing, seam, highQuality = appleMusicStyle)
             }
@@ -513,7 +551,7 @@ fun FullArtworkBlurBackdrop(
                 modifier = Modifier.fillMaxSize(),
             )
         }
-        if (clipOverlay != null) {
+        if (clipOverlay != null && !appleMotion) {
             val overlayPainter = remember(clipOverlay, seam, appleMusicStyle) {
                 SeamAlignedBlurPainter(clipOverlay, seam, highQuality = appleMusicStyle)
             }
@@ -526,11 +564,27 @@ fun FullArtworkBlurBackdrop(
                     .graphicsLayer { alpha = clipOverlayAlpha().coerceIn(0f, 1f) },
             )
         }
+        if (swapFrom != null) {
+            // Frame swirl lagu lama, dibekukan dan tetap opaque di bawah lagu baru.
+            val frozenPainter = remember(swapFrom, seam, appleMusicStyle) {
+                SeamAlignedBlurPainter(swapFrom, seam, highQuality = appleMusicStyle, edgeRamp = false)
+            }
+            Image(
+                painter = frozenPainter,
+                contentDescription = null,
+                contentScale = ContentScale.FillBounds,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    alpha = if (outgoing != null) progress().coerceIn(0f, 1f) else 1f
+                    alpha = when {
+                        appleMotion -> if (swapFrom != null) swapProgress.value else 1f
+                        outgoing != null -> progress().coerceIn(0f, 1f)
+                        else -> 1f
+                    }
                 },
         ) {
             // Blur baru yang baru selesai di tengah dissolve ikut dilebur di sini,
@@ -573,7 +627,7 @@ fun FullArtworkBlurBackdrop(
                 // LIVE_BLUR_GAP_MS langsung menimpa; hanya ganti lagu yang di-fade
                 // 700 ms, supaya blur tidak selalu tertinggal satu tween di belakang
                 // klip dan dua frame tidak saling menumpuk setengah transparan.
-                if (appleMusicStyle && !kindChanged && (firstChange || gapMs < LIVE_BLUR_GAP_MS)) {
+                if (appleMusicStyle && !kindChanged && (isMotionNow || firstChange || gapMs < LIVE_BLUR_GAP_MS)) {
                     base = next
                     incoming = null
                     return@LaunchedEffect
@@ -587,6 +641,8 @@ fun FullArtworkBlurBackdrop(
                 // frame. A track change or a stray refresh keeps the slow ease.
                 val spec = if (gapMs < LIVE_BLUR_GAP_MS && !kindChanged) {
                     tween<Float>((gapMs * 0.9f).toInt().coerceIn(LIVE_FADE_MIN_MS, 700), easing = LinearEasing)
+                } else if (appleMusicStyle) {
+                    tween<Float>(APPLE_SWAP_MS, easing = AppleSwapEasing)
                 } else {
                     tween<Float>(700, easing = FastOutSlowInEasing)
                 }
@@ -826,6 +882,24 @@ private const val MOTION_OVERSCAN = 1.3f
 private const val MOTION_DOWNSCALE = 24f
 private const val MOTION_SATURATION = 2.5f
 private const val MOTION_FRAME_DELAY_MS = 42L
+
+/** Apple Music `LyricsBackgroundLayerView.F`: ganti artwork = crossfade 1000 ms. */
+private const val APPLE_SWAP_MS = 1000
+
+/** `PathInterpolator(0, 0, 0.3, 1)` milik Apple Music. */
+private val AppleSwapEasing = CubicBezierEasing(0f, 0f, 0.3f, 1f)
+
+/**
+ * Satu frame swirl beserta asalnya. [swapId] naik tiap artwork berganti; [handoff] adalah
+ * frame terakhir lagu sebelumnya (null untuk lagu pertama), dipakai sebagai lapisan lama
+ * yang dibekukan selama crossfade.
+ */
+private class AppleMotionFrame(
+    val image: ImageBitmap,
+    val source: ImageBitmap,
+    val swapId: Int,
+    val handoff: ImageBitmap?,
+)
 
 private val APPLE_MOTION_MESHES = arrayOf(
     floatArrayOf(
