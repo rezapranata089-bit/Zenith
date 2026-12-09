@@ -506,7 +506,7 @@ fun FullArtworkBlurBackdrop(
 ) {
     var viewSize by remember { mutableStateOf(IntSize.Zero) }
     val motionFrame = rememberAppleMusicMotionFrame(
-        source = if (appleMusicStyle) motionSource else null,
+        source = null,
         viewWidthPx = viewSize.width,
         viewHeightPx = viewSize.height,
     )
@@ -515,8 +515,6 @@ fun FullArtworkBlurBackdrop(
     // dipakai dua tempat: wash ini dan cermin sambungan di bawah klip. Di sini
     // hanya dibaca di fase gambar, jadi frame baru cuma menginvalidasi satu
     // lapisan ini — setara Apple Music yang hanya memasang shader background.
-    val washStripState = if (appleMusicStyle) washStrip else null
-
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -551,7 +549,13 @@ fun FullArtworkBlurBackdrop(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    alpha = if (outgoing != null) progress().coerceIn(0f, 1f) else 1f
+                    alpha = if (!CanvasFadeTuning.layerOn(CanvasFadeTuning.layerBackdropBlur)) {
+                        0f
+                    } else if (outgoing != null) {
+                        progress().coerceIn(0f, 1f)
+                    } else {
+                        1f
+                    }
                 },
         ) {
             // Blur baru yang baru selesai di tengah dissolve ikut dilebur di sini,
@@ -564,10 +568,16 @@ fun FullArtworkBlurBackdrop(
             var incoming by remember { mutableStateOf<ImageBitmap?>(null) }
             val incomingAlpha = remember { Animatable(0f) }
             val lastChangeNs = remember { longArrayOf(0L) }
+            val lastWasMotion = remember { booleanArrayOf(false) }
             val outgoingNow by rememberUpdatedState(outgoing)
             LaunchedEffect(activeImage) {
                 val next = activeImage ?: return@LaunchedEffect
                 if (next === base || next === incoming) return@LaunchedEffect
+                // Swirl <-> blur diam: jenis gambar berganti, jadi harus di-crossfade,
+                // bukan ditimpa langsung seperti frame swirl yang berurutan.
+                val isMotionNow = motionFrame != null
+                val kindChanged = lastWasMotion[0] != isMotionNow
+                lastWasMotion[0] = isMotionNow
                 // Dissolve baru mulai: blur tujuan langsung dipasang, karena alpha
                 // lapisan ini sudah mengikuti progres mix (warna berubah merata).
                 if (outgoingNow != null && progress() < 0.08f) {
@@ -588,7 +598,7 @@ fun FullArtworkBlurBackdrop(
                 // LIVE_BLUR_GAP_MS langsung menimpa; hanya ganti lagu yang di-fade
                 // 700 ms, supaya blur tidak selalu tertinggal satu tween di belakang
                 // klip dan dua frame tidak saling menumpuk setengah transparan.
-                if (appleMusicStyle && (firstChange || gapMs < LIVE_BLUR_GAP_MS)) {
+                if (appleMusicStyle && !kindChanged && (firstChange || gapMs < LIVE_BLUR_GAP_MS)) {
                     base = next
                     incoming = null
                     return@LaunchedEffect
@@ -600,7 +610,7 @@ fun FullArtworkBlurBackdrop(
                 // one fades in over just under the gap before the next, linearly,
                 // so the blur keeps moving instead of easing in and stopping per
                 // frame. A track change or a stray refresh keeps the slow ease.
-                val spec = if (gapMs < LIVE_BLUR_GAP_MS) {
+                val spec = if (gapMs < LIVE_BLUR_GAP_MS && !kindChanged) {
                     tween<Float>((gapMs * 0.9f).toInt().coerceIn(LIVE_FADE_MIN_MS, 700), easing = LinearEasing)
                 } else {
                     tween<Float>(700, easing = FastOutSlowInEasing)
@@ -609,10 +619,8 @@ fun FullArtworkBlurBackdrop(
                 base = next
                 incoming = null
             }
-            // Edge ramp hanya untuk blur diam. Begitu wash L0.a yang menggambar
-            // backdrop, lapisan arc + tint itu tidak perlu lagi: satu saveLayer
-            // layar penuh per frame tidak gratis.
-            val useEdgeRamp = appleMusicStyle && motionFrame == null && washStripState == null
+            // Wash dihapus: backdrop hanya blur sampul biasa, tanpa edge ramp arc + tint.
+            val useEdgeRamp = false
             base?.let { bitmap ->
                 val painter = remember(bitmap, seam, appleMusicStyle, useEdgeRamp) {
                     SeamAlignedBlurPainter(bitmap, seam, highQuality = appleMusicStyle, edgeRamp = useEdgeRamp)
@@ -639,12 +647,6 @@ fun FullArtworkBlurBackdrop(
             // diam. Hanya fase gambar yang membaca strip, jadi frame baru cuma
             // menginvalidasi satu lapisan ini — setara Apple Music yang hanya
             // mengganti shader background, tanpa measure/layout/recompose.
-            if (washStripState != null) {
-                Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = washAlpha().coerceIn(0f, 1f) }) {
-                    val strip = washStripState.value
-                    if (strip != null) drawAppleMusicWash(strip, mediaBottom())
-                }
-            }
         }
 
         // Everything on this is white: the lyrics, the queue and the main

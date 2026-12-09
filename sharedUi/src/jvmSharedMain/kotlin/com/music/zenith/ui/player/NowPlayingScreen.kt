@@ -471,32 +471,6 @@ private fun DrawScope.drawTunedFadeMask(endY: Float, fadeFraction: Float, shown:
     }
 }
 
-/**
- * Pudar bawah sleeve gaya Apple Music: komplemen dari busur sagitta yang sama dengan
- * sambungan blur (canvasExtension), jadi lengkung sleeve dan sambungan identik, bukan
- * lekuk V CanvasFadeTuning yang lebih datar. [shown] 1 = pudar penuh, 0 = tanpa pudar.
- */
-private fun DrawScope.drawAppleArcMask(endY: Float, shown: Float) {
-    if (size.width <= 0f || endY <= 0f) return
-    val overlap = minOf(150.dp.toPx(), endY * 0.5f)
-    val sagitta = (overlap * 0.5f).coerceAtLeast(1f)
-    val r0 = (size.width * size.width) / (8f * sagitta) + sagitta * 0.5f
-    val r1 = r0 + sagitta
-    val solidAt = endY - minOf(24.dp.toPx(), overlap * 0.15f)
-    val arcCenterY = solidAt - r1
-    val innerStop = (r0 / r1).coerceIn(0f, 0.999f)
-    drawRect(
-        brush = Brush.radialGradient(
-            0f to Color.Black,
-            innerStop to Color.Black,
-            1f to Color.Black.copy(alpha = 1f - shown),
-            center = Offset(size.width * 0.5f, arcCenterY),
-            radius = r1,
-        ),
-        blendMode = BlendMode.DstIn,
-    )
-}
-
 /** [image] filling this scope, centred and cropped as [ContentScale.Crop] would. */
 private fun DrawScope.drawCropped(image: ImageBitmap) {
     if (size.width <= 0f || size.height <= 0f) return
@@ -2655,15 +2629,6 @@ fun NowPlayingScreen(
     val currentAppleMusicWash = rememberUpdatedState(
         appleDock && currentHasLiveCanvasFrame.value,
     )
-    // Wash memudar halus dari p = 0.5 ke 1 saat membuka lirik/antrean (dan sebaliknya),
-    // bukan dibuang seketika di p = 0.5, supaya background tidak loncat.
-    val currentWashPanelAlpha = rememberUpdatedState<() -> Float>({
-        if (appleDock && canvas != null && canvas.source != CanvasSource.SPOTIFY && !liveCanvasPanels) {
-            AppleCanvasFade.wash(p())
-        } else {
-            1f
-        }
-    })
     val currentWashCollapsed = rememberUpdatedState(collapseDone)
     val fullArtworkBlurContent = remember {
         movableContentOf<Modifier> { backdropModifier ->
@@ -2676,7 +2641,6 @@ fun NowPlayingScreen(
                 } else {
                     liveWashStrip
                 },
-                washAlpha = { currentWashPanelAlpha.value() },
                 mediaBottom = { currentMediaBottomPx.value },
                 outgoing = dissolve.heldBlur,
                 progress = { dissolve.progress },
@@ -2968,7 +2932,9 @@ fun NowPlayingScreen(
                         val portalScale = dockFrame.portalScale
                         scale(portalScale, portalScale, pivot = Offset.Zero) { drawLayer(sleeveLayer) }
                     }
-                    if (appleCanvasHero) drawLayer(extensionLayer)
+                    if (appleCanvasHero && CanvasFadeTuning.layerOn(CanvasFadeTuning.layerExtension)) {
+                        drawLayer(extensionLayer)
+                    }
                 }
                 // The title and menu stand above the artwork, whose dissolving
                 // foot would otherwise wash them out.
@@ -3733,7 +3699,9 @@ fun NowPlayingScreen(
                             .drawWithContent {
                                 extensionLayer.record { this@drawWithContent.drawContent() }
                                 // Selagi docking, portal player menggambarnya di atas sleeveLayer.
-                                if (!docking()) drawLayer(extensionLayer)
+                                if (!docking() && CanvasFadeTuning.layerOn(CanvasFadeTuning.layerExtension)) {
+                                    drawLayer(extensionLayer)
+                                }
                             }
                             .graphicsLayer {
                                 // Memudar habis bersama hilangnya video (p = 0.5) agar tidak bertabrakan
@@ -4009,7 +3977,8 @@ fun NowPlayingScreen(
                             //
                             // Out of sight altogether while its still stands in for it.
                             presentationAlpha = {
-                                if (stillTakesOver() ||
+                                if (!CanvasFadeTuning.layerOn(CanvasFadeTuning.layerVideo) ||
+                                    stillTakesOver() ||
                                     (dockMoving && !clipFullscreen && !(liveCanvasPanels && (lyricsOpen || queueOpen)))
                                 ) 0f
                                 else (
@@ -5570,26 +5539,18 @@ fun NowPlayingScreen(
                                     }
                                     if (shown > 0f) {
                                         // Mask yang sama dengan klip hidup (CanvasFadeTuning).
-                                        // Selalu aktif, termasuk gaya Apple Music: sleeve berada
-                                        // di atas sambungan blur, jadi tanpa pudar tepinya flat
-                                        // selama frame still menggantikan klip.
+                                        // Gaya Apple Music: tanpa busur pudar di sleeve. Sleeve
+                                        // dikomposisi setelah canvasExtension sehingga menutupi
+                                        // sambungan blur; maka sambungan digambar ulang DI ATAS
+                                        // sleeve dan memudar pelan lewat alpha-nya sendiri.
                                         if (appleCanvasHero) {
-                                            // Selagi docking, portal menggambar sambungan blur DI ATAS
-                                            // sleeve, sama seperti di atas klip saat diam. Pudar busur
-                                            // sleeve di sini membuat dua pudar bertumpuk (cover lebih
-                                            // gelap di area lingkaran), jadi hanya dipakai saat diam.
-                                            if (!docking()) {
-                                                // Complement of the blur extension's alpha (1 - 1.5p) so the
-                                                // sleeve and the extension cross-fade without a dip or a flat band.
-                                                val arcShown = if (liveCanvasPanels) {
-                                                    shown
-                                                } else {
-                                                    AppleCanvasFade.sleeveArc(shown, p())
+                                            // Selagi docking, portal sudah menggambarnya di atas sleeve.
+                                            if (!docking() && extensionLayer.size.width > 0 &&
+                                                CanvasFadeTuning.layerOn(CanvasFadeTuning.layerExtension)
+                                            ) {
+                                                translate(-dockFrame.portalLeft, -dockFrame.portalTop) {
+                                                    drawLayer(extensionLayer)
                                                 }
-                                                drawAppleArcMask(
-                                                    endY = dockCoverHeight(size.width, size.height),
-                                                    shown = arcShown,
-                                                )
                                             }
                                         } else {
                                             drawTunedFadeMask(
