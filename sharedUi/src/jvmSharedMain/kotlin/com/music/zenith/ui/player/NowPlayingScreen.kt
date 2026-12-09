@@ -3800,12 +3800,22 @@ fun NowPlayingScreen(
                                 } else {
                                     size.height
                                 }
-                                val liveBaseHeight = if (canvasAspect > 0f && canvasAspect < 1f) {
-                                    size.width / canvasAspect
-                                } else {
+                                // Tepi bawah thumbnail (banner). Selama mix/crossfade klip dipadamkan
+                                // dan yang tampil adalah cover diam setinggi banner, sedangkan klip
+                                // portrait 3:4 lebih tinggi. Kalau sambungan tetap di tinggi klip, ia
+                                // jatuh di bawah tepi thumbnail sehingga tepi cover tampak tajam.
+                                val stillBaseHeight =
                                     (stillBottomPx().takeIf { it > 0f } ?: heroHeight.toPx()) +
                                         CanvasFadeTuning.offset().coerceAtLeast(0f).dp.toPx()
+                                val clipBaseHeight = if (canvasAspect > 0f && canvasAspect < 1f) {
+                                    size.width / canvasAspect
+                                } else {
+                                    stillBaseHeight
                                 }
+                                // Mengikuti pemudaran klip (clipMixFade), dibaca di fase gambar:
+                                // tepi sambungan turun-naik mulus bersama klip, tanpa lompatan.
+                                val liveBaseHeight = stillBaseHeight +
+                                    (clipBaseHeight - stillBaseHeight) * clipMixFade.value.coerceIn(0f, 1f)
                                 // Selagi memudar (lagu tanpa canvas) tinggi terakhir klip ditahan,
                                 // supaya sambungan tidak melompat naik sebelum hilang.
                                 if (appleCanvasHero) extensionBaseHold[0] = liveBaseHeight
