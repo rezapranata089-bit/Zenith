@@ -37,8 +37,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
@@ -99,6 +102,13 @@ fun ThinSlider(
     inactiveColor: Color = Color.White.copy(alpha = 0.26f),
     /** Halfway between the two track colours: visible against unplayed, invisible under played. */
     markerColor: Color = Color.White.copy(alpha = 0.5f),
+    /**
+     * Menggambar bar dengan blend Plus (plusLighter di Apple Music): warna putih transparan
+     * ditambahkan ke latar, jadi bar ikut warna cover, bukan abu-abu datar.
+     */
+    additive: Boolean = false,
+    /** Warna isi saat jari menekan (Apple Music: #F0FFFFFF). Null = tetap [activeColor]. */
+    pressedActiveColor: Color? = null,
 ) {
     var dragging by remember { mutableStateOf(false) }
     val height by animateDpAsState(
@@ -155,6 +165,7 @@ fun ThinSlider(
             .fillMaxWidth()
             // Generous invisible touch target — the visible bar is only ~7dp.
             .height(activeHeight + 22.dp)
+            .then(if (additive) Modifier.plusLighter() else Modifier)
             // One gesture loop for both taps and drags. Two separate detectors
             // — a drag one plus a tap one — meant taps never landed: the drag
             // detector took the pointer and a tap has no drag to report.
@@ -244,9 +255,10 @@ fun ThinSlider(
             // dot under the sheen.
             val filled = size.width * fraction * fillFactor
             if (filled > 0f) {
-                val alpha = if (dragging) activeColor.alpha else mixPulse?.alpha(activeColor.alpha) ?: activeColor.alpha
+                val fill = if (dragging && pressedActiveColor != null) pressedActiveColor else activeColor
+                val alpha = if (dragging) fill.alpha else mixPulse?.alpha(fill.alpha) ?: fill.alpha
                 drawRoundRect(
-                    color = activeColor.copy(alpha = alpha),
+                    color = fill.copy(alpha = alpha),
                     size = Size(
                         filled.coerceAtLeast(size.height * fillFactor).coerceAtMost(size.width),
                         size.height,
@@ -295,6 +307,16 @@ fun ThinSlider(
             MixSheen(height = height, color = activeColor)
         }
     }
+}
+
+/**
+ * Padanan `K0.i()` di Apple Music 7.0.0: `view.setLayerType(HARDWARE, Paint(xfermode = ADD))`.
+ * Isi view dijadikan layer sendiri lalu DITAMBAHKAN ke piksel di belakangnya (plusLighter),
+ * sehingga putih transparan 18–45% tampil sebagai versi lebih terang dari warna cover.
+ */
+internal fun Modifier.plusLighter(): Modifier = graphicsLayer {
+    compositingStrategy = CompositingStrategy.Offscreen
+    blendMode = BlendMode.Plus
 }
 
 private const val SHEEN_BAND_FRACTION = 0.34f

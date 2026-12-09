@@ -6218,6 +6218,8 @@ fun NowPlayingScreen(
                                     val scrolling = scrolls()
                                     val bleed = bleedNow()
                                     val artistColor = LocalPlayerTint.current.copy(alpha = 0.55f)
+                                    // Apple Music: player_vibrant_secondary #73FFFFFF + ADD.
+                                    val artistPlus = Color.White.copy(alpha = 0.45f)
                                     Column {
                                         MarqueeText(
                                             text = shown.title,
@@ -6244,11 +6246,12 @@ fun NowPlayingScreen(
                                                 fontWeight = FontWeight.W500,
                                                 fontSize = 20.sp,
                                             ),
-                                            color = artistColor,
+                                            color = artistPlus,
                                             enabled = scrolling,
                                             edgeBleed = bleed,
                                             startDelayMillis = if (titleOverflowing) MARQUEE_ARTIST_STAGGER_MS else 0L,
                                             onOpenArtist = onOpenArtist,
+                                            modifier = Modifier.plusLighter(),
                                         )
                                     }
                                 }
