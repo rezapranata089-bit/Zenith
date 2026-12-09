@@ -347,11 +347,12 @@ private const val APPLE_MOTION_REFRESH_MS = 42L
 /** Lama peleburan antar strip blur Apple Music; sekitar dua frame refresh. */
 private const val APPLE_MOTION_BLEND_MS = 45f
 
-/** Apple Music: motion_switcher alpha ke 0 saat lagu berikut tanpa video (config_mediumAnimTime). */
-private const val APPLE_MOTION_LEAVE_MS = 400
-
-/** AccelerateInterpolator(1.0) Android: f(t) = t * t. */
-private val AppleMotionLeaveEasing = androidx.compose.animation.core.Easing { it * it }
+/**
+ * Lama peralihan sambungan blur Apple Music saat lagu berganti tanpa mix: warna strip dilebur
+ * ke tujuan (seperti mesh legacy melebur warna) dan sambungan memudar pelan, bukan hilang
+ * mendadak.
+ */
+private const val APPLE_EXTENSION_SWITCH_MS = 1_200
 
 /** Legacy mesh only tints the cover edge off the clip: a slow readback is enough. */
 private const val LEGACY_MESH_EDGE_REFRESH_MS = 480L
@@ -2554,16 +2555,26 @@ fun NowPlayingScreen(
     // terakhir yang Apple Music tidak punya, karena L0.a cuma memasang shader ke
     // background view. State ini tidak dibaca di komposisi.
     val liveWashStrip = remember { mutableStateOf<MotionStrip?>(null) }
-    // Kunci strip = url klip terakhir. Saat lagu berikut tanpa canvas, kunci ditahan
-    // (bukan null) supaya strip tidak dibuang sebelum sambungan blur selesai memudar.
-    val extensionKeyHold = remember { arrayOfNulls<String>(1) }
-    canvas?.url?.let { extensionKeyHold[0] = it }
-    val extensionKey = extensionKeyHold[0]
-    LaunchedEffect(extensionKey) { liveWashStrip.value = null }
+    // Strip tidak lagi dikosongkan tiap klip/lagu berganti (dulu LaunchedEffect(extensionKey)
+    // me-null-kan liveWashStrip sehingga sambungan hilang seketika). Strip lama ditahan lalu
+    // dilebur pelan ke strip tujuan, seperti mesh legacy melebur warna ke cover tujuan.
+    val extensionMixing = mixing || crossfading
+    val extensionSwitchStartNs = remember { mutableStateOf(0L) }
+    val extensionSwitchMs = remember { mutableStateOf(0L) }
+    val extensionAnchor = remember { arrayOfNulls<MotionStrip>(1) }
+    val extensionAnchorFor = remember { longArrayOf(-1L) }
+    LaunchedEffect(song.videoId, extensionMixing) {
+        extensionSwitchMs.value = if (extensionMixing) {
+            mixFadeMs.coerceIn(1_500L, 12_000L)
+        } else {
+            APPLE_EXTENSION_SWITCH_MS.toLong()
+        }
+        extensionSwitchStartNs.value = System.nanoTime()
+    }
     // Strip sambungan blur dipegang di level layar, bukan di dalam blok sambungan,
     // supaya tidak kembali null (fallback hitam) tiap blok itu masuk composition lagi
     // saat player dibuka dari mini player. Reveal hanya memudar-masukkan strip pertama.
-    val shownExtensionStrip = remember(extensionKey) { mutableStateOf<MotionStrip?>(null) }
+    val shownExtensionStrip = remember { mutableStateOf<MotionStrip?>(null) }
     val extensionHasStrip by remember(shownExtensionStrip) {
         derivedStateOf { shownExtensionStrip.value != null || liveWashStrip.value != null }
     }
@@ -2585,7 +2596,6 @@ fun NowPlayingScreen(
         extensionHadCanvas[0] = canvas != null
         val leaving = canvas == null && had && appleDock && !liveReduceMotion &&
             !lyricsOpen && !queueOpen && extensionHasStrip
-        if (leaving) extensionLeaveAlpha.floatValue = 1f
         extensionLeaving.value = leaving
         true
     }
@@ -2593,13 +2603,23 @@ fun NowPlayingScreen(
         if (!extensionLeaving.value) return@LaunchedEffect
         try {
             animate(
-                initialValue = 1f,
+                initialValue = extensionLeaveAlpha.floatValue,
                 targetValue = 0f,
-                animationSpec = tween(APPLE_MOTION_LEAVE_MS, easing = AppleMotionLeaveEasing),
+                animationSpec = tween(APPLE_EXTENSION_SWITCH_MS, easing = FastOutSlowInEasing),
             ) { value, _ -> extensionLeaveAlpha.floatValue = value }
         } finally {
             extensionLeaving.value = false
         }
+    }
+    // Lagu berikut punya canvas selagi sambungan masih memudar (atau sudah habis): naik lagi
+    // dari alpha yang sedang tampil, bukan melompat ke penuh atau tetap hilang.
+    LaunchedEffect(appleCanvasHero) {
+        if (!appleCanvasHero || extensionLeaveAlpha.floatValue >= 1f) return@LaunchedEffect
+        animate(
+            initialValue = extensionLeaveAlpha.floatValue,
+            targetValue = 1f,
+            animationSpec = tween(APPLE_EXTENSION_SWITCH_MS, easing = FastOutSlowInEasing),
+        ) { value, _ -> extensionLeaveAlpha.floatValue = value }
     }
     val currentWashFallback = rememberUpdatedState<() -> ImageBitmap?>({
         CanvasStills.current?.takeIf { it.url == canvas?.url }?.image
@@ -2609,10 +2629,16 @@ fun NowPlayingScreen(
     // Strip hanya dibangun kalau memang ada klip yang sedang tampil; lagu tanpa
     // klip tetap memakai swirl/blur diam seperti sebelumnya.
     val washClip = canvas != null && appleDock
-    LaunchedEffect(canvas?.url, washClip, currentFullArtworkSourceImage.value) {
+    LaunchedEffect(canvas?.url, washClip, currentFullArtworkSourceImage.value, extensionMixing) {
         if (!washClip) return@LaunchedEffect
         snapshotFlow { canvasEdgeFrame }.collectLatest { frame ->
-            val source = frame ?: currentWashFallback.value()
+            // Selama mix/crossfade frame klip lama berhenti masuk; strip menuju cover tujuan,
+            // sama seperti mesh legacy yang memakai palet cover tujuan sejak mix mulai.
+            val source = if (extensionMixing) {
+                currentFullArtworkSourceImage.value ?: frame ?: currentWashFallback.value()
+            } else {
+                frame ?: currentWashFallback.value()
+            }
             if (source == null) return@collectLatest
             val built = withContext(Dispatchers.Default) { buildMotionStrip(source) }
             if (built != null) liveWashStrip.value = built
@@ -3660,6 +3686,27 @@ fun NowPlayingScreen(
                                 shownStrip.value = next
                                 return@collectLatest
                             }
+                            // Lagu/mix berganti: dari strip yang tampil saat peralihan mulai ke
+                            // strip terbaru, berbasis waktu dan tidak menumpuk tiap strip baru,
+                            // jadi warna sambungan melebur mulus seperti mesh legacy.
+                            val switchStartNs = extensionSwitchStartNs.value
+                            val switchMs = extensionSwitchMs.value
+                            if (switchStartNs != extensionAnchorFor[0]) {
+                                extensionAnchorFor[0] = switchStartNs
+                                extensionAnchor[0] = from
+                            }
+                            val anchor = extensionAnchor[0] ?: from
+                            if (switchMs > 0L && System.nanoTime() - switchStartNs < switchMs * 1_000_000L) {
+                                while (true) {
+                                    val progress = ((System.nanoTime() - switchStartNs) / 1_000_000f / switchMs)
+                                        .coerceIn(0f, 1f)
+                                    val target = liveWashStrip.value ?: next
+                                    shownStrip.value = blendMotionStrips(anchor, target, smootherStep(progress))
+                                    if (progress >= 1f) break
+                                    androidx.compose.runtime.withFrameNanos { }
+                                }
+                                return@collectLatest
+                            }
                             val startNs = androidx.compose.runtime.withFrameNanos { it }
                             while (true) {
                                 val nowNs = androidx.compose.runtime.withFrameNanos { it }
@@ -3720,8 +3767,7 @@ fun NowPlayingScreen(
                                 }
                             }
                             .graphicsLayer {
-                                alpha = extensionReveal *
-                                    (if (extensionLeaving.value) extensionLeaveAlpha.floatValue else 1f)
+                                alpha = extensionReveal * extensionLeaveAlpha.floatValue
                             }
                             .drawBehind {
                                 val liveStrip = shownStrip.value ?: liveWashStrip.value ?: return@drawBehind
