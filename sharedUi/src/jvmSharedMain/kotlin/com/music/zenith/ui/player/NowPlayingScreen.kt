@@ -2567,10 +2567,7 @@ fun NowPlayingScreen(
         clipBackdropStill.value = snapshotFlow { canvasEdgeFrame }
             .first { it != null && !isLikelyBlackFrame(it) }
     }
-    val currentFullArtworkSourceImage = rememberUpdatedState(
-        (if (appleCanvasHero && !panelBackdropAsStill) clipBackdropStill.value else null)
-            ?: fullArtworkSourceImage,
-    )
+    val currentFullArtworkSourceImage = rememberUpdatedState(fullArtworkSourceImage)
     val currentHasLiveCanvasFrame = rememberUpdatedState(
         (canvasFrame != null || (canvas != null && heroMode)) &&
             !legacyMesh && !mixing && !crossfading && !clipDimmed && dissolve.outgoing == null &&
