@@ -232,8 +232,6 @@ fun PlayerPanel(
                             .windowSized(dock) { full }
                             .graphicsLayer { alpha = dock.panelFill(fillUntil) },
                         motionSource = dock.panelBlurSource,
-                        washStrip = dock.panelWashStrip,
-                        mediaBottom = { dock.panelMediaBottom() },
                         appleMusicStyle = dock.panelBlurApple,
                     )
                 }

@@ -492,16 +492,6 @@ fun FullArtworkBlurBackdrop(
     clipOverlay: ImageBitmap? = null,
     /** Opasitas [clipOverlay], dibaca di fase gambar. */
     clipOverlayAlpha: () -> Float = { 0f },
-    /**
-     * Strip wash `L0.a` Apple Music, dibangun pemilik layar di worker dan dipakai
-     * bersama oleh wash ini dan cermin sambungan di bawah klip. Hanya dibaca di
-     * fase gambar, jadi frame baru (24 fps) tidak merekomposisi apa pun.
-     */
-    washStrip: State<MotionStrip?>? = null,
-    /** Opasitas wash, dibaca di fase gambar. Memudar selama peralihan ke lirik/antrean. */
-    washAlpha: () -> Float = { 1f },
-    /** Batas bawah artwork di backdrop ini, yaitu `y2` pada `L0$b`. */
-    mediaBottom: () -> Float = { 0f },
     appleMusicStyle: Boolean = false,
 ) {
     var viewSize by remember { mutableStateOf(IntSize.Zero) }
@@ -511,10 +501,6 @@ fun FullArtworkBlurBackdrop(
         viewHeightPx = viewSize.height,
     )
     val activeImage = motionFrame ?: image
-    // Strip wash dibangun pemilik layar (NowPlayingScreen) sekali di worker, lalu
-    // dipakai dua tempat: wash ini dan cermin sambungan di bawah klip. Di sini
-    // hanya dibaca di fase gambar, jadi frame baru cuma menginvalidasi satu
-    // lapisan ini — setara Apple Music yang hanya memasang shader background.
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -549,13 +535,7 @@ fun FullArtworkBlurBackdrop(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    alpha = if (!CanvasFadeTuning.layerOn(CanvasFadeTuning.layerBackdropBlur)) {
-                        0f
-                    } else if (outgoing != null) {
-                        progress().coerceIn(0f, 1f)
-                    } else {
-                        1f
-                    }
+                    alpha = if (outgoing != null) progress().coerceIn(0f, 1f) else 1f
                 },
         ) {
             // Blur baru yang baru selesai di tengah dissolve ikut dilebur di sini,
@@ -927,80 +907,6 @@ private fun DrawScope.drawMesh(mesh: ArtworkMesh, seamY: Float, alpha: Float) {
         dstSize = IntSize(width, (size.height - seamY).roundToInt()),
         alpha = alpha,
         filterQuality = FilterQuality.Low,
-    )
-}
-
-/**
- * `L0$b` Apple Music apa adanya. Strip direntangkan 1.25x lebar dan setinggi
- * backdrop, ujung atasnya di `-y2` (dasar artwork), sisanya dipantulkan —
- * sama dengan `BitmapShader` bertile MIRROR milik Apple. Setelah itu mask
- * radial yang bening sampai `fPow/f2` dan pekat di tepi, lalu `L0$c`
- * menambahkan ambient dari rata-rata strip.
- */
-private fun DrawScope.drawAppleMusicWash(strip: MotionStrip, mediaBottomPx: Float) {
-    val canvasW = size.width
-    val canvasH = size.height
-    val image = strip.image
-    if (canvasW <= 0f || canvasH <= 0f || image.width < 1 || image.height < 1) return
-
-    // y2 = dasar artwork, f = setengahnya, fPow = jari-jari busur yang melewati
-    // puncak backdrop dan kedua sudut bawah artwork (L0$b.resize).
-    val y2 = (if (mediaBottomPx > 1f) mediaBottomPx else canvasH * 0.42f).coerceIn(1f, canvasH)
-    val half = (y2 * 0.5f).coerceAtLeast(1f)
-    val arcRadius = (canvasW * canvasW) / (8f * half) + half * 0.5f
-    val maskRadius = ((y2 - half) + arcRadius).coerceAtLeast(1f)
-    val innerStop = (arcRadius / maskRadius).coerceIn(0f, 0.98f)
-    val maskCenter = Offset(canvasW / 2f, (canvasH - half) + arcRadius)
-    val dstW = (canvasW * 1.25f).roundToInt().coerceAtLeast(1)
-    val dstX = (-0.125f * canvasW).roundToInt()
-    val dstTop = (-y2).roundToInt()
-    val dstH = canvasH.roundToInt().coerceAtLeast(1)
-
-    drawIntoCanvas { canvas ->
-        canvas.saveLayer(androidx.compose.ui.geometry.Rect(0f, 0f, canvasW, canvasH), Paint())
-        drawImage(
-            image = image,
-            srcOffset = IntOffset.Zero,
-            srcSize = IntSize(image.width, image.height),
-            dstOffset = IntOffset(dstX, dstTop),
-            dstSize = IntSize(dstW, dstH),
-            filterQuality = FilterQuality.Low,
-        )
-        // TileMode.MIRROR: salinan yang dipantulkan di bawah strip.
-        withTransform({ scale(1f, -1f, Offset(0f, canvasH - y2)) }) {
-            drawImage(
-                image = image,
-                srcOffset = IntOffset.Zero,
-                srcSize = IntSize(image.width, image.height),
-                dstOffset = IntOffset(dstX, dstTop),
-                dstSize = IntSize(dstW, dstH),
-                filterQuality = FilterQuality.Low,
-            )
-        }
-        drawRect(
-            brush = Brush.radialGradient(
-                0f to Color.Transparent,
-                innerStop to Color.Transparent,
-                1f to Color.White,
-                center = maskCenter,
-                radius = maskRadius,
-            ),
-            blendMode = BlendMode.DstIn,
-        )
-        canvas.restore()
-    }
-    // L0$c: ambient dari rata-rata strip. Apple memasangnya di view kedua; di
-    // sini satu gradasi dengan warna yang sama menutup bagian bawah.
-    val tint = strip.tint
-    drawRect(
-        brush = Brush.verticalGradient(
-            0f to Color.Transparent,
-            0.40f to Color.Transparent,
-            0.56f to tint.copy(alpha = 0.80f),
-            0.74f to tint.copy(alpha = 0.95f),
-            0.90f to tint,
-            1f to tint,
-        ),
     )
 }
 
