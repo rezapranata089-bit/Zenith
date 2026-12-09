@@ -306,6 +306,22 @@ private fun rememberAppleMusicMotionFrame(
         val blurRadius = (minOf(bw, bh) * 0.42f).roundToInt().coerceAtLeast(12)
         val startMs = System.nanoTime() / 1_000_000L
 
+        // Apple Music menghitung frame pertama langsung di thread UI (bitmap kerja cuma
+        // ~59x127 px), jadi swirl sudah ada saat lagu baru tampil. Di sini hanya frame
+        // pertama yang dihitung tanpa pindah dispatcher; frame berikutnya tetap di worker.
+        var firstFrame = true
+        val blurAndCrop: () -> ImageBitmap = {
+            warpedBmp.readPixels(pixels)
+            repeat(FULL_BLUR_PASSES) {
+                boxBlurPass(pixels, scratch, bw, bh, blurRadius, horizontal = true)
+                boxBlurPass(scratch, pixels, bw, bh, blurRadius, horizontal = false)
+            }
+            for (row in 0 until cropH) {
+                System.arraycopy(pixels, (cropY + row) * bw + cropX, cropped, row * cropW, cropW)
+            }
+            imageBitmapOf(cropped, cropW, cropH)
+        }
+
         while (isActive) {
             val elapsedMs = (System.nanoTime() / 1_000_000L) - startMs
             val angle1 = -360f * ((elapsedMs % 120_000L) / 120_000f)
@@ -355,17 +371,12 @@ private fun rememberAppleMusicMotionFrame(
             // 5x5 mesh warp (L.M1..M5)
             warpedCanvas.drawVertices(meshVertices, BlendMode.Modulate, meshPaint)
 
-            // Blur + crop 1.3x overscan border off the main thread
-            val nextFrame = withContext(Dispatchers.Default) {
-                warpedBmp.readPixels(pixels)
-                repeat(FULL_BLUR_PASSES) {
-                    boxBlurPass(pixels, scratch, bw, bh, blurRadius, horizontal = true)
-                    boxBlurPass(scratch, pixels, bw, bh, blurRadius, horizontal = false)
-                }
-                for (row in 0 until cropH) {
-                    System.arraycopy(pixels, (cropY + row) * bw + cropX, cropped, row * cropW, cropW)
-                }
-                imageBitmapOf(cropped, cropW, cropH)
+            // Blur + crop 1.3x overscan border: frame pertama inline, sisanya off the main thread
+            val nextFrame = if (firstFrame) {
+                firstFrame = false
+                blurAndCrop()
+            } else {
+                withContext(Dispatchers.Default) { blurAndCrop() }
             }
             frame = AppleMotionFrame(nextFrame, src, swapId, handoff)
             delay(MOTION_FRAME_DELAY_MS)
@@ -404,6 +415,24 @@ private fun rememberMotionVertices(normalized: FloatArray, width: Float, height:
     )
 }
 
+/**
+ * Menghangatkan cover 128 px mentah untuk swirl Apple Music sebelum lagunya tampil, supaya
+ * [rememberFullArtworkSourceImage] menemukannya di cache dan swirl tidak menunggu decode.
+ * [imageUrl] harus URL mentah yang sama dengan yang dipakai player (bukan hasil artworkAt).
+ * Panggil di Main, seperti prefetch lain yang memakai cache ber-kunci URL.
+ */
+internal suspend fun prefetchAppleSwirlSource(context: PlatformContext, imageUrl: String) {
+    if (fullRawArtCache[imageUrl] != null) return
+    val request = ImageRequest.Builder(context)
+        .data(imageUrl.artworkAt(ART_PX))
+        .size(FULL_BLUR_SOURCE_PX)
+        .forPixelAccess()
+        .build()
+    val bitmap = (SingletonImageLoader.get(context).execute(request) as? SuccessResult)
+        ?.image?.toImageBitmap() ?: return
+    fullRawArtCache[imageUrl] = bitmap
+}
+
 /** Blur cover diam yang sudah tersimpan untuk [url] (tanpa memuat apa pun), atau null. */
 internal fun cachedStillBlur(url: String?): ImageBitmap? = url?.let { fullBlurCache[it] }
 
@@ -436,6 +465,8 @@ suspend fun prefetchAutoMixArtwork(context: PlatformContext, imageUrl: String) {
             .build()
         val bitmap = (loader.execute(request) as? SuccessResult)?.image?.toImageBitmap()
         if (bitmap != null) {
+            // Sumber swirl Apple Music ikut dihangatkan, supaya frame pertama tidak menunggu decode.
+            fullRawArtCache[imageUrl] = bitmap
             fullBlurCache[imageUrl] = withContext(Dispatchers.Default) { bitmap.boxBlurred(FULL_BLUR_PASSES) }
         }
     }
