@@ -33,6 +33,8 @@ import androidx.compose.ui.graphics.Canvas as ComposeCanvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.ImageShader
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.TileMode
@@ -494,6 +496,8 @@ fun FullArtworkBlurBackdrop(
     clipOverlayAlpha: () -> Float = { 0f },
     appleMusicStyle: Boolean = false,
 ) {
+    // Follows the in-app theme (ZenithTheme), like Apple Music's day/night color resources.
+    val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
     var viewSize by remember { mutableStateOf(IntSize.Zero) }
     val motionFrame = rememberAppleMusicMotionFrame(
         source = if (appleMusicStyle) motionSource else null,
@@ -647,8 +651,12 @@ fun FullArtworkBlurBackdrop(
                         1f to Color.Black.copy(alpha = 0.44f),
                     ),
                 )
+            } else if (appleMusicStyle) {
+                // Apple Music LyricsBackgroundLayerView: black scrim, then white scrim.
+                drawRect(color = if (isDarkTheme) AppleMusicScrimBlackNight else AppleMusicScrimBlackDay)
+                drawRect(color = if (isDarkTheme) AppleMusicScrimWhiteNight else AppleMusicScrimWhiteDay)
             } else {
-                drawRect(brush = if (appleMusicStyle) AppleMusicArtworkScrim else FullArtworkScrim)
+                drawRect(brush = FullArtworkScrim)
             }
         }
     }
@@ -1043,12 +1051,17 @@ private val FullArtworkScrim = Brush.verticalGradient(
     1f to Color.Black.copy(alpha = 0.44f),
 )
 
-private val AppleMusicArtworkScrim = Brush.verticalGradient(
-    0f to Color.Transparent,
-    0.45f to Color.Black.copy(alpha = 0.04f),
-    0.75f to Color.Black.copy(alpha = 0.12f),
-    1f to Color.Black.copy(alpha = 0.20f),
-)
+/** Apple Music 7.0.0 lyrics_bg_layer_black_scrim (0x7f0600c8): day black_alpha_30. */
+private val AppleMusicScrimBlackDay = Color(0x4D000000)
+
+/** Apple Music 7.0.0 lyrics_bg_layer_black_scrim (0x7f0600c8): night black_alpha_50. */
+private val AppleMusicScrimBlackNight = Color(0x80000000)
+
+/** Apple Music 7.0.0 lyrics_bg_layer_white_scrim (0x7f0600c9): day white_alpha_10. */
+private val AppleMusicScrimWhiteDay = Color(0x1AFFFFFF)
+
+/** Apple Music 7.0.0 lyrics_bg_layer_white_scrim (0x7f0600c9): night white_alpha_5. */
+private val AppleMusicScrimWhiteNight = Color(0x0DFFFFFF)
 
 /** Drawn only until an artwork has been read — never a colour anyone chose. */
 private val FallbackBackdrop = Color(0xFF121212)
