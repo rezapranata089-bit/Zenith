@@ -552,7 +552,6 @@
         <item quantity="other">%1$d menit</item>
     </plurals>
     <string name="biggest_day_note">Hari terbesar Anda adalah %1$s dengan %2$s waktu mendengarkan.</string>
-    <string name="close_replay">Tutup Replay</string>
     <string name="replay_brand">Zenith Replay</string>
     <string name="replay_story_intro_a">Tahun Anda\n</string>
     <string name="replay_story_intro_b">dalam musik.</string>
@@ -572,12 +571,18 @@
     <string name="replay_story_final_a">Setiap lagu </string>
     <string name="replay_story_final_b">punya cerita.</string>
     <string name="replay_story_final_sub">Ini milik Anda.</string>
+    <string name="replay_story_discovery_a">Anda menemukan </string>
+    <string name="replay_story_discovery_b">favorit baru.</string>
+    <string name="replay_story_journey_a">Tahun Anda, </string>
+    <string name="replay_story_journey_b">bulan demi bulan.</string>
+    <string name="replay_kicker_discovery">Artis baru yang Anda temukan</string>
+    <string name="replay_kicker_journey">Perjalanan mendengarkan Anda</string>
+    <string name="replay_stat_new_artists">Artis baru</string>
     <string name="replay_total_minutes">Total menit mendengarkan</string>
     <string name="replay_stat_hours">Jam</string>
     <string name="replay_stat_per_day">Per hari</string>
     <string name="replay_stat_busiest">Hari tersibuk</string>
     <string name="replay_kicker_top_artist">Artis teratas Anda</string>
-    <string name="replay_kicker_personality">Kepribadian musik Anda</string>
     <string name="replay_share_of_listening">%1$d%% dari semua yang Anda putar</string>
     <string name="replay_persona_night_title">Si Penjelajah Malam</string>
     <string name="replay_persona_night_desc">Waktu mendengarkan terbaik Anda ada setelah gelap, saat dunia sepi dan musik terasa lebih keras.</string>
@@ -596,7 +601,6 @@
     <string name="replay_stat_plays">Putaran</string>
     <string name="replay_stat_songs">Lagu</string>
     <string name="replay_stat_artists">Artis</string>
-    <string name="replay_stat_albums">Album</string>
     <string name="replay_stat_night">Larut malam</string>
     <string name="replay_stat_repeat">Putaran/lagu</string>
     <string name="couldnt_draw_picture">Tidak dapat membuat gambar</string>
@@ -736,7 +740,6 @@
         <item quantity="other">%1$d bulan mendengarkan</item>
     </plurals>
     <string name="no_local_albums">Belum ada yang termasuk album atau playlist di sini. Unduh album atau playlist lengkap dan akan muncul di sini.</string>
-    <string name="play_your_replay">Putar Replay Anda</string>
     <string name="replay_minutes_amount">%1$s menit</string>
     <string name="replay_head_since">Anda telah mendengarkan lebih dari %1$s sejak %2$s.</string>
     <string name="replay_head_in">Anda telah mendengarkan lebih dari %1$s pada %2$s.</string>
@@ -748,6 +751,7 @@
     <string name="this_month">Bulan ini</string>
     <string name="this_year">Tahun ini</string>
     <string name="all_time">Sepanjang waktu</string>
+    <string name="replay_preparing_audio">Menyiapkan Replay…</string>
 
     <!-- Listen together -->
     <string name="listen_together">Dengar bersama</string>
@@ -876,8 +880,35 @@
     <string name="automix_performance">Performa Automix</string>
 
     <string name="automix_performance_subtitle">Mengatur seberapa banyak CPU yang dapat digunakan analisis latar belakang</string>
+    <string name="automix_length">Panjang mix</string>
+    <string name="automix_length_subtitle">Mengatur berapa lama Automix menumpuk dua lagu</string>
+    <string name="automix_length_auto">Otomatis</string>
+    <string name="automix_length_auto_subtitle">Automix memilih panjang untuk tiap pasangan lagu</string>
+    <string name="automix_length_short">8 bar</string>
+    <string name="automix_length_short_subtitle">Campuran lebih rapat sepanjang 8 bar</string>
+    <string name="automix_length_long">16 bar</string>
+    <string name="automix_length_long_subtitle">Campuran panjang dan halus sepanjang 16 bar</string>
+    <string name="automix_style">Gaya mix</string>
+    <string name="automix_style_subtitle">Mengatur cara Automix mencampur dua lagu</string>
+    <string name="automix_style_auto">Otomatis</string>
+    <string name="automix_style_auto_subtitle">Blend beat-match atau filter, dipilih untuk tiap pasangan lagu</string>
+    <string name="automix_style_filter">Sapuan filter</string>
+    <string name="automix_style_filter_subtitle">Lagu keluar menutup di balik filter low-pass</string>
+    <string name="automix_style_crossfade">Crossfade</string>
+    <string name="automix_style_crossfade_subtitle">Fade equal-power biasa, tanpa beat-match</string>
+    <string name="automix_style_blend">Blend</string>
+    <string name="automix_style_blend_subtitle">Blend beat-match dengan pertukaran bass, bila tempo kedua lagu cocok</string>
+    <string name="mix_edit_transition">Edit transisi</string>
+    <string name="mix_edit_transition_hint">Panjang, gaya, dan titik dalam satu halaman</string>
+    <string name="mix_button">Mix</string>
+    <string name="automix_custom_footer">Panjang atau gaya tetap menggantikan loop mix. Pasangan yang tidak muat dengan panjang tetap kembali ke Otomatis.</string>
 
     <string name="automix_performance_warning">Performa lebih tinggi menganalisis lebih cepat tetapi menggunakan lebih banyak baterai.</string>
+    <string name="mix_out_here">Mix keluar di sini</string>
+    <string name="mix_in_here">Mix masuk di sini</string>
+    <string name="mix_point_auto">Otomatis</string>
+    <string name="mix_point_this_song_only">Memakai posisi putar saat ini · hanya lagu ini</string>
+    <string name="mix_points_reset">Atur ulang titik mix</string>
 
     <string name="blur_unfocused_lyrics">Buramkan lirik yang tidak aktif</string>
 
@@ -1407,10 +1438,6 @@
     <string name="show_queue_history_subtitle">Menampilkan hingga 25 lagu yang sudah diputar di atas “Sedang diputar” di antrean</string>
     <string name="not_enough_this_week">Putar beberapa lagu lagi minggu ini untuk membuka Replay Anda.</string>
     <string name="replay_this_week">Minggu ini</string>
-    <string name="replay_period_weekly">Mingguan</string>
-    <string name="replay_period_monthly">Bulanan</string>
-    <string name="replay_period_yearly">Tahunan</string>
-    <string name="replay_period_lifetime">Sepanjang masa</string>
     <string name="onboarding_title">Jutaan lagu, streaming di Zenith</string>
     <string name="onboarding_name_prompt">Anda ingin dipanggil apa?</string>
     <string name="onboarding_name_hint">Nama Anda</string>

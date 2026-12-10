@@ -61,7 +61,6 @@ import com.music.zenith.data.model.artworkAt
 import com.music.zenith.ui.components.ExplicitSongTitle
 import com.music.zenith.ui.components.FadingLine
 import com.music.zenith.ui.components.TrackTextSwitch
-import com.music.zenith.ui.components.LocalLiquidGlassEnabled
 import com.music.zenith.ui.components.MiniPlayerNextButton
 import com.music.zenith.ui.components.MiniPlayerPlayPauseButton
 import com.music.zenith.ui.components.glassContentColor
@@ -85,14 +84,11 @@ private const val MINI_ROW_UNTIL = 0.2f
  * text half-visible on it.
  */
 private const val MINI_ROW_UNTIL_LIGHT = 0.1f
-private const val PANEL_FILL_UNTIL_LIGHT = 0.1f
-private const val PANEL_FILL_UNTIL_DARK = 0.2f
+private const val PANEL_FILL_UNTIL_LIGHT = 0.05f
+private const val PANEL_FILL_UNTIL_DARK = 0.06f
 
 /** Sisa jarak buka tempat rim terus memudar setelah fill polos menggantikan glass, supaya tidak terpotong. */
 private const val PANEL_RIM_FADE_SPAN = 0.4f
-
-/** What the panel is filled with where the liquid glass is off. */
-private val PanelFallbackFill = Color(0xFF151517)
 
 private val MINI_ART_CORNER = 5.7.dp
 
@@ -231,6 +227,8 @@ fun PlayerPanel(
                         modifier = Modifier
                             .windowSized(dock) { full }
                             .graphicsLayer { alpha = dock.panelFill(fillUntil) },
+                        motionSource = dock.panelBlurSource,
+                        appleMusicStyle = dock.panelBlurApple,
                     )
                 }
                 Box(
@@ -273,7 +271,11 @@ fun PlayerPanel(
                             .fillMaxWidth()
                             .height(rowHeight)
                             .graphicsLayer {
-                                alpha = (1f - dock.openFraction() / rowUntil).coerceIn(0f, 1f)
+                                alpha = if (dock.panelBlurApple) {
+                                    kotlin.math.exp(-300.0 * dock.openFraction().toDouble()).toFloat().coerceIn(0f, 1f)
+                                } else {
+                                    (1f - dock.openFraction() / rowUntil).coerceIn(0f, 1f)
+                                }
                             },
                     )
                 }

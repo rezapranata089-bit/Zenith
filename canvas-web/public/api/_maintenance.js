@@ -150,4 +150,4 @@ async function isMaintenance(req) {
   return true;
 }
 
-module.exports = { getMaintenance, setMaintenance, isMaintenance, readSession, isAdminUid };
+module.exports = { googleToken, getMaintenance, setMaintenance, isMaintenance, readSession, isAdminUid };

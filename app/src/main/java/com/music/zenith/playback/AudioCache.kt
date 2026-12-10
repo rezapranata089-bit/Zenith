@@ -2067,7 +2067,7 @@ object AudioCache {
         )
     }
 
-    fun requestAnalysisHead(uri: Uri, force: Boolean = false) {
+    fun requestAnalysisHead(uri: Uri, force: Boolean = false, refetch: Boolean = false) {
         // Each of these gates used to stop a head dead with nothing in the
         // log to show for it: an unwired cache or upstream looked from the
         // outside exactly like a network that refuses everything.
@@ -2085,6 +2085,9 @@ object AudioCache {
             val retryAt = analysisHeadRetryAt[videoId]
             if (retryAt != null && SystemClock.elapsedRealtime() < retryAt) return
         }
+        // Editor mix: salinan yang sudah pernah diambil bisa terbuang dari cache, jadi
+        // satu round lagi diizinkan selama tidak ada round yang sedang berjalan.
+        if (refetch && videoId !in analysisHeadsInFlight) analysisHeads.remove(videoId)
         // One round per track per session, and it is sized correctly up front
         // rather than grown into. See [analysisHeadSize] for why growing it was
         // the wrong shape.

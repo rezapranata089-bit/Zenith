@@ -24,6 +24,7 @@ import com.music.zenith.data.lyrics.LyricsTranslation
 import com.music.zenith.data.model.Song
 import com.music.zenith.data.settings.AppSettings
 import com.music.zenith.data.settings.LastPlayerScreen
+import com.music.zenith.data.settings.MixPairConfig
 import com.music.zenith.data.sources.DeviceCodecs
 import com.music.zenith.playback.AudioOutputStatus
 import com.music.zenith.playback.AudioRouting
@@ -73,6 +74,7 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val hideStatusBar get() = AppSettings.hideStatusBarInPlayer
         override val lastPlayerScreen get() = AppSettings.lastPlayerScreen
         override val legacyMeshGradient get() = AppSettings.legacyMeshGradient
+        override val appleMusicBlur get() = AppSettings.appleMusicBlur
         override val lyricsBlur get() = AppSettings.lyricsBlur
         override val liquidFlow get() = AppSettings.liquidFlow
         override val lyricsOffsetMs get() = AppSettings.lyricsOffsetMs
@@ -105,6 +107,11 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val smartMixBlend get() = AppSettings.smartMixBlend
         override val smartMixView get() = AppSettings.smartMixView
         override val smartMixProgress get() = AppSettings.smartMixProgress
+        override val mixPreview get() = AppSettings.mixPreview
+        override val mixPairConfigs get() = AppSettings.mixPairConfigs
+        override val mixCustomizablePair get() = AppSettings.mixCustomizablePair
+        override val automixTransitionStyle get() = AppSettings.automixTransitionStyle
+        override val automixTransitionLength get() = AppSettings.automixTransitionLength
         override val smartTransitionWindow get() = AppSettings.smartTransitionWindow
         override val spotifyCanvasAutoHide get() = AppSettings.spotifyCanvasAutoHide
         override val syncedLyrics get() = AppSettings.syncedLyrics
@@ -114,6 +121,18 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
 
         override fun setLastPlayerScreen(value: LastPlayerScreen) = AppSettings.setLastPlayerScreen(value)
         override fun setLyricsOffsetMs(value: Int) = AppSettings.setLyricsOffsetMs(value)
+        override fun setMixEditorWanted(value: Boolean) {
+            AppSettings.mixEditorWanted.value = value
+        }
+        override fun setMixPairConfig(outId: String, inId: String, config: MixPairConfig?) =
+            AppSettings.setMixPairConfig(outId, inId, config)
+        override fun setMixPoint(trackId: String, isOut: Boolean, seconds: Double?) =
+            AppSettings.setMixPoint(trackId, isOut, seconds)
+        override val mixPreviewPlaying get() = AppSettings.mixPreviewPlaying
+        override fun requestMixPreview(outId: String, inId: String, fromSeconds: Double?) {
+            AppSettings.mixPreviewRequest.value =
+                com.music.zenith.data.settings.MixPreviewRequest(outId, inId, fromSeconds)
+        }
     }
 
     override fun cachedCanvas(song: Song): CanvasArtwork? = CanvasRepository.cached(song)

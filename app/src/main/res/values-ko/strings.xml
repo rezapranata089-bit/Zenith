@@ -286,7 +286,34 @@
     <string name="crossfade_on_skip_subtitle">건너뛴 곡으로 서서히 전환되고 커버도 함께 부드럽게 바뀌어요</string>
     <string name="automix_performance">Automix 성능</string>
     <string name="automix_performance_subtitle">백그라운드 분석에 사용할 CPU 양을 설정해요</string>
+    <string name="automix_length">믹스 길이</string>
+    <string name="automix_length_subtitle">Automix가 두 곡을 겹치는 시간을 설정해요</string>
+    <string name="automix_length_auto">자동</string>
+    <string name="automix_length_auto_subtitle">Automix가 곡 쌍마다 길이를 정해요</string>
+    <string name="automix_length_short">8마디</string>
+    <string name="automix_length_short_subtitle">8마디의 짧고 탄탄한 전환</string>
+    <string name="automix_length_long">16마디</string>
+    <string name="automix_length_long_subtitle">16마디의 길고 부드러운 전환</string>
+    <string name="automix_style">믹스 스타일</string>
+    <string name="automix_style_subtitle">Automix가 두 곡을 섞는 방식을 설정해요</string>
+    <string name="automix_style_auto">자동</string>
+    <string name="automix_style_auto_subtitle">비트 매칭 블렌드 또는 필터를 곡 쌍마다 선택해요</string>
+    <string name="automix_style_filter">필터 스윕</string>
+    <string name="automix_style_filter_subtitle">나가는 곡이 로우패스 필터 뒤로 닫혀요</string>
+    <string name="automix_style_crossfade">크로스페이드</string>
+    <string name="automix_style_crossfade_subtitle">비트 매칭 없는 일반 이퀄 파워 페이드</string>
+    <string name="automix_style_blend">블렌드</string>
+    <string name="automix_style_blend_subtitle">템포가 맞을 때 베이스 스왑이 있는 비트 매칭 블렌드</string>
+    <string name="mix_edit_transition">전환 편집</string>
+    <string name="mix_edit_transition_hint">길이, 스타일, 지점을 한 화면에서</string>
+    <string name="mix_button">믹스</string>
+    <string name="automix_custom_footer">고정 길이나 스타일을 고르면 루프 믹스를 대신해요. 고정 길이에 맞지 않는 곡 쌍은 자동으로 돌아가요.</string>
     <string name="automix_performance_warning">성능을 높이면 곡을 더 빠르게 분석하지만 배터리를 더 많이 쓰고 기기가 더 뜨거워질 수 있어요.</string>
+    <string name="mix_out_here">여기서 믹스 아웃</string>
+    <string name="mix_in_here">여기서 믹스 인</string>
+    <string name="mix_point_auto">자동</string>
+    <string name="mix_point_this_song_only">현재 재생 위치 사용 · 이 곡에만 적용</string>
+    <string name="mix_points_reset">믹스 지점 초기화</string>
     <string name="automix_mode_efficient">절약</string>
     <string name="automix_mode_efficient_subtitle">스레드 1개 · 발열과 배터리 사용 최소 · 분석이 더 오래 걸릴 수 있어요</string>
     <string name="automix_mode_balanced">균형</string>
@@ -845,7 +872,6 @@
         <item quantity="other">%1$d분</item>
     </plurals>
     <string name="biggest_day_note">가장 많이 들은 날: %1$s (%2$s 청취)</string>
-    <string name="close_replay">Replay 닫기</string>
     <string name="couldnt_draw_picture">이미지를 만들 수 없어요</string>
     <string name="default_replay_holder">Zenith 리스너</string>
     <string name="different_albums">다양한 앨범</string>
@@ -986,7 +1012,6 @@
         <item quantity="other">%1$d개월 분량의 청취 기록</item>
     </plurals>
     <string name="no_local_albums">아직 앨범이나 플레이리스트에 속한 항목이 없어요. 앨범이나 플레이리스트 전체를 다운로드하면 여기에 표시돼요.</string>
-    <string name="play_your_replay">Replay 재생</string>
     <string name="replay_minutes_amount">%1$s분</string>
     <string name="replay_head_since">%2$s부터 %1$s 넘게 들었어요.</string>
     <string name="replay_head_in">%2$s에 %1$s 넘게 들었어요.</string>
@@ -997,12 +1022,9 @@
     <string name="counted_on_device_with_zenith">Zenith로 이 기기에서 집계했어요</string>
     <string name="this_month">이번 달</string>
     <string name="replay_this_week">이번 주</string>
-    <string name="replay_period_weekly">주간</string>
-    <string name="replay_period_monthly">월간</string>
-    <string name="replay_period_yearly">연간</string>
-    <string name="replay_period_lifetime">전체</string>
     <string name="this_year">올해</string>
     <string name="all_time">전체 기간</string>
+    <string name="replay_preparing_audio">리플레이 준비 중…</string>
     <string name="switch_account">계정 전환</string>
     <string name="accounts">계정</string>
     <string name="personal">개인</string>

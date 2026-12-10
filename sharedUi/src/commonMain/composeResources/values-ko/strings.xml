@@ -226,6 +226,8 @@
     <string name="top_pick_most_played_title">가장 많이 재생</string>
     <string name="top_pick_label_discover">발견</string>
     <string name="top_pick_label_mix">맞춤 믹스</string>
+    <string name="top_pick_label_replay">나의 Replay</string>
+    <string name="top_pick_replay_tagline">음악으로 돌아본 나의 한 해</string>
     <string name="top_pick_based_on_listening">감상 기록 기반</string>
     <string name="top_pick_just_dropped">방금 공개</string>
     <string name="top_pick_new_to_you">처음 만나는 음악</string>

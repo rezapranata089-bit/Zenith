@@ -156,8 +156,6 @@ import com.music.zenith.data.settings.LibrarySort
 import com.music.zenith.data.settings.ThemeMode
 import com.music.zenith.ui.components.AccountProfileSelector
 import com.music.zenith.ui.components.ChartCountryDropdown
-import com.music.zenith.ui.components.ChartCountryButton
-import com.music.zenith.ui.components.ChartCountryMenu
 import com.music.zenith.ui.components.JellyMenuBody
 import com.music.zenith.ui.components.iosMenuJelly
 import com.music.zenith.ui.components.jellyMenuRow
@@ -261,12 +259,12 @@ import com.music.zenith.playback.setQueueDragActive
 import com.music.zenith.ui.MainViewModel
 import com.music.zenith.ui.SearchSource
 import com.music.zenith.ui.components.BottomFadeScrim
+import com.music.zenith.ui.components.PageChromeAccent
 import com.music.zenith.ui.components.PageChromeTint
 import com.music.zenith.ui.components.TopFadeBlur
 import com.music.zenith.ui.components.FloatingBarsTapGuard
 import com.music.zenith.ui.components.BottomTab
 import com.music.zenith.ui.components.FLOATING_BAR_MAX_WIDTH
-import com.music.zenith.ui.components.FloatingBottomBar
 import com.music.zenith.ui.components.GlassMiniPlayer
 import com.music.zenith.ui.components.GlassNavBar
 import com.music.zenith.ui.components.GlassSearchBar
@@ -299,7 +297,6 @@ import com.music.zenith.data.sources.SourceConfig
 import com.music.zenith.data.sources.SourceKind
 import com.music.zenith.data.sources.SourceRegistry
 import com.music.zenith.ui.components.ListenBrainzTokenAlert
-import com.music.zenith.ui.components.MiniPlayer
 import com.music.zenith.ui.components.QueueActionNotice
 import com.music.zenith.ui.components.QueueActionNoticeHost
 import com.music.zenith.ui.components.TopBarAccountButton
@@ -352,6 +349,7 @@ import com.music.zenith.ui.player.NowPlayingScreen
 import com.music.zenith.ui.player.MusicVideoEngine
 import com.music.zenith.ui.player.PlayerSheetMotion
 import com.music.zenith.ui.player.AddSongsRequest
+import com.music.zenith.ui.player.MixViewRequest
 import com.music.zenith.ui.components.AddSongsDialog
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -2847,6 +2845,33 @@ private fun ZenithApp(
     val replayCards = remember(replay.summary) {
         replay.summary?.takeUnless { it.isEmpty }?.cards(context).orEmpty()
     }
+    // Replay of the latest opened year (opens 30 Nov), as the first Top Picks card.
+    val replayYearCard by androidx.compose.runtime.produceState<TopPick?>(null, selectedTab) {
+        val today = java.time.LocalDate.now()
+        // Only 30 Nov through January; outside that window there is no card.
+        val year = when {
+            com.music.zenith.ui.replay.replayYearOpen(year = today.year, today = today) -> today.year
+            today.month == java.time.Month.JANUARY -> today.year - 1
+            else -> {
+                value = null
+                return@produceState
+            }
+        }
+        val anchor = if (year == today.year) today else java.time.LocalDate.of(year, 1, 1)
+        value = runCatching {
+            com.music.zenith.data.stats.ListeningStats.summary(
+                com.music.zenith.data.stats.ReplayPeriod.THIS_YEAR,
+                anchor,
+            )
+        }.getOrNull()?.takeUnless { it.isEmpty }?.let { s ->
+            TopPick(
+                kind = TopPickKind.REPLAY_YEAR,
+                title = "Replay",
+                subtitle = s.artists.take(3).joinToString(", ") { it.title },
+                year = year,
+            )
+        }
+    }
 
     // ---- The track in the player ----
     // Whatever started this track knew its title and its artwork, but rarely
@@ -3082,6 +3107,7 @@ private fun ZenithApp(
                 } else {
                     scope.launch {
                         val found = YtMusicRepository.findArtistPageId(name).getOrNull()
+                            ?: YtMusicRepository.findArtistPageIdForTrack(name, song).getOrNull()
                         if (found != null) {
                             viewModel.openDetail(
                                 found,
@@ -3804,6 +3830,12 @@ private fun ZenithApp(
                                     viewModel.openDetail(id, name, "Artist", null, BrowseType.ARTIST)
                                 },
                                 onAddSuggested = { song -> viewModel.addSuggestedSong(page.browseId, song) },
+                                onEditMixTransition = { songs, index ->
+                                    // Lagu keluar jadi lagu aktif, lagu masuk jadi berikutnya, lalu editor dibuka di atas player.
+                                    playDetailSongs(songs, index)
+                                    showNowPlaying = true
+                                    MixViewRequest.open = true
+                                },
                                 onAddSongs = if (localPlaylists.any { it.browseId == page.browseId }) {
                                     {
                                         // Kept on this device: same popup, picks go to the local store.
@@ -3935,11 +3967,23 @@ private fun ZenithApp(
                                 onLoadMore = viewModel::loadMoreHome,
                                 loadingMore = homeLoadingMore,
                                 recentlyPlayedLoading = homeRecentlyPlayedLoading && !hideHomeRecents,
-                                topPicks = topPicks,
+                                topPicks = topPicks?.let { list ->
+                                    replayYearCard?.let { card ->
+                                        listOf(card) + list.filter { it.kind != TopPickKind.REPLAY_YEAR }
+                                    } ?: list
+                                },
                                 topPicksLoading = topPicksLoading,
                                 listenerName = account?.name,
                                 onTopPickClick = { pick: TopPick, label: String ->
-                                    if (pick.kind == TopPickKind.MOOD) {
+                                    if (pick.kind == TopPickKind.REPLAY_YEAR) {
+                                        val now = java.time.LocalDate.now()
+                                        replay.onAnchorChange(
+                                            if (pick.year == now.year) now else java.time.LocalDate.of(pick.year, 1, 1),
+                                        )
+                                        setReplayPeriod(com.music.zenith.data.stats.ReplayPeriod.THIS_YEAR)
+                                        replayLandingPage = ReplayStoryPage.INTRO
+                                        navigator.push(AppRoute.Replay)
+                                    } else if (pick.kind == TopPickKind.MOOD) {
                                         navigator.push(AppRoute.Moods)
                                     } else {
                                         openTopPick(pick, label)
@@ -4344,6 +4388,12 @@ private fun ZenithApp(
                 } else {
                     MaterialTheme.colorScheme.background
                 }
+                // Aksen dari server untuk halaman artis yang punya logo (Apple Music
+                // atau komunitas); null di halaman lain, sehingga warna bawaan dipakai.
+                val chromeAccent = detail
+                    ?.takeIf { isDetailVisible && route == null && it.type == BrowseType.ARTIST }
+                    ?.let { PageChromeAccent.of(it.browseId) }
+                androidx.compose.runtime.SideEffect { PageChromeAccent.active = chromeAccent }
                 // Apple's scroll edge: what passes up under the status bar and the
                 // controls is blurred — hardest at the top, none just below the
                 // controls — rather than faded out to the page colour. It is a
@@ -4384,7 +4434,9 @@ private fun ZenithApp(
                             results != null && searchSuggestions.isEmpty()
                     }
                 }
-                val headerListState = artistListState ?: homeListState.takeIf { homeHeadingVisible }
+                val headerListState = artistListState
+                    ?: homeListState.takeIf { homeHeadingVisible }
+                    ?: replayListState.takeIf { route == AppRoute.Replay }
                 // Header (foto profil + pill) turun/naik antara posisi Home dan tab lain
                 // dengan spring sedikit membal, bukan loncat saat tab berpindah.
                 val homeHeaderBlend = animateFloatAsState(
@@ -4405,8 +4457,10 @@ private fun ZenithApp(
                     ),
                     label = "searchHeaderBlend",
                 )
-                val fadeStart = if (artistListState != null) TOP_FADE_START else 0f
-                val fadeRamp = if (artistListState != null) TOP_FADE_RAMP else 1f
+                // Replay's gradient runs up under the status bar like an artist
+                // header, so the blur only comes in once content scrolls under it.
+                val fadeStart = if (artistListState != null || route == AppRoute.Replay) TOP_FADE_START else 0f
+                val fadeRamp = if (artistListState != null || route == AppRoute.Replay) TOP_FADE_RAMP else 1f
                 val topFadeAlpha by remember(headerListState, fadeStart, fadeRamp) {
                     derivedStateOf {
                         val list = headerListState ?: return@derivedStateOf 1f
@@ -4828,7 +4882,7 @@ private fun ZenithApp(
                                     Icon(
                                         SfIcons.Share,
                                         contentDescription = stringResource(R.string.share),
-                                        tint = MaterialTheme.colorScheme.onSurface,
+                                        tint = PageChromeAccent.active ?: MaterialTheme.colorScheme.onSurface,
                                     )
                                 }
                             }
@@ -5675,6 +5729,7 @@ private fun ZenithApp(
                 } else {
                     null
                 },
+                onEditTransition = null,
                 onToggleSpatialAudio = if (fromPlayer && song.videoId.isNotBlank()) {
                     { AppSettings.setSpatialAudioForTrack(song.videoId, !spatialAudioOn) }
                 } else {
@@ -6029,6 +6084,20 @@ private fun ZenithApp(
                     viewModel.createPlaylist(title, privacy, target, cover) { created ->
                         // Dibuat dari tab Library (bukan dari menu lagu): masuk ke
                         // halaman playlist-nya dan langsung buka popup tambah lagu.
+                        if (target == null) {
+                            viewModel.openDetail(
+                                created.browseId,
+                                created.title,
+                                created.subtitle,
+                                created.thumbnailUrl,
+                                BrowseType.PLAYLIST,
+                            )
+                            addSongsPlaylist = created
+                        }
+                    }
+                },
+                onCreateMix = { title, privacy, cover ->
+                    viewModel.createPlaylist(title, privacy, target, cover, mix = true) { created ->
                         if (target == null) {
                             viewModel.openDetail(
                                 created.browseId,

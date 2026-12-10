@@ -68,7 +68,6 @@ import coil3.compose.AsyncImage
 import com.music.zenith.data.model.ROW_ART_PX
 import com.music.zenith.data.model.Song
 import com.music.zenith.data.model.artworkAt
-import com.music.zenith.playback.MusicOnlyPlayback
 import com.music.zenith.data.settings.AppSettings
 import com.music.zenith.sharedui.resources.Res as SharedRes
 import com.music.zenith.sharedui.resources.ic_player_next
@@ -596,7 +595,7 @@ fun MiniPlayer(
                     ExplicitSongTitle(
                         song = shown,
                         style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onBackground,
+                        color = PageChromeAccent.active ?: MaterialTheme.colorScheme.onBackground,
                         badgeColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         fadeOverflow = true,
                     )
@@ -618,7 +617,7 @@ fun MiniPlayer(
             } else {
                 MiniPlayerPlayPauseButton(
                     isPlaying = isPlaying,
-                    tint = MaterialTheme.colorScheme.onBackground,
+                    tint = PageChromeAccent.active ?: MaterialTheme.colorScheme.onBackground,
                     slot = GLYPH_SLOT,
                     glyphSize = GLYPH_SIZE,
                     onClick = {
@@ -631,7 +630,7 @@ fun MiniPlayer(
             // Faded and inert rather than removed while the host holds the
             // controls, so the bar keeps its shape — see [controlsLocked].
             MiniPlayerNextButton(
-                tint = MaterialTheme.colorScheme.onBackground
+                tint = (PageChromeAccent.active ?: MaterialTheme.colorScheme.onBackground)
                     .copy(alpha = if (controlsLocked) 0.3f else 1f),
                 enabled = !controlsLocked,
                 slot = GLYPH_SLOT,

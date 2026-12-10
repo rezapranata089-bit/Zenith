@@ -21,6 +21,7 @@
 <a href="#features">Features</a> ·
 <a href="#whats-different-from-bitchord">What's different</a> ·
 <a href="#community">Community</a> ·
+<a href="#support">Support</a> ·
 <a href="#credits">Credits</a>
 </p>
 
@@ -151,6 +152,25 @@ Zenith is my personal fork of [BitChord](https://github.com/kushagrasinghx/BitCh
 ## Community
 
 Join the discussion, share feedback or ask for help on [r/ZenithMusic](https://www.reddit.com/r/ZenithMusic/s/gN6chb7onR). Bug reports and feature requests are still welcome as [GitHub issues](../../issues).
+
+---
+
+## Support
+
+<p align="center">
+  Zenith is free and developed independently.<br>
+  If it is useful to you, your support helps cover the time and effort that go into maintaining and improving it. Thank you! 💜
+</p>
+
+<p align="center">
+  <a href="https://ko-fi.com/zeuxxi"><img src="https://img.shields.io/badge/Ko--fi-FF5E5B?style=for-the-badge&amp;logo=kofi&amp;logoColor=white" alt="Support on Ko-fi" /></a>
+  <a href="https://www.paypal.com/ncp/payment/5SL3BAY8LEEB2"><img src="https://img.shields.io/badge/PayPal-00457C?style=for-the-badge&amp;logo=paypal&amp;logoColor=white" alt="Support on PayPal" /></a>
+  <a href="https://saweria.co/Zeuxxi"><img src="https://img.shields.io/badge/Saweria-FAA43A?style=for-the-badge&amp;logo=githubsponsors&amp;logoColor=white" alt="Support on Saweria" /></a>
+</p>
+
+<p align="center">
+  <sub>🇮🇩 Saweria supports QRIS and local e-wallets · 🌍 Ko-fi and PayPal for international supporters</sub>
+</p>
 
 ---
 

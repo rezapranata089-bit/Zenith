@@ -24,4 +24,12 @@ gradle.startParameter.isParallelProjectExecutionEnabled = true
 include(":shared")
 include(":sharedUi")
 
+// Closed-source renderer: a git submodule on a private repo.
+if (file("private/applemusicblur/build.gradle.kts").exists()) {
+    include(":applemusicblur")
+    project(":applemusicblur").projectDir = file("private/applemusicblur")
+} else {
+    throw GradleException("Project configuration failed.")
+}
+
 include(":app")

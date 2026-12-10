@@ -65,7 +65,6 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
 import com.music.zenith.data.model.artworkAt
-import com.music.zenith.playback.MusicOnlyPlayback
 import com.music.zenith.ui.components.floatingtabbar.FloatingTabBar
 import com.music.zenith.ui.components.floatingtabbar.FloatingTabBarDefaults
 import com.music.zenith.ui.components.floatingtabbar.FloatingTabBarScrollConnection
@@ -142,7 +141,7 @@ fun GlassNavBar(
 // Tema gelap: aksen dicerahkan supaya tetap terbaca di atas glass yang memantulkan
 // cover cerah. Tema terang tidak berubah.
 val isDarkGlass = glass && contentColor == Color.White
-val selectedColor = if (isDarkGlass) {
+val selectedColor = PageChromeAccent.active ?: if (isDarkGlass) {
     lerp(MaterialTheme.colorScheme.primary, Color.White, 0.06f)
 } else {
     MaterialTheme.colorScheme.primary
@@ -253,7 +252,7 @@ val haptics = rememberHaptics()
             // Tema gelap: indikator digelapkan seperti Apple Music, bukan diangkat
             // putih, supaya ikon dan teks aktif yang cerah menonjol darinya.
             indicatorColor = if (!glass) {
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                (PageChromeAccent.active ?: MaterialTheme.colorScheme.primary).copy(alpha = 0.14f)
             } else if (isDarkGlass) {
                 Color.Black.copy(alpha = 0.30f)
             } else {
@@ -531,7 +530,7 @@ private fun GlassNowPlaying(
                     ExplicitSongTitle(
                         song = shown,
                         style = titleStyle,
-                        color = contentColor,
+                        color = PageChromeAccent.active ?: contentColor,
                         badgeColor = secondary,
                         fadeOverflow = true,
                     )
@@ -553,7 +552,7 @@ private fun GlassNowPlaying(
             } else {
                 MiniPlayerPlayPauseButton(
                     isPlaying = isPlaying,
-                    tint = contentColor,
+                    tint = PageChromeAccent.active ?: contentColor,
                     slot = glyphSlot,
                     glyphSize = glyphSize,
                     onClick = {
@@ -584,7 +583,8 @@ private fun GlassNowPlaying(
                     // Glyph centres 44dp apart, as Apple's are.
                     Spacer(Modifier.width(4.dp))
                     MiniPlayerNextButton(
-                        tint = contentColor.copy(alpha = if (controlsLocked) 0.3f else 1f),
+                        tint = (PageChromeAccent.active ?: contentColor)
+                            .copy(alpha = if (controlsLocked) 0.3f else 1f),
                         enabled = !controlsLocked,
                         slot = glyphSlot,
                         onClick = {

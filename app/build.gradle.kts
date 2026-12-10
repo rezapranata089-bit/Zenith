@@ -357,6 +357,10 @@ val newPipeExtractorStripped = tasks.register<org.gradle.api.tasks.bundling.Jar>
 dependencies {
     implementation(project(":shared"))
     implementation(project(":sharedUi"))
+    // Private Apple Music blur renderer; absent in public checkouts (see settings.gradle.kts).
+    if (rootProject.findProject(":applemusicblur") != null) {
+        implementation(project(":applemusicblur"))
+    }
 
     // ---- Compose (Material 3) ----
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")

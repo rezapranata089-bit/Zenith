@@ -142,6 +142,6 @@ module.exports = async (req, res) => {
 
     res.status(400).json({ error: "bad_action" });
   } catch (error) {
-    res.status(502).json({ error: "server_error", detail: String(error.message || error).slice(0, 120) });
+    res.status(502).json({ error: "server_error" });
   }
 };

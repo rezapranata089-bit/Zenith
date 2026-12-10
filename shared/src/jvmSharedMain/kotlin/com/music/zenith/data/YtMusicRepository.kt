@@ -6,6 +6,7 @@ import com.music.zenith.data.innertube.InnertubeParser
 import com.music.zenith.data.model.Account
 import com.music.zenith.data.model.AccountChannel
 import com.music.zenith.data.model.isExactArtistMatch
+import com.music.zenith.data.model.isNamePrefixMatch
 import com.music.zenith.data.model.normalizedArtistName
 import com.music.zenith.data.model.ArtistPage
 import com.music.zenith.data.model.BrowseType
@@ -825,8 +826,12 @@ object YtMusicRepository {
         InnertubeParser.parseSearchPage(Innertube.search(name, filter.params)).rows
             .filterIsInstance<SearchResult.Browse>()
             .map { it.item }
-            .firstOrNull { it.type == BrowseType.ARTIST && isExactArtistMatch(it.title, name) }
-            ?.browseId
+            .filter { it.type == BrowseType.ARTIST }
+            .let { artists ->
+                (artists.firstOrNull { isExactArtistMatch(it.title, name) }
+                    ?: artists.firstOrNull { isNamePrefixMatch(it.title, name) })
+                    ?.browseId
+            }
     }
 
     /**
@@ -841,6 +846,45 @@ object YtMusicRepository {
             .firstOrNull { it.videoId == videoId }
             ?: error("no watch entry for $videoId")
     }
+
+    /**
+     * The artist page a credit belongs to, proved by the track that is playing.
+     *
+     * For a credit whose name is not the channel's ("Noel Gallagher's High
+     * Flying Birds" against the page "Noel Gallagher"). The first few artist
+     * hits are opened, and one is accepted only when it lists the playing
+     * song, or a release with the song's or its album's title. A hit that does
+     * not is skipped, so nothing opens when no page can vouch for the track.
+     */
+    suspend fun findArtistPageIdForTrack(name: String, song: Song): Result<String?> =
+        call("artistByTrack:$name:${song.videoId}") {
+            val title = normalizedArtistName(song.title)
+            if (title.isEmpty()) return@call null
+            val album = song.albumName?.let { normalizedArtistName(it) }.orEmpty()
+            val filter = SearchFilter.ARTISTS
+            val candidates = InnertubeParser.parseSearchPage(Innertube.search(name, filter.params)).rows
+                .filterIsInstance<SearchResult.Browse>()
+                .map { it.item }
+                .filter { it.type == BrowseType.ARTIST }
+                .take(3)
+            for (hit in candidates) {
+                val id = hit.browseId ?: continue
+                val page = artistPage(id).getOrNull() ?: continue
+                val inSongs = page.songs.any {
+                    it.videoId == song.videoId || normalizedArtistName(it.title) == title
+                }
+                val inShelves = page.sections.any { shelf ->
+                    shelf.items.any { item ->
+                        val itemTitle = normalizedArtistName(item.title)
+                        item.videoId == song.videoId ||
+                            itemTitle == title ||
+                            (album.isNotEmpty() && itemTitle == album)
+                    }
+                }
+                if (inSongs || inShelves) return@call id
+            }
+            null
+        }
 
     /**
      * One page of a browse feed's tracks, and the token for the page after

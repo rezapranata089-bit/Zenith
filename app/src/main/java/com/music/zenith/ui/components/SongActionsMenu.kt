@@ -173,6 +173,11 @@ fun SongActionsMenu(
     /** Opens the timing control offered only by the main player's menu. */
     onLyricsOffset: (() -> Unit)? = null,
     /**
+     * Membuka editor transisi satu halaman untuk transisi lagu ini ke lagu berikutnya.
+     * Null menyembunyikan barisnya; hanya menu player yang menawarkannya.
+     */
+    onEditTransition: (() -> Unit)? = null,
+    /**
      * Flips spatial audio for the playing track and saves the choice for it.
      * Null hides the row; only the player's menu offers it.
      */
@@ -227,7 +232,7 @@ fun SongActionsMenu(
         val canRate = isOffline || signedIn
         val shareAction = onShare?.takeIf { !isOffline }
         val hasMore = onRollbackToOriginal != null || onUpgradeQuality != null ||
-            onToggleAudioVersion != null || showSleepTimer || onLyricsOffset != null ||
+            onToggleAudioVersion != null || showSleepTimer || onLyricsOffset != null || onEditTransition != null ||
             onCopyLog != null || onToggleSpatialAudio != null || onRemoveFromCache != null ||
             onRemoveFromHistory != null || (onUploadToWebDav != null && isOffline)
 
@@ -435,7 +440,7 @@ fun SongActionsMenu(
 
         // The player's own: about the track playing right now rather than
         // about the song as a thing in a library.
-        if (showingMore && (showSleepTimer || onLyricsOffset != null || onCopyLog != null || onToggleSpatialAudio != null)) {
+        if (showingMore && (showSleepTimer || onLyricsOffset != null || onEditTransition != null || onCopyLog != null || onToggleSpatialAudio != null)) {
             if (startsGroup()) IosMenuSeparator()
             if (showSleepTimer) {
                 ActionRow(
@@ -477,6 +482,16 @@ fun SongActionsMenu(
                     label = stringResource(R.string.lyrics_offset),
                     accent = palette.accent,
                     onClick = it,
+                )
+            }
+            // Satu halaman untuk seluruh pengaturan transisi lagu ini ke lagu berikutnya.
+            onEditTransition?.let { edit ->
+                ActionRow(
+                    icon = SfIcons.Sliders,
+                    label = stringResource(R.string.mix_edit_transition),
+                    description = stringResource(R.string.mix_edit_transition_hint),
+                    accent = palette.accent,
+                    onClick = edit,
                 )
             }
             // Last: the one row here nobody reaches for by accident.

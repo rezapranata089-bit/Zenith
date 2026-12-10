@@ -1,0 +1,285 @@
+* Host artistsignature.velixir.run:443 was resolved.
+* IPv6: 64:ff9b::3359:ee9
+* IPv4: 51.89.14.233
+*   Trying [64:ff9b::3359:ee9]:443...
+* Immediate connect fail for 64:ff9b::3359:ee9: Network is unreachable
+* connect to 64:ff9b::3359:ee9 port 443 from :: port 0 failed: Network is unreachable
+*   Trying 51.89.14.233:443...
+* ALPN: curl offers h2,http/1.1
+=> Send SSL data, 5 bytes (0x5)
+0000: ....*
+* TLSv1.3 (OUT), TLS handshake, Client hello (1):
+=> Send SSL data, 1578 bytes (0x62a)
+0000: ...&.....P.\N..&N_./...C$4}...0F...{4$ ........`l.J.. .*.~$.=.F.
+0040: ..z.2Q..<.......,.0.........+./...$.(.k.#.'.g.....9.....3.....=.
+0080: <.5./............ .....artistsignature.velixir.run..............
+00c0: .....................h2.http/1.1.........1.....6.4..............
+0100: .......................................+........-.....3.........
+0140: .o..RG.@5&...r`.2....\T.6.t...K.krc.L..d.C4.~..X.;:.IvFW.`{..i'.
+0180: .*.B\.e.l..9..tG&.*...Ry......q..PA.........F>#.+.....y..`.@K...
+01c0: !...6.H............5;.+.y.j.*..JT..^....D.y..~..q.2A........V.4-
+0200: .=q<J..k\...[...i......$\+..x2.!j.AP..... Q..l~.......S3.H...Y..
+0240: . .......=....*#,..B.._D.Q....|s..K..V.._.@..%......$....+....r 
+0280: (...5(Q2R....Z.....<...%.#~g.xS.7*.X-|6.:.J.I..=.. eP.k.j..s....
+02c0: T....Qr....e.{.......3A.....H..v.,...(.)4:..gtG.F].4Z..Y10Rp....
+0300: ..2..xY.C.....g..Fda..a...+A....\S..3.x.....!..<........'.M..5.*
+0340: ..s.5..4.l...@...@b.l..-.j...........(#.X..../...U..*%3...gG....
+0380: ...iFT....5T.U.#..8.8wZ.di....F.]......3..*..F.("M.k.:..S.|....v
+03c0: T+..;.k....7..JG..2.Cz........8J.ly..D..:Z.0.}!..j....b.3G5)Q...
+0400: c.5[w...$.T..#~".Q..8..%C".$.<...j....8...M'6....{.....ri6..\a] 
+0440: *..t..ly../.*W.XC..dn.&..JT..............Egw....y.>.{.ww{.`..}..
+0480: .!G.y..2.q...xe..4..K.G...8.D..6.`G.H....a.B...5.a@......Y...?..
+04c0: ..~.........j|K.2\2...4vw.x.......3.O....=.2.=.C..%......g rs.E.
+0500: ...r.G..~A.....$6...R..H...t<3.Ej@.!s..*.,I.Ii?..A....U.....vi..
+0540: \..v...J......`b..z...b`Z"....5...).^.....5..U/.;...D*s.s...<.@.
+0580: .fZ....I.....5m...A.*.:..K...^vR...&"%.n...c.i...Tl...>._p...._O
+05c0: 9o...B.J..Fp8.hp......K.*...&..f.....#.+V.;<8.\.......e.8#...h|.
+0600: .. .....,Ud4.R._..9..X.Y......w6..&.......
+* SSL Trust Anchors:
+*   CAfile: /data/data/com.termux/files/usr/etc/tls/cert.pem
+*   CApath: /data/data/com.termux/files/usr/etc/tls/certs
+<= Recv SSL data, 5 bytes (0x5)
+0000: .....
+* TLSv1.3 (IN), TLS handshake, Server hello (2):
+<= Recv SSL data, 1210 bytes (0x4ba)
+0000: .........Z1.....Sc.E..:.).2t.5....j0.b ........`l.J.. .*.~$.=.F.
+0040: ..z.2Q.....n.+.....3.d...`.>L.../+...5..e#.z..6.%...T.cqt.I.I..i
+0080: D.(....1.o)s...0....7XS.&.y...inw..b.2..J..._y.h[7~...}..d.p....
+00c0: ....V...+..fq..O"..>....`CcS.O.....63...x..._..L...L/.>.].=.....
+0100: .T.r....A.>.Aw....e.^...{\.H.@.Z`^.z?l=.|...m..'*..[.y'..@.q....
+0140: @.. .....R.h....'.J.~.4..........\`..|.......>.x.....I..t..B...f
+0180: .P0ZyMi...Y>....L#.9.O....U............u.\o.m....]...?L..C*].8..
+01c0: ..6..B..%...-.1KS..Qh.^.>.. ...h..QEa...._C...P..L......v..%.{..
+0200: ..E...:.....~c7M.p....Qy......2iK..r;.Y....]..B..0-!..Z)_:.dT..V
+0240: \d.............V......!.......&..>P\..U.1.V5...k...q^....W...e.(
+0280: ...!..p.......@.....s$.....P..).r...P...C6k1m....Z.EA.Kgk...8..{
+02c0: .e.Y.3..%.c...;.1..M.....".h.M.u...l9M..s{.%.SU]..6.G..\...f+.z-
+0300: ...p.xl*w....../.Zxv..hpTt..REu..:..p......y.._w+.".c.y..1.^H.@.
+0340: Ok......<Y....,........2.w.3..\.ty...:b....0..9'/.....\z\A......
+0380: .,/!K...1.Nv...q.7.DH....|W...F...Y.....{.^=......pi>.{...&WV...
+03c0: .(}x.d#..k..ml...........0........:+.r.W(..\o...}.Y....P..%.....
+0400: >...:_0.EN....a.71=**.1.!...>.0.[i*....J{%....M.. Mo.o_8.IV...To
+0440: ....{63qW+"....i....x.52......r.{...........t.[y"....h.K0......*
+0480: .q...... ....w.R$..<&$YK.......Z..p.iP.3..`.u......V.K.C.#
+<= Recv SSL data, 5 bytes (0x5)
+0000: .....
+* TLSv1.3 (IN), TLS change cipher, Change cipher spec (1):
+<= Recv SSL data, 1 bytes (0x1)
+0000: .
+<= Recv SSL data, 5 bytes (0x5)
+0000: ....$
+<= Recv SSL data, 1 bytes (0x1)
+0000: .
+* TLSv1.3 (IN), TLS handshake, Encrypted Extensions (8):
+<= Recv SSL data, 19 bytes (0x13)
+0000: .................h2
+<= Recv SSL data, 5 bytes (0x5)
+0000: .....
+<= Recv SSL data, 1 bytes (0x1)
+0000: .
+* TLSv1.3 (IN), TLS handshake, Certificate (11):
+<= Recv SSL data, 4822 bytes (0x12d6)
+0000: ...........0...0............fr.5...Y......dN0...*.H.=...031.0...
+0040: U....US1.0...U....Let's Encrypt1.0...U....YE10...261017230204Z..
+0080: 270115230203Z0.1.0...U....*.velixir.run0Y0...*.H.=....*.H.=....B
+00c0: ..C$T~...d...o.....Q.'...k..hv...I..v.+}..._.O.o..<.R.........>.
+0100: B....'0..#0...U...........0...U.%..0...+.......0...U.......0.0..
+0140: .U........{...h>...=.Bc...o.0...U.#..0.... .G........*..7E...03.
+0180: .+........'0%0#..+.....0...http://ye1.i.lencr.org/0%..U....0...*
+01c0: .velixir.run..velixir.run0...U. ..0.0...g.....0...U...'0%0#.!...
+0200: .http://ye1.c.lencr.org/79.crl0.....+.....y............v...h,...
+0240: EiP.......2..L.....RJ..Y.....LOf6.....G0E. 4...CJn_H..L..q.i..I.
+0280: ......J.....!..j...=p..Gf.`......JN.4./.W..].2.}.Ynl3...Yr.V....
+02c0: .Jv..=..;..8(.<.Y....LOg........g. ...F0D. ..~........{w.......!
+0300: .tq.Y9.HI... .......=.....D.&..@.`2.... .6..D0...*.H.=....i.0f.1
+0340: ...:....H.z.!..n..hgXn{:.kh..I...ZO..a."~...~Y..j.1......y6...V.
+0380: .......a....X*d.c.C........f.............0...0..........].p.1...
+03c0: \.jz....0...*.H.=...0.1.0...U....US1.0...U....ISRG1.0...U....Roo
+0400: t YE0...250903000000Z..280902235959Z031.0...U....US1.0...U....Le
+0440: t's Encrypt1.0...U....YE10v0...*.H.=....+...".b...ePu.h....}+..T
+0480: ....h.W/?...6.)f.`..OBr...$"....bcHi%.?_t.|... .#.G......R....f.
+04c0: 3..p6...q..&........0..0...U...........0...U.%..0...+.......0...
+0500: U.......0.......0...U....... .G........*..7E...0...U.#..0.....&Z
+0540: ..L.5c..#.:.V.OV02..+........&0$0"..+.....0...http://ye.i.lencr.
+0580: org/0...U. ..0.0...g.....0'..U... 0.0.......http://ye.c.lencr.or
+05c0: g/0...*.H.=....h.0e.1...A..T..p.jJ.=.K...g.-...8...{.._7x..r.x.)
+0600: woBu6}.0.X.D.o.....9..F..T......L.#.. .|....wf.Q...Y.jF......0..
+0640: .0..+.........!e.4.......p_.:0...*.H.=...0O1.0...U....US1)0'..U.
+0680: .. Internet Security Research Group1.0...U....ISRG Root X20...26
+06c0: 0513000000Z..320902235959Z0.1.0...U....US1.0...U....ISRG1.0...U.
+0700: ...Root YE0v0...*.H.=....+...".b..<......jq.h...#w...{..I9..L.b.
+0740: .0..|..D.1..N..X...! ...3..7vo..$.. =8c,..Nsj...d...M.?.Hhy.5..>
+0780: .....0..0...U...........0...U.%..0...+.......0...U.......0....0.
+07c0: ..U........&Z..L.5c..#.:.V.OV0...U.#..0...|B...KH;......m..r7.02
+0800: ..+........&0$0"..+.....0...http://x2.i.lencr.org/0...U. ..0.0..
+0840: .g.....0'..U... 0.0.......http://x2.c.lencr.org/0...*.H.=....i.0
+0880: f.1..5.`...M.....h..=g........N.N..[....ew.....x.MF..1..&..I...6
+08c0: %.^H.....$.L_.z..1~6g.4r.T.........i.:v....t0..p0..X.......l...'
+0900: ...{..:....0...*.H........0O1.0...U....US1)0'..U... Internet Sec
+0940: urity Research Group1.0...U....ISRG Root X10...260513000000Z..32
+0980: 0902235959Z0O1.0...U....US1)0'..U... Internet Security Research 
+09c0: Group1.0...U....ISRG Root X20v0...*.H.=....+...".b...........J..
+0a00: J>\.w..g........Z....q`..E........*......2......8..E..jn..w..Q}"
+0a40: ..n.[w...A.9.u.h.......0..0...U...........0...U.%..0...+........
+0a80: .+.......0...U.......0....0...U......|B...KH;......m..r7.0...U.#
+0ac0: ..0...y.Y.{....s.....X...n02..+........&0$0"..+.....0...http://x
+0b00: 1.i.lencr.org/0...U. ..0.0...g.....0'..U... 0.0.......http://x1.
+0b40: c.lencr.org/0...*.H.............=.{....M.%t...z.>1].......v.G...
+0b80: a.N....a.uM^....Ab.u.9"$.....m.....eY..\.(...+..^.3....~g.G....Y
+0bc0: ;.F.M.m4.%.L...o...YB6.+]S`.6..>`s_l..........'&4...K#...!2..v.H
+0c00: ....,5>.t......F.......f?u_y"...H.f'....tH.]{..?n.%Di....i.b..uy
+0c40: ..@D8...n.R..Fp...}A\.Q.....iY~t6.......ua..O..x....l.5*......E(
+0c80: 0N.^.......K.....Q.....aLw..............]y..1-.o..%....I....4.h.
+0cc0: a....X.U.....0Br.sS.z......U..K..g2.#?....0/qX.w....n.........fE
+0d00: ......w.H..YpF.......2....F........c.r..... ..5%...v.H...e..M=&C
+0d40: .._ 80@"i..\...De.g\.l*'............o0..k0..S.............@.YDc.
+0d80: .c...0...*.H........0O1.0...U....US1)0'..U... Internet Security 
+0dc0: Research Group1.0...U....ISRG Root X10...150604110438Z..35060411
+0e00: 0438Z0O1.0...U....US1)0'..U... Internet Security Research Group1
+0e40: .0...U....ISRG Root X10.."0...*.H.............0..........$s..7..
+0e80: .+W(......8..n<.W.x.u....jn..O(..h.lD...c...k....1.!~.3<.H..y...
+0ec0: ...!.K...qiJffl.~<p..)"........K...~....G.|.H#S.8.O.o...IW..t../
+0f00: .8.{.p!.u.0<.....c...O...K~.....w...{J.L.%.p..)..S$........J.?..
+0f40: aQ......cq...o[....\4ylv.;.by..../&.....................6....7..
+0f80: 6u...r......I......*.A...v.........5/(.l.....dwnG7...Y^h..r....A
+0fc0: )>Y>.&.$...Z.L@.F....:Qn.;.}r...xY.>Qx....../..>{J.Ks......P.|C.
+1000: t..t......0.[q6....00\H..;..}`...)..........A.........|.;F.H*..v
+1040: .v..j.=...8.d..+
+1052: (.....B.".'].y...p..N...:..'Qn..d.3CO......B0@0...U...........0.
+1092: ..U.......0....0...U......y.Y.{....s.....X...n0...*.H...........
+10d2: ..U.X....P.....i ')..au\.n...i/..VK..s.Y.!.~.Lq...`.9....!V..P.Y
+1112: ...Y..................b.E.f..|o..;......'......}~..".......+"...
+1152: ...4[X....T..&...3.L-.<....W..,.....N;..1."ss.....99.3#.L<...U..
+1192: .).."...k;W:.pM.......Ml.]........+NE.J.&..r..j.........,_....(.
+11d2: ...{..q{....^FS|7.B........*....H.L9...G.R.+.....3S}..Mm....Bo.@
+1212: '5\.(.....3..#..P.ylF.....n~...:.R-?.[......$.....j..*..Ca[...;.
+1252: v.-..u..3l=S.{.A_....a8....].7.u.3.....A.ru...AB_g$H...'..?..O.t
+1292: Q.z...#....(..<1...zl.......G.?(.....T4w......C.[._...W..@.~b"..
+12d2: .'..
+<= Recv SSL data, 5 bytes (0x5)
+0000: ....a
+<= Recv SSL data, 1 bytes (0x1)
+0000: .
+* TLSv1.3 (IN), TLS handshake, CERT verify (15):
+<= Recv SSL data, 80 bytes (0x50)
+0000: ...L...H0F.!...(.A..:1.I.S:....:l........m..h.!..91.M.......~..~
+0040: L.....W.o..4....
+<= Recv SSL data, 5 bytes (0x5)
+0000: ....E
+<= Recv SSL data, 1 bytes (0x1)
+0000: .
+* TLSv1.3 (IN), TLS handshake, Finished (20):
+<= Recv SSL data, 52 bytes (0x34)
+0000: ...0...2........?..&rp..^pV}8crO.9...r.....R.4:./Hv\
+=> Send SSL data, 5 bytes (0x5)
+0000: .....
+* TLSv1.3 (OUT), TLS change cipher, Change cipher spec (1):
+=> Send SSL data, 1 bytes (0x1)
+0000: .
+=> Send SSL data, 5 bytes (0x5)
+0000: ....E
+=> Send SSL data, 1 bytes (0x1)
+0000: .
+* TLSv1.3 (OUT), TLS handshake, Finished (20):
+=> Send SSL data, 52 bytes (0x34)
+0000: ...0......]M.g..o..+0H...u..h...F...!.W.6.q...../.FV
+* SSL connection using TLSv1.3 / TLS_AES_256_GCM_SHA384 / X25519MLKEM768 / id-ecPublicKey
+* ALPN: server accepted h2
+* Server certificate:
+*   subject: CN=*.velixir.run
+*   start date: Oct 17 23:02:04 2026 GMT
+*   expire date: Jan 15 23:02:03 2027 GMT
+*   issuer: C=US; O=Let's Encrypt; CN=YE1
+*   Certificate level 0: Public key type EC/prime256v1 (256/128 Bits/secBits), signed using ecdsa-with-SHA384
+*   Certificate level 1: Public key type EC/secp384r1 (384/192 Bits/secBits), signed using ecdsa-with-SHA384
+*   Certificate level 2: Public key type EC/secp384r1 (384/192 Bits/secBits), signed using ecdsa-with-SHA384
+*   Certificate level 3: Public key type EC/secp384r1 (384/192 Bits/secBits), signed using ecdsa-with-SHA384
+*   subjectAltName: "artistsignature.velixir.run" matches cert's "*.velixir.run"
+* OpenSSL verify result: 0
+* SSL certificate verified via OpenSSL.
+* Established connection to artistsignature.velixir.run (51.89.14.233 port 443) from 10.225.240.173 port 56552 
+* using HTTP/2
+* [HTTP/2] [1] OPENED stream for https://artistsignature.velixir.run/
+* [HTTP/2] [1] [:method: GET]
+* [HTTP/2] [1] [:scheme: https]
+* [HTTP/2] [1] [:authority: artistsignature.velixir.run]
+* [HTTP/2] [1] [:path: /]
+* [HTTP/2] [1] [user-agent: curl/8.23.0]
+* [HTTP/2] [1] [accept: */*]
+=> Send SSL data, 5 bytes (0x5)
+0000: .....
+=> Send SSL data, 1 bytes (0x1)
+0000: .
+=> Send header, 89 bytes (0x59)
+0000: GET / HTTP/2
+000e: Host: artistsignature.velixir.run
+0031: User-Agent: curl/8.23.0
+004a: Accept: */*
+0057: 
+* Request completely sent off
+=> Send SSL data, 5 bytes (0x5)
+0000: ....+
+=> Send SSL data, 1 bytes (0x1)
+0000: .
+<= Recv SSL data, 5 bytes (0x5)
+0000: ....J
+<= Recv SSL data, 1 bytes (0x1)
+0000: .
+* TLSv1.3 (IN), TLS handshake, Newsession Ticket (4):
+<= Recv SSL data, 57 bytes (0x39)
+0000: ...5...,."_........... =..C.Ch.'1.0U.W........6.\~..)R...
+<= Recv SSL data, 5 bytes (0x5)
+0000: ....J
+<= Recv SSL data, 1 bytes (0x1)
+0000: .
+* TLSv1.3 (IN), TLS handshake, Newsession Ticket (4):
+<= Recv SSL data, 57 bytes (0x39)
+0000: ...5...,..w........... .q.....*..FJ..?s~#.>&.............
+<= Recv SSL data, 5 bytes (0x5)
+0000: ....B
+<= Recv SSL data, 1 bytes (0x1)
+0000: .
+=> Send SSL data, 5 bytes (0x5)
+0000: .....
+=> Send SSL data, 1 bytes (0x1)
+0000: .
+<= Recv SSL data, 5 bytes (0x5)
+0000: .....
+<= Recv SSL data, 1 bytes (0x1)
+0000: .
+<= Recv header, 13 bytes (0xd)
+0000: HTTP/2 404 
+<= Recv header, 37 bytes (0x25)
+0000: date: Wed, 09 Dec 2026 10:59:49 GMT
+<= Recv header, 40 bytes (0x28)
+0000: content-type: text/plain;charset=utf-8
+<= Recv header, 19 bytes (0x13)
+0000: content-length: 9
+<= Recv header, 40 bytes (0x28)
+0000: access-control-allow-credentials: true
+<= Recv header, 44 bytes (0x2c)
+0000: access-control-allow-headers: content-type
+<= Recv header, 50 bytes (0x32)
+0000: access-control-allow-methods: GET, POST, OPTIONS
+<= Recv header, 32 bytes (0x20)
+0000: access-control-allow-origin: *
+<= Recv header, 177 bytes (0xb1)
+0000: access-control-expose-headers: host, user-agent, accept, accept-
+0040: encoding, x-forwarded-for, x-forwarded-host, x-forwarded-port, x
+0080: -forwarded-proto, x-forwarded-server, x-real-ip
+<= Recv header, 9 bytes (0x9)
+0000: vary: *
+<= Recv header, 27 bytes (0x1b)
+0000: x-served-by: velixir-edge
+<= Recv header, 64 bytes (0x40)
+0000: strict-transport-security: max-age=31536000; includeSubDomains
+<= Recv header, 2 bytes (0x2)
+0000: 
+<= Recv data, 9 bytes (0x9)
+0000: NOT_FOUND
+<= Recv SSL data, 5 bytes (0x5)
+0000: .....
+<= Recv SSL data, 1 bytes (0x1)
+0000: .
+<= Recv data, 0 bytes (0x0)
+* Connection #0 to host artistsignature.velixir.run:443 left intact

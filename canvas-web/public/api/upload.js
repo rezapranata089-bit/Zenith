@@ -1,4 +1,5 @@
 const crypto = require("crypto");
+const zlib = require("zlib");
 const { guard } = require("./_guard");
 const { isMaintenance } = require("./_maintenance");
 
@@ -455,24 +456,142 @@ async function purgeArtworkOrphans(headers, cutoff) {
   }
 }
 
+// Telegram fills transparency with white, so a white logo vanishes in the chat.
+// The preview is the logo flattened onto a background that contrasts with it.
+// Handles what the site uploads (8-bit RGBA, not interlaced); else null.
+function previewPng(buf) {
+  if (buf.length < 33 || buf.readUInt32BE(0) !== 0x89504e47 || buf[24] !== 8 || buf[25] !== 6 || buf[28] !== 0) return null;
+  const width = buf.readUInt32BE(16);
+  const height = buf.readUInt32BE(20);
+  if (!width || !height || width > 2400 || height > 1600) return null;
+  const data = [];
+  for (let at = 8; at + 8 <= buf.length; at += buf.readUInt32BE(at) + 12) {
+    if (buf.toString("ascii", at + 4, at + 8) === "IDAT") data.push(buf.subarray(at + 8, at + 8 + buf.readUInt32BE(at)));
+  }
+  const stride = width * 4;
+  const raw = zlib.inflateSync(Buffer.concat(data), { maxOutputLength: (stride + 1) * height });
+  if (raw.length !== (stride + 1) * height) return null;
+  const px = Buffer.alloc(stride * height);
+  for (let y = 0; y < height; y++) {
+    const filter = raw[y * (stride + 1)];
+    for (let x = 0; x < stride; x++) {
+      const i = y * stride + x;
+      const a = x >= 4 ? px[i - 4] : 0;
+      const b = y ? px[i - stride] : 0;
+      const c = x >= 4 && y ? px[i - stride - 4] : 0;
+      let add = 0;
+      if (filter === 1) add = a;
+      else if (filter === 2) add = b;
+      else if (filter === 3) add = (a + b) >> 1;
+      else if (filter === 4) {
+        const pa = Math.abs(b - c), pb = Math.abs(a - c), pc = Math.abs(a + b - 2 * c);
+        add = pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+      }
+      px[i] = raw[y * (stride + 1) + 1 + x] + add;
+    }
+  }
+  let light = 0, weight = 0;
+  for (let i = 0; i < px.length; i += 4) {
+    light += (0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]) * px[i + 3];
+    weight += px[i + 3];
+  }
+  const back = weight && light / weight > 127 ? 30 : 240;
+  const out = Buffer.alloc((width * 3 + 1) * height);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const from = y * stride + x * 4;
+      const to = y * (width * 3 + 1) + 1 + x * 3;
+      const alpha = px[from + 3] / 255;
+      for (let k = 0; k < 3; k++) out[to + k] = Math.round(px[from + k] * alpha + back * (1 - alpha));
+    }
+  }
+  const head = Buffer.alloc(13);
+  head.writeUInt32BE(width, 0);
+  head.writeUInt32BE(height, 4);
+  head[8] = 8;
+  head[9] = 2;
+  return Buffer.concat([
+    buf.subarray(0, 8),
+    pngChunk("IHDR", head),
+    pngChunk("IDAT", zlib.deflateSync(out)),
+    pngChunk("IEND", Buffer.alloc(0))
+  ]);
+}
+
+function pngChunk(type, body) {
+  const data = Buffer.concat([Buffer.from(type, "ascii"), body]);
+  let crc = 0xffffffff;
+  for (const byte of data) {
+    crc ^= byte;
+    for (let k = 0; k < 8; k++) crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
+  }
+  const out = Buffer.alloc(data.length + 8);
+  out.writeUInt32BE(body.length, 0);
+  data.copy(out, 4);
+  out.writeUInt32BE((crc ^ 0xffffffff) >>> 0, data.length + 4);
+  return out;
+}
+
+// Uploads the flattened preview; null means the caller sends the original.
+async function sendPreview(base, common, caption, url) {
+  try {
+    const file = await fetch(url, { signal: AbortSignal.timeout(8000) });
+    if (!file.ok) return null;
+    const png = previewPng(Buffer.from(await file.arrayBuffer()));
+    if (!png) return null;
+    const form = new FormData();
+    for (const [key, value] of Object.entries(Object.assign({ caption }, common))) {
+      form.append(key, typeof value === "object" ? JSON.stringify(value) : String(value));
+    }
+    form.append("photo", new Blob([png], { type: "image/png" }), "preview.png");
+    const res = await fetch(base + "/sendPhoto", { method: "POST", body: form, signal: AbortSignal.timeout(8000) });
+    const sent = await res.json();
+    return sent.ok ? sent : null;
+  } catch (error) {
+    return null;
+  }
+}
+
+// The app's own album cover and colors, kept for the preview when Apple Music has no match.
+function albumFallback(body) {
+  const cover = String(body.cover || "");
+  const colors = String(body.albumColors || "").toLowerCase();
+  if (cover.length > 600 || !/^https:\/\/[a-z0-9.-]+\.(googleusercontent\.com|ggpht\.com|ytimg\.com)\//.test(cover) ||
+      !/^#[0-9a-f]{6},#[0-9a-f]{6}$/.test(colors)) return {};
+  return { cover: { stringValue: cover }, albumColors: { stringValue: colors } };
+}
+
+// Opens the site's app preview for this artwork (see api/review.js).
+function reviewLink(docId) {
+  const host = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  const site = process.env.SITE_URL || (host ? "https://" + host : "");
+  if (!site) return "";
+  const sig = crypto.createHmac("sha256", process.env.SESSION_SECRET).update("review:" + docId).digest("base64url");
+  return site.replace(/\/+$/, "") + "/?review=" + encodeURIComponent(docId) + "&sig=" + sig;
+}
+
 async function notifyArtwork(docId, item) {
   try {
+    const link = reviewLink(docId);
     const base = "https://api.telegram.org/bot" + process.env.TELEGRAM_BOT_TOKEN;
-    const label = item.kind === "album" ? "album logo" : "signature";
+    const label = item.kind === "album" ? "album logo" : item.style === "logo" ? "signature logo (Apple Music style)" : "signature";
     const text = "\uD83C\uDFA8 <b>New " + label + " awaiting approval</b>\n\n" +
       "<b>Artist:</b> <code>" + esc(item.artist) + "</code>\n" +
       (item.kind === "album" ? "<b>Album:</b> <code>" + esc(item.album) + "</code>\n" : "") +
       "<b>Uploader:</b> <code>" + esc(item.uname || "-") + "</code>\n" +
-      "<b>Size:</b> " + item.width + "x" + item.height + "\n\n" +
-      '<a href="' + esc(item.url) + '">Open image</a>';
+      "<b>Size:</b> " + item.width + "x" + item.height + "\n" +
+      (item.accent ? "<b>Button color:</b> <code>" + esc(item.accent) + "</code>\n" : "");
     const common = {
       chat_id: process.env.TELEGRAM_CHAT_ID,
       parse_mode: "HTML",
       reply_markup: {
-        inline_keyboard: [[
-          { text: "\u2705 Approve", callback_data: "oka:" + docId },
-          { text: "\u274C Reject", callback_data: "noa:" + docId }
-        ]]
+        inline_keyboard: [
+          ...(link ? [[{ text: "\uD83D\uDC41 Preview in app", url: link }]] : []),
+          [
+            { text: "\u2705 Approve", callback_data: "oka:" + docId },
+            { text: "\u274C Reject", callback_data: "noa:" + docId }
+          ]
+        ]
       }
     };
     if (process.env.TELEGRAM_THREAD_ID) common.message_thread_id = Number(process.env.TELEGRAM_THREAD_ID);
@@ -488,7 +607,8 @@ async function notifyArtwork(docId, item) {
     const animated = /\.gif$/i.test(item.url);
     const sent = animated
       ? await send("sendAnimation", { animation: item.url, caption: text })
-      : await send("sendPhoto", { photo: item.url, caption: text });
+      : (await sendPreview(base, common, text, item.url)) ||
+        (await send("sendPhoto", { photo: item.url, caption: text }));
     if (!sent.ok) await send("sendMessage", { text, disable_web_page_preview: false });
   } catch (error) {}
 }
@@ -502,7 +622,8 @@ async function artworkAction(body, session, used, res, role) {
       res.status(403).json({ error: "gif_admin_only" });
       return;
     }
-    const ext = kind === "album" && body.ext === "gif" ? "gif" : "png";
+    const logoStyle = kind === "signature" && body.style === "logo";
+    const ext = (kind === "album" || logoStyle) && body.ext === "gif" ? "gif" : "png";
     const name = session.uid + "-" + crypto.randomUUID() + "." + ext;
     const r = await fetch(SUPABASE_URL + "/storage/v1/object/upload/sign/" + ART_BUCKET + "/" + name, {
       method: "POST",
@@ -522,18 +643,22 @@ async function artworkAction(body, session, used, res, role) {
       res.status(403).json({ error: "gif_admin_only" });
       return;
     }
+    const logoStyle = kind === "signature" && body.style === "logo";
     if (!new RegExp("^" + session.uid + "-[0-9a-f-]{36}\\.(png|gif)$").test(name) ||
-        (name.endsWith(".gif") && kind !== "album")) {
+        (name.endsWith(".gif") && kind !== "album" && !logoStyle)) {
       res.status(400).json({ error: "bad_file" });
       return;
     }
     const artist = String(body.artist || "").trim();
     const album = kind === "album" ? String(body.album || "").trim() : "";
+    const accent = (kind === "album" || logoStyle) && /^#[0-9a-fA-F]{6}$/.test(String(body.accent || ""))
+      ? String(body.accent).toLowerCase()
+      : "";
     if (!artist || artist.length >= 120 || (kind === "album" && (!album || album.length >= 120))) {
       res.status(400).json({ error: "bad_text" });
       return;
     }
-    const key = kind + "|" + fold(album) + "|" + fold(artist);
+    const key = (logoStyle ? "signaturelogo" : kind) + "|" + fold(album) + "|" + fold(artist);
     if (await artworkDuplicate(session.uid, key)) {
       res.status(409).json({ error: "duplicate" });
       return;
@@ -598,6 +723,7 @@ async function artworkAction(body, session, used, res, role) {
           key: { stringValue: key },
           url: { stringValue: url },
           format: { stringValue: isGif ? "gif" : "png" },
+          ...(logoStyle ? { style: { stringValue: "logo" } } : {}),
           status: { stringValue: "pending" },
           likes: { integerValue: "0" },
           createdAt: { timestampValue: new Date().toISOString() },
@@ -606,7 +732,10 @@ async function artworkAction(body, session, used, res, role) {
           height: { integerValue: String(dims.height) },
           specVersion: { integerValue: "1" },
           uid: { stringValue: session.uid },
-          uname: { stringValue: String(session.name || "") }
+          uname: { stringValue: String(session.name || "") },
+          ...(accent ? { accent: { stringValue: accent } } : {}),
+          ...(Number.isSafeInteger(body.appleId) && body.appleId > 0 ? { appleId: { integerValue: String(body.appleId) } } : {}),
+          ...(kind === "album" ? albumFallback(body) : {})
         }
       }),
       signal: AbortSignal.timeout(8000)
@@ -615,7 +744,7 @@ async function artworkAction(body, session, used, res, role) {
     const createdDoc = await created.json();
     const docId = String(createdDoc.name || "").split("/").pop();
     if (docId) {
-      await notifyArtwork(docId, { kind, artist, album, url, width: dims.width, height: dims.height, uname: session.name });
+      await notifyArtwork(docId, { kind, artist, album, url, accent, style: logoStyle ? "logo" : "", width: dims.width, height: dims.height, uname: session.name });
     }
     res.status(200).json({ ok: true });
     return;
@@ -778,6 +907,6 @@ module.exports = async (req, res) => {
 
     res.status(400).json({ error: "bad_action" });
   } catch (error) {
-    res.status(502).json({ error: "server_error", detail: String(error.message || error).slice(0, 120) });
+    res.status(502).json({ error: "server_error" });
   }
 };

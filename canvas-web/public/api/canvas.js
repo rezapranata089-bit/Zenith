@@ -1,14 +1,14 @@
 const PROJECT_ID = "zenith-canvas-17133";
-const API_KEY = "AIzaSyCO8txNS4UPwjrRKplPenuL-RA557gGhco";
 const OLD_MANIFEST = "https://vivimusicanvas.mkmdevilmi.workers.dev/canvas.json";
 const crypto = require("crypto");
+const { googleToken } = require("./_maintenance");
 const CACHE_MS = 60 * 1000;
 const MAX_SKEW_SECONDS = 12 * 60 * 60;
 const cache = { items: null, at: 0 };
 
 function authorized(req) {
   const secret = process.env.CANVAS_SECRET;
-  if (!secret) return true;
+  if (!secret) return false;
   const time = String(req.headers["x-zenith-time"] || "");
   const sig = String(req.headers["x-zenith-sig"] || "");
   if (!/^\d+$/.test(time)) return false;
@@ -33,11 +33,12 @@ function num(field) {
 }
 
 async function loadOwn() {
+  const token = await googleToken();
   const url = "https://firestore.googleapis.com/v1/projects/" + PROJECT_ID +
-    "/databases/(default)/documents:runQuery?key=" + API_KEY;
+    "/databases/(default)/documents:runQuery";
   const res = await fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
     body: JSON.stringify({
       structuredQuery: {
         from: [{ collectionId: "canvases" }],
@@ -106,6 +107,6 @@ module.exports = async (req, res) => {
     res.status(200).send(JSON.stringify({ items }));
   } catch (error) {
     res.setHeader("Cache-Control", "no-store");
-    res.status(502).json({ error: String(error.message || error) });
+    res.status(502).json({ error: "server_error" });
   }
 };
