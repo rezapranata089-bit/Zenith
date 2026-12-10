@@ -79,7 +79,7 @@
 | | |
 | --- | --- |
 | **Android** | 8.0 or newer |
-| **Architecture** | arm64 |
+| **Architecture** | arm64, armv7 |
 | **Updates** | Checked inside the app |
 
 Past versions and their changes are listed in [Releases](https://github.com/rezapranata089-bit/Zenith/releases).

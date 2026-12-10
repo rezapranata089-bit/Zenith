@@ -123,7 +123,13 @@ jobs:
             VER="build-$GITHUB_RUN_NUMBER"
           fi
           mkdir -p dist
-          cp app/build/outputs/apk/prod/release/*.apk "dist/Zenith-${VER}.apk"
+          for f in app/build/outputs/apk/prod/release/*.apk; do
+            case "$(basename "$f")" in
+              *universal*)    cp "$f" "dist/Zenith-${VER}.apk" ;;
+              *arm64-v8a*)    cp "$f" "dist/Zenith-${VER}_arm64-v8a.apk" ;;
+              *armeabi-v7a*)  cp "$f" "dist/Zenith-${VER}_armeabi-v7a.apk" ;;
+            esac
+          done
           ls -lh dist
 
       - name: Publish GitHub Release

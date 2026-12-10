@@ -128,9 +128,6 @@ android {
         // Haze falls back to a translucent scrim below that.
         minSdk = 26
         targetSdk = 36
-        ndk {
-            abiFilters += "arm64-v8a"
-        }
         // Native build cache: only when ccache is installed, so builds without it still work.
         externalNativeBuild {
             cmake {
@@ -181,6 +178,15 @@ android {
     }
 
 
+
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("armeabi-v7a", "arm64-v8a")
+            isUniversalApk = true
+        }
+    }
 
     externalNativeBuild {
         cmake {
