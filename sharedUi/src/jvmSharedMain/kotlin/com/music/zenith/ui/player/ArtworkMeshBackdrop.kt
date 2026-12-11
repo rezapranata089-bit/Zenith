@@ -622,6 +622,8 @@ fun FullArtworkBlurBackdrop(
                 if (engine != null) {
                     drawRect(color = engine.scrimBlack(isDarkTheme))
                     drawRect(color = engine.scrimWhite(isDarkTheme))
+                    // Grain tipis di atas scrim untuk memecah garis banding gradasi.
+                    drawRect(brush = BackdropGrain)
                 } else {
                     drawRect(brush = FullArtworkScrim)
                 }
@@ -693,6 +695,18 @@ private val FullArtworkScrim = Brush.verticalGradient(
 )
 
 // The Apple Music scrim colours live in the private :applemusicblur module.
+
+/** Noise statis 128 px, alpha maksimal 3/255, diulang memenuhi layar. */
+private val BackdropGrain by lazy {
+    val random = Random(7)
+    val pixels = IntArray(128 * 128) {
+        val level = random.nextInt(-3, 4)
+        (kotlin.math.abs(level) shl 24) or (if (level > 0) 0xFFFFFF else 0)
+    }
+    androidx.compose.ui.graphics.ShaderBrush(
+        ImageShader(imageBitmapOf(pixels, 128, 128), TileMode.Repeated, TileMode.Repeated),
+    )
+}
 
 /** Drawn only until an artwork has been read — never a colour anyone chose. */
 private val FallbackBackdrop = Color(0xFF121212)
