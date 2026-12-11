@@ -92,6 +92,9 @@ private const val PANEL_RIM_FADE_SPAN = 0.4f
 
 private val MINI_ART_CORNER = 5.7.dp
 
+/** Lama backdrop blur panel melebur masuk bila baru tersedia di tengah drag. */
+private const val PANEL_BLUR_APPEAR_MS = 260
+
 /** The pill's own radius, shrinking with the panel's progress — read at draw. */
 private class PanelCorner(private val dock: PlayerDock) : CornerSize {
     override fun toPx(shapeSize: Size, density: Density): Float =
@@ -221,12 +224,26 @@ fun PlayerPanel(
                 // memudar di atasnya saat panel bergerak, jadi yang tersisa di bawah adalah
                 // blur yang identik, bukan warna solid. Naik/turun bersama fill panel.
                 val panelBlur = dock?.panelBlur
-                if (dock != null && !covered && panelBlur != null) {
+                // Blur milik lagu lain tidak dipakai; yang cocok ikut sejak frame pertama
+                // drag, dan yang baru tiba di tengah drag dilebur masuk, bukan muncul mendadak.
+                val blurReady = dock != null && panelBlur != null && dock.panelBlurKey == song.videoId
+                val blurAppear by androidx.compose.animation.core.animateFloatAsState(
+                    targetValue = if (blurReady) 1f else 0f,
+                    animationSpec = androidx.compose.animation.core.tween(PANEL_BLUR_APPEAR_MS),
+                    label = "panelBlurAppear",
+                )
+                if (dock != null && !covered && panelBlur != null && blurAppear > 0.001f) {
+                    // Frame swirl terakhir player utama jadi gambar awal, supaya panel mulai dari
+                    // tampilan yang sama, bukan blur diam yang lalu berganti ke swirl.
+                    val seedFrame = dock.panelBlurFrame?.takeIf {
+                        dock.panelBlurApple && dock.panelBlurSource != null &&
+                            dock.panelBlurFrameSource === dock.panelBlurSource
+                    }
                     FullArtworkBlurBackdrop(
-                        image = panelBlur,
+                        image = seedFrame ?: panelBlur,
                         modifier = Modifier
                             .windowSized(dock) { full }
-                            .graphicsLayer { alpha = dock.panelFill(fillUntil) },
+                            .graphicsLayer { alpha = dock.panelFill(fillUntil) * blurAppear },
                         motionSource = dock.panelBlurSource,
                         appleMusicStyle = dock.panelBlurApple,
                     )

@@ -393,6 +393,8 @@ fun FullArtworkBlurBackdrop(
     /** Opasitas [clipOverlay], dibaca di fase gambar. */
     clipOverlayAlpha: () -> Float = { 0f },
     appleMusicStyle: Boolean = false,
+    /** Menerima tiap frame swirl yang tampil, untuk dipinjamkan ke panel dock. */
+    onMotionFrame: ((ImageBitmap) -> Unit)? = null,
 ) {
     // Follows the in-app theme (ZenithTheme) for day/night colours.
     val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
@@ -403,6 +405,8 @@ fun FullArtworkBlurBackdrop(
         viewHeightPx = viewSize.height,
     )
     val motionFrame = motionHolder?.image
+    val reportMotionFrame by rememberUpdatedState(onMotionFrame)
+    androidx.compose.runtime.SideEffect { motionFrame?.let { reportMotionFrame?.invoke(it) } }
     val activeImage = motionFrame ?: image
     // Swirl tampil: blur diam dari dissolve ([outgoing], [clipOverlay]) bukan yang ada di
     // layar, jadi dilewati; pergantian lagu ditangani crossfade di bawah.

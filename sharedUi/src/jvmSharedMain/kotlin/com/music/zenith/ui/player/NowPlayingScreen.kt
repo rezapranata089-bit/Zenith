@@ -2719,8 +2719,14 @@ fun NowPlayingScreen(
     }
     val fullArtworkBlurContent = remember {
         movableContentOf<Modifier> { backdropModifier ->
+            val frameDock = LocalPlayerDock.current
+            val reportFrame: (ImageBitmap) -> Unit = { frame ->
+                frameDock?.panelBlurFrame = frame
+                frameDock?.panelBlurFrameSource = currentFullArtworkSourceImage.value
+            }
             FullArtworkBlurBackdrop(
                 image = currentFullArtworkBlurImage.value,
+                onMotionFrame = if (frameDock == null) null else reportFrame,
                 motionSource = currentFullArtworkSourceImage.value,
                 modifier = backdropModifier,
                 outgoing = dissolve.heldBlur,
@@ -2743,6 +2749,7 @@ fun NowPlayingScreen(
     val blurDock = LocalPlayerDock.current
     if (blurDock != null) {
         SideEffect {
+            blurDock.panelBlurKey = song.videoId
             blurDock.panelBlur = if (legacyMesh) null else fullArtworkBlurImage
             blurDock.panelBlurApple = appleDock
             // Sumber swirl dan dasar artwork yang sama dengan latar utama,
@@ -2750,12 +2757,8 @@ fun NowPlayingScreen(
             blurDock.panelBlurSource =
                 if (legacyMesh) null else currentFullArtworkSourceImage.value
         }
-        DisposableEffect(blurDock) {
-            onDispose {
-                blurDock.panelBlur = null
-                blurDock.panelBlurSource = null
-            }
-        }
+        // Blur dan sumber swirl sengaja tidak dikosongkan saat player ditutup: panel dock
+        // memakainya sejak frame pertama drag berikutnya (dicocokkan lewat panelBlurKey).
     }
 
     // Docking into the mini player — see [PlayerDock]. Both shapes of the

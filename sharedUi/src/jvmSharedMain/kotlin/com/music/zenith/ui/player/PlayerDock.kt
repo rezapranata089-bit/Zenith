@@ -207,6 +207,13 @@ class PlayerDock {
     /** Cover mentah untuk swirl Apple Music, sama dengan `motionSource` latar player utama. */
     var panelBlurSource by mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
 
+    /** Id lagu pemilik [panelBlur] dan [panelBlurSource]; tetap ada setelah player ditutup. */
+    var panelBlurKey by mutableStateOf<String?>(null)
+
+    /** Frame swirl terakhir dari latar player utama, dan [panelBlurSource] tempat ia dirender. */
+    var panelBlurFrame: androidx.compose.ui.graphics.ImageBitmap? = null
+    var panelBlurFrameSource: androidx.compose.ui.graphics.ImageBitmap? = null
+
     /** From the panel's root, once placed: where its window starts on screen. */
     fun panelPlaced(coordinates: LayoutCoordinates) {
         windowOrigin = coordinates.localToScreen(Offset.Zero)
