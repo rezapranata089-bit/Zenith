@@ -362,6 +362,9 @@ private const val APPLE_EXTENSION_SWITCH_MS = 1_200
  */
 private const val APPLE_EXTENSION_LEAVE_GRACE_MS = 700L
 
+/** Jarak drag (0..1) tempat backdrop Rockly Flow player naik penuh, supaya tidak muncul mendadak. */
+private const val APPLE_BACKDROP_DOCK_RAMP_END = 0.5f
+
 /** Legacy mesh only tints the cover edge off the clip: a slow readback is enough. */
 private const val LEGACY_MESH_EDGE_REFRESH_MS = 480L
 
@@ -3535,7 +3538,13 @@ fun NowPlayingScreen(
             // ikut fade seluruh player (dockHost) seperti semula.
             val backdropDockFadeModifier = if (appleFlight) {
                 Modifier.graphicsLayer {
-                    alpha = if (docking()) (dockMotion?.dockFadeIn(dockT()) ?: 1f).coerceIn(DOCK_FADE_FLOOR, 1f) else 1f
+                    alpha = if (docking()) {
+                        ((dockMotion?.dockFadeIn(dockT()) ?: 1f) *
+                            smootherStep((dockT() / APPLE_BACKDROP_DOCK_RAMP_END).coerceIn(0f, 1f)))
+                            .coerceIn(DOCK_FADE_FLOOR, 1f)
+                    } else {
+                        1f
+                    }
                 }
             } else {
                 Modifier

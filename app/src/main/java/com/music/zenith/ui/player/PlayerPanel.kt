@@ -95,6 +95,14 @@ private val MINI_ART_CORNER = 5.7.dp
 /** Lama backdrop blur panel melebur masuk bila baru tersedia di tengah drag. */
 private const val PANEL_BLUR_APPEAR_MS = 260
 
+/** Jarak drag tempat blur panel naik penuh; pelan supaya warna tidak melompat dari fill polos. */
+private const val PANEL_BLUR_RAMP_END = 0.5f
+
+private fun panelBlurRamp(open: Float): Float {
+    val x = (open / PANEL_BLUR_RAMP_END).coerceIn(0f, 1f)
+    return x * x * (3f - 2f * x)
+}
+
 /** The pill's own radius, shrinking with the panel's progress — read at draw. */
 private class PanelCorner(private val dock: PlayerDock) : CornerSize {
     override fun toPx(shapeSize: Size, density: Density): Float =
@@ -243,7 +251,7 @@ fun PlayerPanel(
                         image = seedFrame ?: panelBlur,
                         modifier = Modifier
                             .windowSized(dock) { full }
-                            .graphicsLayer { alpha = dock.panelFill(fillUntil) * blurAppear },
+                            .graphicsLayer { alpha = panelBlurRamp(dock.openFraction()) * blurAppear },
                         motionSource = dock.panelBlurSource,
                         appleMusicStyle = dock.panelBlurApple,
                     )
