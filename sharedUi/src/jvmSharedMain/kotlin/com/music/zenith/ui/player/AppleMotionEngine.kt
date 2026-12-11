@@ -27,6 +27,21 @@ interface AppleMotionEngine {
         onFrame: (ImageBitmap) -> Unit,
     )
 
+    /**
+     * Seperti [render], tetapi animasi swirl dimulai [startOffsetMs] ms ke dalam loop-nya,
+     * supaya player yang dibuka lagi melanjutkan dari fase terakhir, bukan dari awal.
+     * Implementasi yang belum mendukung boleh mengabaikan offset (bawaan: mulai dari awal).
+     */
+    suspend fun renderFrom(
+        source: ImageBitmap,
+        viewWidthPx: Int,
+        viewHeightPx: Int,
+        density: Density,
+        layoutDirection: LayoutDirection,
+        startOffsetMs: Long,
+        onFrame: (ImageBitmap) -> Unit,
+    ) = render(source, viewWidthPx, viewHeightPx, density, layoutDirection, onFrame)
+
     /** Strip bawah frame klip yang dikecilkan dan di-blur sendiri (wash dan sambungan). */
     fun buildStrip(source: ImageBitmap): MotionStrip?
 

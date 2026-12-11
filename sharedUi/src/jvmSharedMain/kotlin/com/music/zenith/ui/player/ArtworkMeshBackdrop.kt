@@ -271,10 +271,22 @@ private fun rememberAppleMusicMotionFrame(
         val before = frame
         val carried = before?.takeIf { it.source === src }
         val swapId = carried?.swapId ?: ++swapCounter[0]
-        val handoff = if (carried != null) carried.handoff else before?.image
+        // Instance baru (player dibuka lagi) untuk cover yang sama: swirl mulai dari awal,
+        // jadi frame terakhir yang terlihat dipakai sebagai lapisan lama yang dilebur pelan.
+        val resume = if (before == null) lastSwirlFrame?.takeIf { it.source === src }?.image else null
+        val resumed = carried?.resumed ?: (resume != null)
+        val handoff = if (carried != null) carried.handoff else (before?.image ?: resume)
 
-        engine.render(src, viewWidthPx, viewHeightPx, density, layoutDirection) { next ->
-            frame = AppleMotionFrame(next, src, swapId, handoff)
+        // Cover yang sama: animasi dilanjutkan dari fase frame terakhir, bukan dari 0.
+        val clock = swirlClock
+        val startOffsetMs = if (clock.source === src) clock.elapsedMs else 0L
+        val startedNs = System.nanoTime()
+        engine.renderFrom(src, viewWidthPx, viewHeightPx, density, layoutDirection, startOffsetMs) { next ->
+            val shown = AppleMotionFrame(next, src, swapId, handoff, resumed)
+            frame = shown
+            lastSwirlFrame = shown
+            clock.source = src
+            clock.elapsedMs = startOffsetMs + (System.nanoTime() - startedNs) / 1_000_000L
         }
     }
     return frame
@@ -429,7 +441,14 @@ fun FullArtworkBlurBackdrop(
             return@LaunchedEffect
         }
         swapProgress.snapTo(0f)
-        swapProgress.animateTo(1f, tween(APPLE_SWAP_MS, easing = AppleSwapEasing))
+        swapProgress.animateTo(
+            1f,
+            if (holder.resumed) {
+                tween<Float>(APPLE_RESUME_MS, easing = FastOutSlowInEasing)
+            } else {
+                tween<Float>(APPLE_SWAP_MS, easing = AppleSwapEasing)
+            },
+        )
         settledSwapId = holder.swapId
         // Siap untuk pergantian berikutnya: alpha lapisan baru mulai dari 0 tanpa kedipan.
         swapProgress.snapTo(0f)
@@ -716,7 +735,23 @@ private class AppleMotionFrame(
     val source: ImageBitmap,
     val swapId: Int,
     val handoff: ImageBitmap?,
+    /** True bila [handoff] adalah frame terakhir sesi player sebelumnya (dibuka lagi), bukan lagu lama. */
+    val resumed: Boolean = false,
 )
+
+/** Frame swirl terakhir yang tampil, di luar komposisi supaya selamat dari player ditutup. */
+private var lastSwirlFrame: AppleMotionFrame? = null
+
+/** Jam animasi swirl: cover pemiliknya dan berapa ms animasi sudah berjalan di frame terakhir. */
+private class SwirlClock {
+    var source: ImageBitmap? = null
+    var elapsedMs: Long = 0L
+}
+
+private val swirlClock = SwirlClock()
+
+/** Peleburan dari frame terakhir ke swirl baru saat player dibuka lagi: pelan, tanpa lompatan warna. */
+private const val APPLE_RESUME_MS = 2200
 
 // The swirl mesh presets live in the private :applemusicblur module.
 
