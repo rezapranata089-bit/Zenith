@@ -4426,7 +4426,11 @@ fun NowPlayingScreen(
                 val playerSubviewOpen = lyricsOpen || queueOpen || lyricsOffsetOpen ||
                     showAudioPipeline || showCast || showAudioOutput || showVideoQuality || showLyricsProviders ||
                     lyricsShare != null
-                val topGradientAlpha = if (playerSubviewOpen) {
+                // With the status bar hidden there are no glyphs to protect, so
+                // the top scrim is dropped entirely.
+                val topGradientAlpha = if (hideStatusBar) {
+                    0f
+                } else if (playerSubviewOpen) {
                     maxOf(artworkStatusScrimAlpha, SUBVIEW_STATUS_SCRIM_MIN_ALPHA)
                 } else {
                     artworkStatusScrimAlpha
