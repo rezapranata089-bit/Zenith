@@ -411,8 +411,23 @@ fun FullArtworkBlurBackdrop(
     // Follows the in-app theme (ZenithTheme) for day/night colours.
     val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
     var viewSize by remember { mutableStateOf(IntSize.Zero) }
+    // Sumber swirl dipangkas ke FULL_BLUR_SOURCE_PX. Frame beku canvas (panel lirik/antrean)
+    // berukuran ~720 px sisi pendek; menggambarnya 3 lapis tiap 42 ms ke bitmap kecil membuat
+    // frame swirl lambat, tidak rata, dan bergerigi seperti ombak. Cover biasa sudah 128 px
+    // jadi dipakai apa adanya; sumber lama dipertahankan selama yang baru dipangkas.
+    var swirlSource by remember {
+        mutableStateOf(motionSource?.takeIf { maxOf(it.width, it.height) <= FULL_BLUR_SOURCE_PX })
+    }
+    LaunchedEffect(motionSource) {
+        val src = motionSource
+        swirlSource = when {
+            src == null -> null
+            maxOf(src.width, src.height) <= FULL_BLUR_SOURCE_PX -> src
+            else -> withContext(Dispatchers.Default) { src.downscaledTo(FULL_BLUR_SOURCE_PX) }
+        }
+    }
     val motionHolder = rememberAppleMusicMotionFrame(
-        source = if (appleMusicStyle) motionSource else null,
+        source = if (appleMusicStyle) swirlSource else null,
         viewWidthPx = viewSize.width,
         viewHeightPx = viewSize.height,
     )
