@@ -561,7 +561,9 @@ fun FullArtworkBlurBackdrop(
                 // LIVE_BLUR_GAP_MS langsung menimpa; hanya ganti lagu yang di-fade
                 // 700 ms, supaya blur tidak selalu tertinggal satu tween di belakang
                 // klip dan dua frame tidak saling menumpuk setengah transparan.
-                if (appleMusicStyle && !kindChanged && (isMotionNow || firstChange || gapMs < LIVE_BLUR_GAP_MS)) {
+                // Frame swirl tidak lagi ditimpa mendadak: dilebur linear ke frame berikutnya
+                // (di bawah), supaya gerakan 24 fps terlihat mulus di layar 60/120 Hz.
+                if (appleMusicStyle && !kindChanged && (firstChange || (!isMotionNow && gapMs < LIVE_BLUR_GAP_MS))) {
                     base = next
                     incoming = null
                     return@LaunchedEffect
@@ -573,7 +575,9 @@ fun FullArtworkBlurBackdrop(
                 // one fades in over just under the gap before the next, linearly,
                 // so the blur keeps moving instead of easing in and stopping per
                 // frame. A track change or a stray refresh keeps the slow ease.
-                val spec = if (gapMs < LIVE_BLUR_GAP_MS && !kindChanged) {
+                val spec = if (isMotionNow && !kindChanged && gapMs < LIVE_BLUR_GAP_MS) {
+                    tween<Float>((gapMs * 1.1f).toInt().coerceIn(16, 200), easing = LinearEasing)
+                } else if (gapMs < LIVE_BLUR_GAP_MS && !kindChanged) {
                     tween<Float>((gapMs * 0.9f).toInt().coerceIn(LIVE_FADE_MIN_MS, 700), easing = LinearEasing)
                 } else if (appleMusicStyle) {
                     tween<Float>(APPLE_SWAP_MS, easing = AppleSwapEasing)
