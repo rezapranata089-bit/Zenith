@@ -162,9 +162,13 @@ jobs:
             echo "Tidak ada mapping.txt, lewati."
             exit 0
           fi
-          git clone --depth 1 \
-            "https://x-access-token:${MAPPING_PUSH_TOKEN}@github.com/rezapranata089-bit/zenith-applemusicblur.git" \
-            mapping-repo
+          REPO="https://x-access-token:${MAPPING_PUSH_TOKEN}@github.com/rezapranata089-bit/zenith-applemusicblur.git"
+          # Branch "mapping" terpisah supaya main tidak berubah oleh CI.
+          git clone --depth 1 --branch mapping "$REPO" mapping-repo || {
+            git clone --depth 1 "$REPO" mapping-repo
+            git -C mapping-repo checkout --orphan mapping
+            git -C mapping-repo rm -rf -q .
+          }
           mkdir -p mapping-repo/mapping
           gzip -9 -c "$MAPPING_FILE" > "mapping-repo/mapping/${VER}.txt.gz"
           ls -lh "mapping-repo/mapping/${VER}.txt.gz"
@@ -173,7 +177,7 @@ jobs:
           git config user.email "github-actions@users.noreply.github.com"
           git add "mapping/${VER}.txt.gz"
           git commit -m "chore: add mapping for ${VER}" || echo "Tidak ada perubahan untuk di-commit."
-          git push
+          git push origin HEAD:mapping
 
       - name: Upload mapping.txt (fallback, public artifact)
         if: ${{ env.MAPPING_PUSH_TOKEN == '' }}
