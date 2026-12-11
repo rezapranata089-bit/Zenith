@@ -2720,6 +2720,8 @@ fun NowPlayingScreen(
             if (built != null) liveWashStrip.value = built
         }
     }
+    // Halaman player memakai swirl kalem; lirik dan antrean memakai swirl detail.
+    val currentBackdropCalm = rememberUpdatedState(appleDock && !lyricsOpen && !queueOpen)
     val fullArtworkBlurContent = remember {
         movableContentOf<Modifier> { backdropModifier ->
             val frameDock = LocalPlayerDock.current
@@ -2738,6 +2740,7 @@ fun NowPlayingScreen(
                 clipOverlayAlpha = { clipMixFade.value },
                 seam = { blurSeamPx.value },
                 appleMusicStyle = appleDock,
+                calm = currentBackdropCalm.value,
             )
         }
     }

@@ -248,13 +248,14 @@ private fun rememberAppleMusicMotionFrame(
     source: ImageBitmap?,
     viewWidthPx: Int,
     viewHeightPx: Int,
+    variant: Int = 0,
 ): AppleMotionFrame? {
     var frame by remember { mutableStateOf<AppleMotionFrame?>(null) }
     val swapCounter = remember { intArrayOf(0) }
     val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
 
-    LaunchedEffect(source, viewWidthPx, viewHeightPx) {
+    LaunchedEffect(source, viewWidthPx, viewHeightPx, variant) {
         val src = source ?: run {
             frame = null
             return@LaunchedEffect
@@ -269,7 +270,9 @@ private fun rememberAppleMusicMotionFrame(
         // [AppleMotionFrame.handoff] untuk di-crossfade. Artwork yang sama (misalnya hanya
         // ukuran view berubah) memakai swapId lama, jadi tidak memicu crossfade lagi.
         val before = frame
-        val carried = before?.takeIf { it.source === src }
+        // Variasi render berganti (player <-> lirik): frame terakhir dibawa sebagai lapisan lama
+        // dan swirl baru dilebur masuk, seperti pergantian lagu.
+        val carried = before?.takeIf { it.source === src && it.variant == variant }
         val swapId = carried?.swapId ?: ++swapCounter[0]
         // Instance baru (player dibuka lagi) untuk cover yang sama: swirl mulai dari awal,
         // jadi frame terakhir yang terlihat dipakai sebagai lapisan lama yang dilebur pelan.
@@ -282,7 +285,7 @@ private fun rememberAppleMusicMotionFrame(
         val startOffsetMs = if (clock.source === src) clock.elapsedMs else 0L
         val startedNs = System.nanoTime()
         engine.renderFrom(src, viewWidthPx, viewHeightPx, density, layoutDirection, startOffsetMs) { next ->
-            val shown = AppleMotionFrame(next, src, swapId, handoff, resumed)
+            val shown = AppleMotionFrame(next, src, swapId, handoff, resumed, variant)
             frame = shown
             lastSwirlFrame = shown
             clock.source = src
@@ -407,6 +410,8 @@ fun FullArtworkBlurBackdrop(
     appleMusicStyle: Boolean = false,
     /** Menerima tiap frame swirl yang tampil, untuk dipinjamkan ke panel dock. */
     onMotionFrame: ((ImageBitmap) -> Unit)? = null,
+    /** True di halaman player: swirl dirender lebih kasar sehingga warnanya lebih kalem. */
+    calm: Boolean = false,
 ) {
     // Follows the in-app theme (ZenithTheme) for day/night colours.
     val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
@@ -426,10 +431,14 @@ fun FullArtworkBlurBackdrop(
             else -> withContext(Dispatchers.Default) { src.downscaledTo(FULL_BLUR_SOURCE_PX) }
         }
     }
+    // Mode kalem merender swirl di bitmap yang lebih kecil lalu direntangkan ke layar,
+    // jadi blurnya relatif lebih besar. Berganti mode memicu crossfade swirl.
+    val calmRender = calm && viewSize.width > 0 && viewSize.height > 0
     val motionHolder = rememberAppleMusicMotionFrame(
         source = if (appleMusicStyle) swirlSource else null,
-        viewWidthPx = viewSize.width,
-        viewHeightPx = viewSize.height,
+        viewWidthPx = if (calmRender) (viewSize.width / APPLE_CALM_SCALE).coerceAtLeast(2) else viewSize.width,
+        viewHeightPx = if (calmRender) (viewSize.height / APPLE_CALM_SCALE).coerceAtLeast(2) else viewSize.height,
+        variant = if (calmRender) 1 else 0,
     )
     val motionFrame = motionHolder?.image
     val reportMotionFrame by rememberUpdatedState(onMotionFrame)
@@ -766,6 +775,8 @@ private class AppleMotionFrame(
     val handoff: ImageBitmap?,
     /** True bila [handoff] adalah frame terakhir sesi player sebelumnya (dibuka lagi), bukan lagu lama. */
     val resumed: Boolean = false,
+    /** Variasi render frame ini: 0 detail (lirik, antrean), 1 kalem (halaman player). */
+    val variant: Int = 0,
 )
 
 /** Frame swirl terakhir yang tampil, di luar komposisi supaya selamat dari player ditutup. */
@@ -781,6 +792,9 @@ private val swirlClock = SwirlClock()
 
 /** Peleburan dari frame terakhir ke swirl baru saat player dibuka lagi: pelan, tanpa lompatan warna. */
 private const val APPLE_RESUME_MS = 2200
+
+/** Pembagi ukuran render swirl di halaman player; makin besar makin kasar dan kalem. */
+private const val APPLE_CALM_SCALE = 3
 
 // The swirl mesh presets live in the private :applemusicblur module.
 
