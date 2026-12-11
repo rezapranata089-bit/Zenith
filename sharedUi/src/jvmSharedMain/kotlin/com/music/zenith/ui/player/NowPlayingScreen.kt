@@ -5007,7 +5007,11 @@ fun NowPlayingScreen(
                             val squeezed = with(density) {
                                 val currentPx = artSqueeze.roundToPx()
                                 val diff = squeezeTarget.roundToPx() - currentPx
-                                val step = if (kotlin.math.abs(diff) <= 2) diff else (diff * 0.4f).roundToInt()
+                                // Dead band wider than the combined per-gap pixel rounding error
+                                // (ControlGap rounds each gap separately), so the measurement can
+                                // no longer chase its own rounding noise and oscillate forever.
+                                val deadbandPx = 6
+                                val step = if (kotlin.math.abs(diff) <= deadbandPx) 0 else (diff * 0.4f).roundToInt()
                                 (currentPx + step).toDp()
                             }
                             if (squeezed != artSqueeze) {
