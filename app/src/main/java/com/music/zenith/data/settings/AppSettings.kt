@@ -1104,6 +1104,12 @@ object AppSettings {
      */
     val canvasProviderOrder = MutableStateFlow(CanvasProvider.defaultOrder)
 
+    /** Urutan lengkap termasuk penyedia yang dimatikan; dipakai dialog pengaturan. */
+    val canvasProviderFullOrder = MutableStateFlow(CanvasProvider.defaultOrder)
+
+    /** Penyedia canvas yang dimatikan. Zenith tidak pernah masuk ke sini. */
+    val canvasDisabledProviders = MutableStateFlow(emptySet<CanvasProvider>())
+
     /**
      * Secondary artist art: a user-hosted artist-signature API used only when
      * Apple Music has no title logo. Blank URL means unconfigured and the
@@ -1849,7 +1855,9 @@ object AppSettings {
         canvasOverCellular.value = prefs.getBoolean(KEY_CANVAS_OVER_CELLULAR, false)
         spotifyCanvasAutoHide.value = prefs.getBoolean(KEY_SPOTIFY_CANVAS_AUTO_HIDE, true)
         prioritizeSpotifyCanvas.value = prefs.getBoolean(KEY_PRIORITIZE_SPOTIFY_CANVAS, false)
-        canvasProviderOrder.value = readCanvasProviderOrder()
+        canvasProviderFullOrder.value = readCanvasProviderOrder()
+        canvasDisabledProviders.value = readCanvasDisabledProviders()
+        publishCanvasProviderOrder()
         signatureApiEnabled.value = prefs.getBoolean(KEY_SIGNATURE_API_ENABLED, false)
         signatureApiUrl.value = normalizeSignatureApiUrl(prefs.getString(KEY_SIGNATURE_API_URL, "").orEmpty())
         fullBleedArtwork.value = prefs.getBoolean(KEY_FULL_BLEED_ARTWORK, true)
@@ -3195,13 +3203,44 @@ object AppSettings {
 
     fun setCanvasProviderOrder(value: List<CanvasProvider>) {
         val order = CanvasProvider.ordered(value)
-        canvasProviderOrder.value = order
+        canvasProviderFullOrder.value = order
+        publishCanvasProviderOrder()
         prefs.edit().putString(KEY_CANVAS_PROVIDER_ORDER, order.joinToString(",") { it.name }).apply()
     }
 
+    fun setCanvasProviderEnabled(provider: CanvasProvider, enabled: Boolean) {
+        if (provider == CanvasProvider.ZENITH) return
+        val disabled = if (enabled) {
+            canvasDisabledProviders.value - provider
+        } else {
+            canvasDisabledProviders.value + provider
+        }
+        canvasDisabledProviders.value = disabled
+        publishCanvasProviderOrder()
+        prefs.edit()
+            .putString(KEY_CANVAS_DISABLED_PROVIDERS, disabled.joinToString(",") { it.name })
+            .apply()
+    }
+
     fun resetCanvasProviderOrder() {
+        canvasDisabledProviders.value = emptySet()
+        prefs.edit().remove(KEY_CANVAS_DISABLED_PROVIDERS).apply()
         setCanvasProviderOrder(CanvasProvider.defaultOrder)
     }
+
+    /** Urutan yang benar-benar ditanyai: hanya penyedia yang aktif. */
+    private fun publishCanvasProviderOrder() {
+        val disabled = canvasDisabledProviders.value
+        canvasProviderOrder.value = canvasProviderFullOrder.value.filter { it !in disabled }
+    }
+
+    private fun readCanvasDisabledProviders(): Set<CanvasProvider> =
+        prefs.getString(KEY_CANVAS_DISABLED_PROVIDERS, null)
+            .orEmpty()
+            .split(",")
+            .mapNotNull { name -> CanvasProvider.entries.firstOrNull { it.name == name } }
+            .filter { it != CanvasProvider.ZENITH }
+            .toSet()
 
     /**
      * Nothing stored yet: an upgrade from the old switch keeps what it chose
@@ -4018,6 +4057,7 @@ object AppSettings {
     private const val KEY_SPOTIFY_CANVAS_AUTO_HIDE = "spotify_canvas_auto_hide"
     private const val KEY_PRIORITIZE_SPOTIFY_CANVAS = "prioritize_spotify_canvas"
     private const val KEY_CANVAS_PROVIDER_ORDER = "canvas_provider_order"
+    private const val KEY_CANVAS_DISABLED_PROVIDERS = "canvas_disabled_providers"
     private const val KEY_SIGNATURE_API_ENABLED = "signature_api_enabled"
     private const val KEY_SIGNATURE_API_URL = "signature_api_url"
     private const val KEY_FULL_BLEED_ARTWORK = "full_bleed_artwork"
