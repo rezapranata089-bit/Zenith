@@ -697,6 +697,9 @@ private class MixIncomingClip(
     /** Serah-terima ke klip lagu baru selesai; overlay dilepas. */
     var done by mutableStateOf(false)
     var aspect by mutableFloatStateOf(0f)
+
+    /** Frame awal klip tujuan, diambil saat klip disiapkan (sebelum mix mulai). */
+    var frame by mutableStateOf<ImageBitmap?>(null)
 }
 
 
@@ -1591,6 +1594,23 @@ fun NowPlayingScreen(
             meshFrameClock[0] = nowMs
             canvasFrame = frame
         }
+    }
+
+    // Frame awal klip tujuan diambil jauh sebelum mix mulai (saat mixActive masih false),
+    // jadi dulu selalu terbuang. Sekarang disimpan di MixIncomingClip lalu dipakai begitu mix
+    // mulai: mesh legacy dan sambungan blur Rockly Flow melebur ke warna klip tujuan sepanjang
+    // mix, bukan ke cover lalu melompat ke warna klip setelah mix selesai.
+    var mixTargetFrame by remember { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(mixHoldInMix) {
+        if (!mixHoldInMix) {
+            mixTargetFrame = null
+            return@LaunchedEffect
+        }
+        val held = mixIncoming ?: return@LaunchedEffect
+        val first = snapshotFlow { held.frame }.first { it != null } ?: return@LaunchedEffect
+        if (isLikelyBlackFrame(first)) return@LaunchedEffect
+        mixTargetFrame = first
+        if (legacyMesh) canvasFrame = first else canvasEdgeFrame = first
     }
 
     val scrub = rememberPlayerScrub(song.videoId, position, durationMs)
@@ -2731,7 +2751,9 @@ fun NowPlayingScreen(
     val extensionSwitchMs = remember { mutableStateOf(0L) }
     val extensionAnchor = remember { arrayOfNulls<MotionStrip>(1) }
     val extensionAnchorFor = remember { longArrayOf(-1L) }
-    LaunchedEffect(song.videoId, extensionMixing) {
+    // Selama mix, pergantian lagu (handoff di tengah mix) tidak boleh mengulang jendela
+    // peleburan dari awal; kunci pertama tetap konstan selama mix berjalan.
+    LaunchedEffect(if (extensionMixing) null else song.videoId, extensionMixing) {
         extensionSwitchMs.value = if (extensionMixing) {
             mixFadeMs.coerceIn(1_500L, 60_000L)
         } else {
@@ -2831,10 +2853,14 @@ fun NowPlayingScreen(
     // Strip hanya dibangun kalau memang ada klip yang sedang tampil; lagu tanpa
     // klip tetap memakai swirl/blur diam seperti sebelumnya.
     val washClip = canvas != null && appleDock
+    // Selama mix dengan hold, sambungan blur menuju frame awal klip tujuan, bukan cover diam.
+    val mixWashSource = remember {
+        derivedStateOf<ImageBitmap?> { mixTargetFrame ?: currentFullArtworkSourceImage.value }
+    }
     LiveWashStripEffect(
         canvasUrl = canvas?.url,
         washClip = washClip,
-        coverSource = currentFullArtworkSourceImage,
+        coverSource = mixWashSource,
         extensionMixing = extensionMixing,
         edgeFrame = { canvasEdgeFrame },
         fallback = currentWashFallback,
@@ -4303,7 +4329,9 @@ fun NowPlayingScreen(
                             // setting off with the end of the movement.
                             resumeDelayMs = if (clipFullscreen) SPOTIFY_CANVAS_RESUME_DELAY_MS else 0L,
                             startPositionMs = stillStart?.positionMs ?: 0L,
-                            revealInstantly = stillStart != null,
+                            // Overlay klip tujuan masih menutupi dengan frame yang sama: muncul
+                            // seketika agar tidak ada celah transparan saat dua klip bersilang.
+                            revealInstantly = stillStart != null || mixHoldPost,
                             // Live blur on: the clip keeps playing under the panel and the
                             // still is never shown there, so a per-frame PixelCopy loop would
                             // only stall the render thread and delay the blur.
@@ -4435,6 +4463,9 @@ fun NowPlayingScreen(
                     CanvasArtworkPlayer(
                         canvas = mixHeld.clip,
                         isPlaying = false,
+                        // isPlaying diabaikan player Android; tanpa ini klip tujuan terus
+                        // berputar selama mix lalu melompat ke frame awal saat serah-terima.
+                        pausedForTransition = true,
                         contentMode = CanvasContentMode.FIT_PORTRAIT,
                         alignPortraitTop = incomingPortrait,
                         onAspectRatioChanged = { if (it > 0f) mixHeld.aspect = it },
@@ -4454,6 +4485,7 @@ fun NowPlayingScreen(
                         // peralihannya berjalan sepanjang mix dan bukan setelah selesai.
                         frameCapturePx = if (legacyMesh) CANVAS_FRAME_CAPTURE_PX else LIVE_BLUR_CAPTURE_PX,
                         onFrameCaptured = { frame ->
+                            mixHeld.frame = frame
                             if (mixActive) {
                                 if (legacyMesh) canvasFrame = frame else canvasEdgeFrame = frame
                             }
