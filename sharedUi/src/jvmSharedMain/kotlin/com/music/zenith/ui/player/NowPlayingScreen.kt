@@ -1101,6 +1101,43 @@ private fun SlidingPlayerDeck(
 }
 
 /**
+ * Membangun strip sambungan blur dari frame klip. Sengaja di luar [NowPlayingScreen]
+ * supaya method dex layar itu tidak membengkak (lihat [PlayerBoxSlice]).
+ */
+@Composable
+private fun LiveWashStripEffect(
+    canvasUrl: String?,
+    washClip: Boolean,
+    coverSource: State<ImageBitmap?>,
+    extensionMixing: Boolean,
+    edgeFrame: () -> ImageBitmap?,
+    fallback: State<() -> ImageBitmap?>,
+    strip: androidx.compose.runtime.MutableState<MotionStrip?>,
+) {
+    val currentEdgeFrame by rememberUpdatedState(edgeFrame)
+    LaunchedEffect(canvasUrl, washClip, coverSource.value, extensionMixing) {
+        if (!washClip) return@LaunchedEffect
+        // collect, bukan collectLatest: frame klip datang tiap ~42 ms, jadi build yang belum
+        // selesai tidak boleh dibatalkan frame berikutnya.
+        snapshotFlow {
+            val frame = currentEdgeFrame()
+            // Selama mix/crossfade strip menuju cover tujuan.
+            val cover = if (extensionMixing) coverSource.value else null
+            cover ?: frame ?: fallback.value()
+        }.collect { source ->
+            if (source == null) return@collect
+            var built = withContext(Dispatchers.Default) { buildMotionStrip(source) }
+            // Frame awal klip sering hitam (fade-in). Bila belum ada strip sama sekali, pakai cover.
+            if (built == null && strip.value == null) {
+                val still = fallback.value()
+                built = withContext(Dispatchers.Default) { buildMotionStrip(still) }
+            }
+            if (built != null) strip.value = built
+        }
+    }
+}
+
+/**
  * Memecah [NowPlayingScreen] menjadi beberapa method dex. Box dan Column bersifat inline,
  * sehingga tanpa ini isi player menumpuk dalam satu lambda raksasa yang kehabisan register
  * dan hasil R8-nya ditolak verifier ART (VerifyError). Jangan dijadikan inline.
@@ -2705,28 +2742,15 @@ fun NowPlayingScreen(
     // Strip hanya dibangun kalau memang ada klip yang sedang tampil; lagu tanpa
     // klip tetap memakai swirl/blur diam seperti sebelumnya.
     val washClip = canvas != null && appleDock
-    LaunchedEffect(canvas?.url, washClip, currentFullArtworkSourceImage.value, extensionMixing) {
-        if (!washClip) return@LaunchedEffect
-        // collect, bukan collectLatest: frame klip datang tiap ~42 ms, jadi build yang belum
-        // selesai tidak boleh dibatalkan frame berikutnya. snapshotFlow tetap memberi yang terbaru,
-        // dan juga memantau cover fallback yang baru selesai dimuat.
-        snapshotFlow {
-            val frame = canvasEdgeFrame
-            // Selama mix/crossfade frame klip lama berhenti masuk; strip menuju cover tujuan,
-            // sama seperti mesh legacy yang memakai palet cover tujuan sejak mix mulai.
-            val cover = if (extensionMixing) currentFullArtworkSourceImage.value else null
-            cover ?: frame ?: currentWashFallback.value()
-        }.collect { source ->
-            if (source == null) return@collect
-            var built = withContext(Dispatchers.Default) { buildMotionStrip(source) }
-            // Frame awal klip sering hitam (fade-in). Bila belum ada strip sama sekali, pakai cover.
-            if (built == null && liveWashStrip.value == null) {
-                val fallback = currentWashFallback.value()
-                built = withContext(Dispatchers.Default) { buildMotionStrip(fallback) }
-            }
-            if (built != null) liveWashStrip.value = built
-        }
-    }
+    LiveWashStripEffect(
+        canvasUrl = canvas?.url,
+        washClip = washClip,
+        coverSource = currentFullArtworkSourceImage,
+        extensionMixing = extensionMixing,
+        edgeFrame = { canvasEdgeFrame },
+        fallback = currentWashFallback,
+        strip = liveWashStrip,
+    )
     // Halaman player memakai swirl kalem; lirik dan antrean memakai swirl detail.
     val currentBackdropCalm = rememberUpdatedState(appleDock && !lyricsOpen && !queueOpen)
     val fullArtworkBlurContent = remember {
@@ -3911,9 +3935,7 @@ fun NowPlayingScreen(
                                 val stillBaseHeight =
                                     (stillBottomPx().takeIf { it > 0f } ?: heroHeight.toPx()) +
                                         CanvasFadeTuning.offset().coerceAtLeast(0f).dp.toPx()
-                                // Tinggi klip baru dipakai setelah klipnya benar-benar tampil. Sebelum
-                                // itu yang terlihat masih cover, jadi sambungan menempel di tepi cover.
-                                val clipBaseHeight = if (canvasRendered && canvasAspect > 0f && canvasAspect < 1f) {
+                                val clipBaseHeight = if (canvasAspect > 0f && canvasAspect < 1f) {
                                     size.width / canvasAspect
                                 } else {
                                     stillBaseHeight
