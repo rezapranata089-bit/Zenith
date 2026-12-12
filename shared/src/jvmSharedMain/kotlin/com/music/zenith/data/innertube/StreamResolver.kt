@@ -520,7 +520,10 @@ object StreamResolver {
         val skip = mutableSetOf<String>()
         repeat(INNERTUBEX_ATTEMPTS) { attempt ->
             val found = try {
-                InnerTubeXResolver.extract(videoId, maxKbps, skip, requireM4a, uploaded, premiumAudio())
+                // Batas keras supaya jalur cadangan (NewPipe) tidak menunggu terlalu lama.
+                kotlinx.coroutines.withTimeoutOrNull(INNERTUBEX_TIMEOUT_MS) {
+                    InnerTubeXResolver.extract(videoId, maxKbps, skip, requireM4a, uploaded, premiumAudio())
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -601,6 +604,7 @@ object StreamResolver {
         InnerTubeXResolver.headersFor(url) ?: PlayerClient.forStreamUrl(url).mediaHeaders()
 
     private const val INNERTUBEX_ATTEMPTS = 3
+    private const val INNERTUBEX_TIMEOUT_MS = 20_000L
 
     /** Logs how long [block] took, whatever it returns — a timing probe, not a control flow change. */
     private suspend inline fun <T> timed(label: String, block: suspend () -> T): T {

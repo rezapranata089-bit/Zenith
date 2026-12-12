@@ -152,14 +152,21 @@ object InnerTubeXResolver {
     }
 
     private val http = HttpClient(OkHttp) {
-        engine { preconfigured = Http.client }
+        engine {
+            // Pool sendiri dengan ping HTTP/2: koneksi yang mati diam-diam saat jeda antar lagu
+            // cepat terdeteksi, bukan menahan resolve sampai timeout.
+            preconfigured = Http.client.newBuilder()
+                .connectionPool(okhttp3.ConnectionPool(4, 30, java.util.concurrent.TimeUnit.SECONDS))
+                .pingInterval(5, java.util.concurrent.TimeUnit.SECONDS)
+                .build()
+        }
         install(ContentNegotiation) {
             json(Json { ignoreUnknownKeys = true; explicitNulls = false; encodeDefaults = true })
         }
         install(HttpTimeout) {
-            requestTimeoutMillis = 30_000
-            connectTimeoutMillis = 15_000
-            socketTimeoutMillis = 20_000
+            requestTimeoutMillis = 20_000
+            connectTimeoutMillis = 8_000
+            socketTimeoutMillis = 8_000
         }
         expectSuccess = false
     }
