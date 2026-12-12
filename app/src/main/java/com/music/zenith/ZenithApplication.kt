@@ -109,6 +109,20 @@ class ZenithApplication : Application(), SingletonImageLoader.Factory, Configura
         migrateScriptOnlyAppLocale()
         LyricsTranslation.cacheDir = cacheDir
         AiLyricsTranslator.configProvider = { AppSettings.aiTranslate.value }
+        val baseHeaderLines = com.music.zenith.data.TrackLog.headerLines
+        com.music.zenith.data.TrackLog.headerLines = {
+            baseHeaderLines() + runCatching {
+                fun sizeOf(f: java.io.File): Long = f.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+                listOfNotNull(cacheDir, codeCacheDir, externalCacheDir).map { root ->
+                    val parts = root.listFiles().orEmpty()
+                        .map { it.name to sizeOf(it) }
+                        .sortedByDescending { it.second }
+                        .take(8)
+                        .joinToString { "${it.first}=${it.second / (1024 * 1024)}MB" }
+                    "cache audit ${root.name}: total=${sizeOf(root) / (1024 * 1024)}MB, $parts"
+                }
+            }.getOrDefault(emptyList())
+        }
         // PlaybackService shares this process, so seeding the cookie here means
         // stream resolution is authenticated from the first play onwards.
         authStore = AuthStore(this)
