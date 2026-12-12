@@ -130,6 +130,55 @@ object Http {
         chain.proceed(request)
     }
 
+    /** Node googlevideo yang baru gagal disambung, dan sampai kapan diletakkan paling belakang. */
+    private val deadMediaHosts = ConcurrentHashMap<String, Long>()
+    private const val MEDIA_CONNECT_TIMEOUT_SECONDS = 6
+    private const val DEAD_HOST_MS = 5 * 60 * 1000L
+
+    /**
+     * URL googlevideo mencantumkan server cadangannya di parameter `mn`. Bila satu node tidak
+     * bisa disambung, permintaan yang sama dicoba ke node berikutnya.
+     */
+    private val mediaHostInterceptor = okhttp3.Interceptor { chain ->
+        val request = chain.request()
+        val url = request.url
+        if (!url.host.endsWith(".googlevideo.com")) return@Interceptor chain.proceed(request)
+        val prefix = url.host.substringBefore("---", "")
+        val alternates = if (prefix.isEmpty()) {
+            emptyList()
+        } else {
+            url.queryParameter("mn").orEmpty().split(',')
+                .filter { it.isNotBlank() }
+                .map { "$prefix---$it.googlevideo.com" }
+        }
+        val now = System.currentTimeMillis()
+        val hosts = (listOf(url.host) + alternates)
+            .distinct()
+            .sortedBy { if ((deadMediaHosts[it] ?: 0L) > now) 1 else 0 }
+        var failure: java.io.IOException? = null
+        for (host in hosts) {
+            try {
+                val response = chain
+                    .withConnectTimeout(MEDIA_CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                    .proceed(request.newBuilder().url(url.newBuilder().host(host).build()).build())
+                deadMediaHosts.remove(host)
+                return@Interceptor response
+            } catch (e: java.io.IOException) {
+                if (chain.call().isCanceled() || !isConnectFailure(e)) throw e
+                deadMediaHosts[host] = System.currentTimeMillis() + DEAD_HOST_MS
+                DebugLog.d("Zenith", "media host unreachable: $host (${e.javaClass.simpleName})")
+                failure = e
+            }
+        }
+        throw failure ?: java.io.IOException("No media host reachable for ${url.host}")
+    }
+
+    private fun isConnectFailure(e: java.io.IOException): Boolean =
+        e is java.net.ConnectException ||
+            e is java.net.NoRouteToHostException ||
+            e is java.net.UnknownHostException ||
+            (e is java.net.SocketTimeoutException && e.message.orEmpty().contains("connect"))
+
     val client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
@@ -137,6 +186,7 @@ object Http {
         .dispatcher(Dispatcher().apply { maxRequestsPerHost = 16 })
         .connectionPool(ConnectionPool(16, 5, TimeUnit.MINUTES))
         .addInterceptor(webDavInterceptor)
+        .addInterceptor(mediaHostInterceptor)
         .apply { if (USAGE_LOGGING_ENABLED) addNetworkInterceptor(usageInterceptor) }
         .build()
 }
