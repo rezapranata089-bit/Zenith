@@ -21,6 +21,7 @@ import androidx.media3.common.Timeline
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionToken
+import com.music.zenith.data.LocalArtProvider
 import com.music.zenith.data.model.ArtistRef
 import com.music.zenith.data.model.NOTIFICATION_ART_PX
 import com.music.zenith.data.model.PlaybackSourceType
@@ -443,7 +444,7 @@ fun MediaItem.toSong() = Song(
     videoId = mediaId,
     title = mediaMetadata.title?.toString().orEmpty(),
     artist = mediaMetadata.artist?.toString().orEmpty(),
-    thumbnailUrl = mediaMetadata.artworkUri?.toString(),
+    thumbnailUrl = LocalArtProvider.original(mediaMetadata.artworkUri),
     durationText = mediaMetadata.extras?.getString(EXTRA_DURATION),
     artistId = mediaMetadata.extras?.getString(EXTRA_ARTIST_ID),
     artists = mediaMetadata.extras?.artistsFromBundle() ?: emptyList(),
@@ -719,7 +720,15 @@ fun Song.toMediaItem(): MediaItem {
             // Media3 loads this itself with no second URL to try, so a YouTube
             // cover goes at the size every video has (a larger one 404s for
             // an old upload, leaving a blank lock screen).
-            .setArtworkUri(artworkAt(NOTIFICATION_ART_PX)?.let { youTubeThumbnailFallback(it) ?: it }?.toUri())
+            // A cover only this app can resolve (a local file's, a download's) goes out
+            // as a content:// URI the provider serves: Android Auto, the lock screen
+            // and the notification read this field in other processes, none of which
+            // understand the app's own cover scheme.
+            .setArtworkUri(
+                LocalArtProvider.forSession(
+                    artworkAt(NOTIFICATION_ART_PX)?.let { youTubeThumbnailFallback(it) ?: it },
+                )?.toUri(),
+            )
             // System media surfaces (One UI's Now Bar, Android Auto, Assistant)
             // classify a session by its media type; untyped sessions get treated
             // as generic audio and lose the music-specific card.

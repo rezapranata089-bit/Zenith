@@ -263,6 +263,10 @@ interface PlayerSettingsSource {
     val audioQualityCellular: StateFlow<AudioQuality>
     val audioQualityWifi: StateFlow<AudioQuality>
     val canvasOverCellular: StateFlow<Boolean>
+    /** [canvasKey][com.music.zenith.data.canvas.canvasKey]s of songs whose Spotify Canvas was switched off from the player's menu. */
+    val spotifyCanvasDisabledSongs: StateFlow<Set<String>>
+    /** Whether local files (device, WebDAV, SMB) may show a Canvas. Off by default. */
+    val canvasForLocalFiles: StateFlow<Boolean>
     val fullBleedArtwork: StateFlow<Boolean>
     val hideSongStatus: StateFlow<Boolean>
     val showQueueHistory: StateFlow<Boolean>

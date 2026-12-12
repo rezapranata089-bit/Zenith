@@ -1293,7 +1293,7 @@ fun SettingsScreen(
                     else -> R.string.cover_style_slide
                 },
             )
-            row(coverSlideTitle, "cover", "slide", "animation", "animasi", "sampul", "fluid", "liquid", "morph", "cair", "canvas", "video", "spotify", "cellular", "seluler", "animated") {
+            row(coverSlideTitle, "cover", "slide", "animation", "animasi", "sampul", "fluid", "liquid", "morph", "cair", "canvas", "video", "spotify", "cellular", "seluler", "animated", "local", "lokal", "files", "device") {
                 SettingsRow(
                     icon = SfIcons.Animation,
                     title = coverSlideTitle,
@@ -4660,6 +4660,7 @@ fun SettingsChoicePage(
                 val mixOnly by AppSettings.coverMixOnlyEffects.collectAsStateWithLifecycle()
                 val animatedCanvas by AppSettings.animatedCanvas.collectAsStateWithLifecycle()
                 val canvasOverCellular by AppSettings.canvasOverCellular.collectAsStateWithLifecycle()
+                val canvasForLocalFiles by AppSettings.canvasForLocalFiles.collectAsStateWithLifecycle()
                 val canvasOrder by AppSettings.canvasProviderOrder.collectAsStateWithLifecycle()
                 SettingsGroup(header = stringResource(R.string.cover_section_transition)) {
                     SettingsRow(
@@ -4741,6 +4742,23 @@ fun SettingsChoicePage(
                             )
                         },
                         onClick = { AppSettings.setCanvasOverCellular(!canvasOverCellular) },
+                    )
+                    RowDivider()
+                    SettingsRow(
+                        icon = SfIcons.MusicOff,
+                        title = stringResource(R.string.animated_cover_local_files),
+                        subtitle = stringResource(
+                            if (animatedCanvas) R.string.animated_cover_local_files_subtitle else R.string.animated_cover_locked,
+                        ),
+                        enabled = animatedCanvas,
+                        trailing = {
+                            IosSwitch(
+                                checked = canvasForLocalFiles,
+                                onCheckedChange = AppSettings::setCanvasForLocalFiles,
+                                enabled = animatedCanvas,
+                            )
+                        },
+                        onClick = { AppSettings.setCanvasForLocalFiles(!canvasForLocalFiles) },
                     )
                     RowDivider()
                     SettingsRow(

@@ -156,5 +156,8 @@ class LocalArtFetcher private constructor(
 
         /** The cover URL for a file that has no MediaStore album behind it. */
         fun trackArtUrl(uri: String): String = LocalArt.TRACK_PREFIX + uri
+
+        /** The cover's bytes, read the way Coil's fetch would — for callers outside Coil. Blocking. */
+        fun readBytes(context: Context, art: LocalArt): ByteArray? = LocalArtFetcher(context, art).read()
     }
 }

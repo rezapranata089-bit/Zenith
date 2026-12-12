@@ -73,6 +73,8 @@ object CanvasRepository {
      * ([NowPlayingScreen], which checks [AppSettings.canvasOverCellular]).
      */
     suspend fun canvasFor(song: Song): CanvasArtwork? {
+        // Switched off for this song, or a local file when those are not allowed one.
+        if (isBlocked(song)) return null
         // Only skip when there is no catalogue identity to search on.
         if (song.videoId.isBlank() && (song.localUri != null || song.localPath != null)) return null
 
@@ -86,7 +88,7 @@ object CanvasRepository {
         // a second time. [reusable] decides when the earlier answer still
         // stands instead.
         val album = song.albumName
-        val order = AppSettings.canvasProviderOrder.value
+        val order = orderFor(song)
         val key = cacheKey("song|${song.videoId}", order)
 
         return resolve(key, album != null) {
@@ -108,6 +110,29 @@ object CanvasRepository {
     }
 
     /**
+     * Whether no Canvas, from any provider, may be looked up or shown for
+     * [song]: it is a local file and local files are not allowed one. Answered
+     * here, ahead of every cache and provider, so each caller — the player,
+     * AutoMix's prefetch, the lyrics share sheet — gets the same answer
+     * without repeating the rule.
+     */
+    fun isBlocked(song: Song): Boolean = song.canvasBlocked(AppSettings.canvasForLocalFiles.value)
+
+    /**
+     * The provider order for [song]: the configured one, minus Spotify when
+     * the listener switched Spotify's Canvas off for this song.
+     *
+     * Everything below keys its caches on this order rather than on the
+     * configured one, so a song with Spotify skipped never reads — or writes —
+     * the answer that included it.
+     */
+    private fun orderFor(song: Song): List<CanvasProvider> = orderForSong(
+        order = AppSettings.canvasProviderOrder.value,
+        song = song,
+        disabledSongs = AppSettings.spotifyCanvasDisabledSongs.value,
+    )
+
+    /**
      * A canvas already worked out for [song], without going near the network.
      *
      * Lets a caller paint what it knows before it starts waiting on anything —
@@ -116,9 +141,10 @@ object CanvasRepository {
      */
     @OptIn(UnstableApi::class)
     fun cached(song: Song): CanvasArtwork? {
+        if (isBlocked(song)) return null
         val key = cacheKey(
             base = "song|${song.videoId}",
-            order = AppSettings.canvasProviderOrder.value,
+            order = orderFor(song),
         )
         synchronized(cache) { cache[key]?.artwork }?.let { return it }
         // Offline (no active network) the lookup cannot run at all, so the
@@ -138,10 +164,10 @@ object CanvasRepository {
      */
     @OptIn(UnstableApi::class)
     fun cachedOnDisk(song: Song): CanvasArtwork? {
-        if (song.videoId.isBlank()) return null
+        if (song.videoId.isBlank() || isBlocked(song)) return null
         val key = cacheKey(
             base = "song|${song.videoId}",
-            order = AppSettings.canvasProviderOrder.value,
+            order = orderFor(song),
         )
         val artwork = synchronized(cache) { cache[key]?.artwork }
             ?: CanvasIndex.get(key)

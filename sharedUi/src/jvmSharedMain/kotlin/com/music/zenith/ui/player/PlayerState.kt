@@ -34,6 +34,9 @@ import coil3.memory.MemoryCache
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.music.zenith.data.canvas.CanvasArtwork
+import com.music.zenith.data.canvas.CanvasSource
+import com.music.zenith.data.canvas.canvasBlocked
+import com.music.zenith.data.canvas.spotifyCanvasOff
 import com.music.zenith.data.model.PLAYER_ART_MEMORY_CACHE_KEY_EXTRA
 import com.music.zenith.data.model.Song
 import com.music.zenith.data.model.artworkAt
@@ -55,10 +58,20 @@ internal fun rememberCanvasArtwork(song: Song): CanvasArtwork? {
     val canvasOverCellular by PlayerSettings.canvasOverCellular.collectAsStateWithLifecycle()
     val canvasProviderOrder by PlayerSettings.canvasProviderOrder.collectAsStateWithLifecycle()
     val meteredConnection by PlayerSettings.meteredConnection.collectAsStateWithLifecycle()
+    // Off for a local file unless local files were allowed one: no provider is
+    // asked about it at all.
+    val canvasForLocalFiles by PlayerSettings.canvasForLocalFiles.collectAsStateWithLifecycle()
+    val canvasOn = canvasEnabled && !song.canvasBlocked(canvasForLocalFiles)
+    // Spotify's Canvas switched off for this one song from the player's menu:
+    // the other providers are still asked, so this narrows the lookup rather
+    // than ending it. Read as state so toggling it takes effect on the song
+    // already playing, not on the next one.
+    val spotifyDisabledSongs by PlayerSettings.spotifyCanvasDisabledSongs.collectAsStateWithLifecycle()
+    val spotifyOff = song.spotifyCanvasOff(spotifyDisabledSongs)
     // The switch turns the feature off outright; this is the narrower "not
     // over cellular" case — see [PlayerSettings.canvasOverCellular] for why a
     // clip's own loop makes that worth guarding separately from a still image.
-    val canvasAllowedNow = canvasEnabled && (meteredConnection != true || canvasOverCellular)
+    val canvasAllowedNow = canvasOn && (meteredConnection != true || canvasOverCellular)
     // Keyed on the song's identity rather than its videoId: a version switch
     // swaps the videoId for another cut of the *same* song, and a canvas is
     // searched for by title and artist — resetting here threw the clip out
@@ -72,17 +85,17 @@ internal fun rememberCanvasArtwork(song: Song): CanvasArtwork? {
     var canvas by remember(song.title, song.artist, refresh) {
         mutableStateOf<CanvasArtwork?>(
             when {
-                !canvasEnabled -> null
+                !canvasOn -> null
                 canvasAllowedNow -> PlayerPlatform.host.cachedCanvas(song)
                 else -> PlayerPlatform.host.cachedCanvasOnDisk(song)
             },
         )
     }
-    LaunchedEffect(song.videoId, song.albumName, canvasEnabled, canvasAllowedNow, canvasProviderOrder, refresh) {
+    LaunchedEffect(song.videoId, song.albumName, canvasOn, canvasAllowedNow, spotifyOff, canvasProviderOrder, refresh) {
         if (!canvasAllowedNow) {
             // Fitur hidup tapi data seluler tidak diizinkan: hanya klip yang
             // sudah utuh di cache disk yang diputar. Selain itu, still art.
-            canvas = if (canvasEnabled) PlayerPlatform.host.cachedCanvasOnDisk(song) else null
+            canvas = if (canvasOn) PlayerPlatform.host.cachedCanvasOnDisk(song) else null
             return@LaunchedEffect
         }
         // Anything already settled for this track paints immediately: a
@@ -94,7 +107,11 @@ internal fun rememberCanvasArtwork(song: Song): CanvasArtwork? {
         // what is playing: [CanvasArtwork.matches] is what stops a preserved
         // clip from being a different song's that happens to share a title.
         canvas = PlayerPlatform.host.cachedCanvas(song)
-            ?: canvas?.takeIf { it.matches(song.title, song.artist, song.albumName) }
+            ?: canvas?.takeIf {
+                it.matches(song.title, song.artist, song.albumName) &&
+                    // A Spotify clip already playing when its switch is turned off must go.
+                    !(spotifyOff && it.source == CanvasSource.SPOTIFY)
+            }
 
         // The album name is looked up separately and lands a moment after the
         // player opens, and it is the field that makes the catalogue searches
@@ -105,7 +122,9 @@ internal fun rememberCanvasArtwork(song: Song): CanvasArtwork? {
         if (canvas == null && song.albumName == null) delay(ALBUM_SETTLE_MS)
         // Keep what an earlier pass found if this one comes back empty, rather
         // than pulling a playing clip out from under itself.
-        canvas = PlayerPlatform.host.canvasFor(song) ?: canvas
+        canvas = PlayerPlatform.host.canvasFor(song) ?: canvas?.takeUnless {
+            spotifyOff && it.source == CanvasSource.SPOTIFY
+        }
     }
 
     return canvas

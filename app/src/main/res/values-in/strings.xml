@@ -140,6 +140,12 @@
     <string name="spatial_audio_state_on">Nyala</string>
     <string name="spatial_audio_state_off">Mati</string>
     <string name="animated_cover_cellular">Putar sampul animasi lewat data seluler</string>
+    <string name="animated_cover_local_files">Sampul animasi untuk file lokal</string>
+    <string name="animated_cover_local_files_subtitle">Mati secara bawaan: file tidak punya entri katalog, jadi klip ditebak dari tag-nya dan bisa salah</string>
+    <string name="song_spotify_canvas">Spotify Canvas</string>
+    <string name="song_spotify_canvas_state_on">Nyala</string>
+    <string name="song_spotify_canvas_state_off">Mati</string>
+    <string name="song_spotify_canvas_this_song_only">Hanya lagu ini</string>
     <string name="replay">Replay</string>
     <string name="replay_subtitle">Lagu, artis, album, dan genre teratas Anda</string>
     <string name="work_out_genres">Hitung genre</string>

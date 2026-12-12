@@ -11,6 +11,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import com.music.zenith.data.listentogether.ListenTogether
 import com.music.zenith.data.TrackLog
+import com.music.zenith.data.LocalArtProvider
 import com.music.zenith.data.settings.AppSettings
 import com.music.zenith.data.settings.AutomixTransitionLength
 import com.music.zenith.data.settings.AutomixTransitionStyle
@@ -2247,7 +2248,7 @@ class CrossfadeController(
         // Lama blend dipublikasikan sebelum flag mix, satu tick, supaya cover
         // sudah tahu durasinya saat transisi dimulai.
         AppSettings.mixFadeMs.value = plannedBlend?.fadeMs ?: fadeMs
-        AppSettings.mixIncomingArtworkUrl.value = into.currentMediaItem?.mediaMetadata?.artworkUri?.toString()
+        AppSettings.mixIncomingArtworkUrl.value = LocalArtProvider.original(into.currentMediaItem?.mediaMetadata?.artworkUri)
         AppSettings.crossfadeRunning.value = true
         AppSettings.smartMixInProgress.value = isRealMix()
         if (isRealMix()) publishMixView(out, into)
@@ -2696,7 +2697,7 @@ class CrossfadeController(
         fun deck(item: MediaItem, player: ExoPlayer, analysis: TrackAnalysis, from: Double, to: Double) = MixDeck(
             title = item.mediaMetadata.title?.toString().orEmpty(),
             artist = item.mediaMetadata.artist?.toString().orEmpty(),
-            artworkUrl = item.mediaMetadata.artworkUri?.toString(),
+            artworkUrl = LocalArtProvider.original(item.mediaMetadata.artworkUri),
             bpm = analysis.bpm,
             key = analysis.key,
             durationMs = player.duration.takeIf { it != C.TIME_UNSET && it > 0L }
@@ -2832,7 +2833,7 @@ class CrossfadeController(
         fun deck(item: MediaItem, analysis: TrackAnalysis, durationMs: Long, from: Double, to: Double) = MixDeck(
             title = item.mediaMetadata.title?.toString().orEmpty(),
             artist = item.mediaMetadata.artist?.toString().orEmpty(),
-            artworkUrl = item.mediaMetadata.artworkUri?.toString(),
+            artworkUrl = LocalArtProvider.original(item.mediaMetadata.artworkUri),
             bpm = analysis.bpm,
             key = analysis.key,
             durationMs = durationMs.takeIf { it > 0L } ?: (analysis.duration * 1000).roundToLong(),

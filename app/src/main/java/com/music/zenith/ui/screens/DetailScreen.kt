@@ -650,6 +650,7 @@ fun DetailScreen(
     // Albums only: a playlist's artwork is a collage and an artist page's is a
     // photograph, and neither is something a label publishes a canvas for.
     val canvasEnabled by AppSettings.animatedCanvas.collectAsStateWithLifecycle()
+    val canvasForLocalFiles by AppSettings.canvasForLocalFiles.collectAsStateWithLifecycle()
     val canvasProviderOrder by AppSettings.canvasProviderOrder.collectAsStateWithLifecycle()
     // The credit line the header shows is the artist as far as the catalogue
     // services are concerned. A browse card's subtitle sometimes omits it, in
@@ -660,10 +661,13 @@ fun DetailScreen(
     var canvas by remember(page.browseId) {
         mutableStateOf<CanvasArtwork?>(coverFlightClip(page.browseId)?.takeIf { canvasEnabled })
     }
-    LaunchedEffect(page.browseId, page.title, credit, canvasEnabled, canvasProviderOrder) {
+    LaunchedEffect(page.browseId, page.title, credit, canvasEnabled, canvasForLocalFiles, canvasProviderOrder) {
         // An artist's clip is set below, by the lookup that finds it.
         if (isArtist) return@LaunchedEffect
-        if (!canvasEnabled || page.type != BrowseType.ALBUM) {
+        // A local album (a folder or album of device files) has no catalogue
+        // identity to look a clip up by, so it follows the local-files setting.
+        val localAlbum = page.browseId.startsWith("local:")
+        if (!canvasEnabled || page.type != BrowseType.ALBUM || (localAlbum && !canvasForLocalFiles)) {
             canvas = null
             return@LaunchedEffect
         }
