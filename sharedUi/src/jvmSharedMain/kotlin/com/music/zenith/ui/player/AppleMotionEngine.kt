@@ -116,6 +116,19 @@ interface AppleMotionEngine {
      * [phase] 0..1 adalah satu putaran loop yang mulus. False berarti tidak digambar.
      */
     fun drawReplayMesh(scope: DrawScope, phase: Float): Boolean = false
+
+    /**
+     * Menggambar frame swirl langsung ke [scope] (seluruh ukurannya) lengkap dengan scrim
+     * dan dither di resolusi layar, tanpa pembulatan 8-bit di antaranya, sehingga gradasi
+     * gelap tidak bergaris. [seamY] > 0 memakai tata letak seam (cermin di bawah banner).
+     * False berarti tidak didukung (API < 33); pemanggil memakai jalur gambar lama.
+     */
+    fun drawDitheredSwirl(
+        scope: DrawScope,
+        frame: ImageBitmap,
+        seamY: Float,
+        isDarkTheme: Boolean,
+    ): Boolean = false
 }
 
 /**

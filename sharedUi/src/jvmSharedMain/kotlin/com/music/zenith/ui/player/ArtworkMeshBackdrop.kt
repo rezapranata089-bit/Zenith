@@ -627,6 +627,15 @@ fun FullArtworkBlurBackdrop(
         // bright sleeves from lowering contrast.
         Canvas(Modifier.fillMaxSize()) {
             val seamY = seam().coerceIn(0f, size.height)
+            // Swirl Rockly Flow: swirl + scrim + dither digambar satu shader di resolusi layar.
+            // Saat pergantian lagu (swapFrom) jalur lama tetap dipakai supaya crossfade utuh.
+            val swirlEngine = AppleMotionEngines.current
+            val swirlFrame = motionFrame
+            if (appleMusicStyle && swirlEngine != null && swirlFrame != null && swapFrom == null &&
+                swirlEngine.drawDitheredSwirl(this, swirlFrame, seamY, isDarkTheme)
+            ) {
+                return@Canvas
+            }
             if (seamY > 1f && seamY < size.height - 1f) {
                 // Clear around the seam so the sharp banner dissolves into an
                 // undarkened blur; the shade only deepens below it.
