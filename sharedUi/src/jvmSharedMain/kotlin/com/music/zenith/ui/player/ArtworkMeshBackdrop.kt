@@ -640,6 +640,9 @@ fun FullArtworkBlurBackdrop(
                         1f to Color.Black.copy(alpha = 0.44f),
                     ),
                 )
+                if (appleMusicStyle) {
+                    drawRect(brush = BackdropGrainLift, blendMode = BlendMode.Plus)
+                }
             } else if (appleMusicStyle) {
                 // Gaya Apple Music blur: scrim hitam, lalu scrim putih.
                 val engine = AppleMotionEngines.current
@@ -648,6 +651,8 @@ fun FullArtworkBlurBackdrop(
                     drawRect(color = engine.scrimWhite(isDarkTheme))
                     // Grain tipis di atas scrim untuk memecah garis banding gradasi.
                     drawRect(brush = BackdropGrain)
+                    // Dither aditif: tetap bekerja di latar gelap, tempat grain alpha hitam hampir tak terlihat.
+                    drawRect(brush = BackdropGrainLift, blendMode = BlendMode.Plus)
                 } else {
                     drawRect(brush = FullArtworkScrim)
                 }
@@ -721,6 +726,18 @@ private val FullArtworkScrim = Brush.verticalGradient(
 // The Apple Music scrim colours live in the private :applemusicblur module.
 
 /** Noise statis 128 px, alpha maksimal 3/255, diulang memenuhi layar. */
+/** Dither aditif 0..3 level per kanal, 128 px, diulang memenuhi layar; dipakai dengan BlendMode.Plus. */
+private val BackdropGrainLift by lazy {
+    val random = Random(11)
+    val pixels = IntArray(128 * 128) {
+        val level = random.nextInt(0, 4)
+        0xFF000000.toInt() or (level * 0x010101)
+    }
+    androidx.compose.ui.graphics.ShaderBrush(
+        ImageShader(imageBitmapOf(pixels, 128, 128), TileMode.Repeated, TileMode.Repeated),
+    )
+}
+
 private val BackdropGrain by lazy {
     val random = Random(7)
     val pixels = IntArray(128 * 128) {
