@@ -1347,34 +1347,39 @@ private fun mimeTypeOf(url: String): String? {
 /** The phone's decoder behind [CanvasArtworkPlayer] — see [PlayerHost.CanvasVideo]. */
 @Composable
 internal fun AndroidCanvasVideo(spec: CanvasVideoSpec, modifier: Modifier) {
-    AndroidCanvasArtworkPlayer(
-        canvas = spec.canvas,
-        isPlaying = spec.isPlaying,
-        modifier = modifier,
-        contentMode = spec.contentMode,
-        alignPortraitTop = spec.alignPortraitTop,
-        onAspectRatioChanged = spec.onAspectRatioChanged,
-        portraitRevealBounds = spec.portraitRevealBounds,
-        presentationAlpha = spec.presentationAlpha,
-        onRenderedChanged = spec.onRenderedChanged,
-        onFrameCaptured = spec.onFrameCaptured,
-        refreshFrameEveryMs = spec.refreshFrameEveryMs,
-        frameCapturePx = spec.frameCapturePx,
-        onCoverChanged = spec.onCoverChanged,
-        bottomFade = spec.bottomFade,
-        bottomFadeEndPx = spec.bottomFadeEndPx,
-        blurPx = spec.blurPx,
-        bottomFadeScale = spec.bottomFadeScale,
-        fillProgress = spec.fillProgress,
-        pausedForTransition = spec.pausedForTransition,
-        resumeDelayMs = spec.resumeDelayMs,
-        startPositionMs = spec.startPositionMs,
-        revealInstantly = spec.revealInstantly,
-        captureStill = spec.captureStill,
-        onStillCaptured = spec.onStillCaptured,
-        onResumed = spec.onResumed,
-        frameGrab = spec.frameGrab,
-    )
+    // Ganti klip = pemutar dan TextureView baru. Tanpa key, factory AndroidView dan listener
+    // ExoPlayer tetap menulis ke state klip lama, sehingga klip baru tidak pernah
+    // dianggap tampil sampai player ditutup dan dibuka lagi.
+    androidx.compose.runtime.key(spec.canvas) {
+        AndroidCanvasArtworkPlayer(
+            canvas = spec.canvas,
+            isPlaying = spec.isPlaying,
+            modifier = modifier,
+            contentMode = spec.contentMode,
+            alignPortraitTop = spec.alignPortraitTop,
+            onAspectRatioChanged = spec.onAspectRatioChanged,
+            portraitRevealBounds = spec.portraitRevealBounds,
+            presentationAlpha = spec.presentationAlpha,
+            onRenderedChanged = spec.onRenderedChanged,
+            onFrameCaptured = spec.onFrameCaptured,
+            refreshFrameEveryMs = spec.refreshFrameEveryMs,
+            frameCapturePx = spec.frameCapturePx,
+            onCoverChanged = spec.onCoverChanged,
+            bottomFade = spec.bottomFade,
+            bottomFadeEndPx = spec.bottomFadeEndPx,
+            blurPx = spec.blurPx,
+            bottomFadeScale = spec.bottomFadeScale,
+            fillProgress = spec.fillProgress,
+            pausedForTransition = spec.pausedForTransition,
+            resumeDelayMs = spec.resumeDelayMs,
+            startPositionMs = spec.startPositionMs,
+            revealInstantly = spec.revealInstantly,
+            captureStill = spec.captureStill,
+            onStillCaptured = spec.onStillCaptured,
+            onResumed = spec.onResumed,
+            frameGrab = spec.frameGrab,
+        )
+    }
 }
 
 /**

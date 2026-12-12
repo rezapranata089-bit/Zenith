@@ -3911,7 +3911,9 @@ fun NowPlayingScreen(
                                 val stillBaseHeight =
                                     (stillBottomPx().takeIf { it > 0f } ?: heroHeight.toPx()) +
                                         CanvasFadeTuning.offset().coerceAtLeast(0f).dp.toPx()
-                                val clipBaseHeight = if (canvasAspect > 0f && canvasAspect < 1f) {
+                                // Tinggi klip baru dipakai setelah klipnya benar-benar tampil. Sebelum
+                                // itu yang terlihat masih cover, jadi sambungan menempel di tepi cover.
+                                val clipBaseHeight = if (canvasRendered && canvasAspect > 0f && canvasAspect < 1f) {
                                     size.width / canvasAspect
                                 } else {
                                     stillBaseHeight
