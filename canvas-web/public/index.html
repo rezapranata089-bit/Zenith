@@ -87,6 +87,32 @@
   .popNote { margin: 8px 2px 16px; color: var(--muted); font-size: 12.5px; }
   .popCard button.primary { padding: 12px 16px; font-size: 16px; }
   @media (prefers-reduced-motion: reduce) { #rulesPop, .popCard { transition: none; } }
+  #guidePop { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: rgba(0,0,0,0); transition: background 0.18s ease; }
+  #guidePop.show { background: rgba(0,0,0,0.55); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+  .guideCard { display: flex; flex-direction: column; width: min(100%, 440px); max-height: min(88vh, 740px); border-radius: 22px; overflow: hidden; background: var(--card2); border: 0.5px solid var(--line); box-shadow: 0 24px 60px rgba(0,0,0,0.55); transform: scale(0.94); opacity: 0; transition: transform 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.2), opacity 0.18s ease; }
+  #guidePop.show .guideCard { transform: none; opacity: 1; }
+  .guideHead { position: relative; flex: none; padding: 20px 56px 14px 20px; border-bottom: 0.5px solid var(--line); }
+  .guideHead h3 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -0.2px; }
+  .guideHead p { margin: 4px 0 0; color: var(--muted); font-size: 13.5px; }
+  .guideX { position: absolute; top: 14px; right: 14px; width: 30px; height: 30px; padding: 0; display: grid; place-items: center; border-radius: 50%; color: var(--muted); background: rgba(120,120,128,0.24); }
+  .guideBody { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 20px 10px; }
+  .guideSec { margin: 18px 0 6px; color: var(--muted); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+  .gRule { display: grid; grid-template-columns: 28px 1fr; gap: 12px; padding: 11px 0; border-bottom: 0.5px solid var(--line); }
+  .gRule:last-child { border-bottom: 0; }
+  .gRule i { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; font-style: normal; font-size: 13px; font-weight: 700; color: #fff; background: var(--accent); }
+  .gRule b { display: block; font-size: 15px; font-weight: 600; }
+  .gRule span { display: block; margin-top: 2px; color: var(--muted); font-size: 13.5px; line-height: 1.4; }
+  .gRule em { display: block; margin-top: 4px; font-style: normal; font-size: 12.5px; line-height: 1.4; color: var(--accent); }
+  .gWarn { margin: 6px 0 0; padding: 11px 13px; border-radius: 12px; font-size: 13.5px; line-height: 1.4; color: #ffd9a0; background: rgba(255,159,10,0.14); border: 0.5px solid rgba(255,159,10,0.35); }
+  .gWarn b { color: var(--warn); }
+  .gFeat { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .gFeat div { padding: 11px 12px; border-radius: 12px; background: var(--card); }
+  .gFeat b { display: block; font-size: 13.5px; font-weight: 600; }
+  .gFeat span { display: block; margin-top: 3px; color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+  .guideFoot { flex: none; padding: 12px 20px calc(16px + env(safe-area-inset-bottom, 0px)); border-top: 0.5px solid var(--line); background: var(--card2); }
+  .guideFoot .primary { padding: 13px 16px; font-size: 16px; }
+  @media (max-width: 360px) { .gFeat { grid-template-columns: 1fr; } }
+  @media (prefers-reduced-motion: reduce) { #guidePop, .guideCard { transition: none; } }
   ul { list-style: none; padding: 0; margin: 0 0 14px; background: var(--card); border-radius: 12px; overflow: hidden; }
   ul:empty { display: none; }
   li { padding: 11px 14px; font-size: 14px; border-bottom: 0.5px solid var(--line); }
@@ -437,6 +463,7 @@
         </div>
       </div>
       <div id="rulesRow" class="rules"><button id="rulesBtn" class="infoBtn" type="button">Video requirements</button></div>
+      <div id="guideRow" class="rules" hidden><button id="guideBtn" class="infoBtn" type="button">Upload guidelines</button></div>
       <div id="ctlOv" class="ctlOv">
       <div class="ctlHead"><b>Adjust</b><button id="ctlHide" type="button">Hide</button></div>
       <div id="artOpts" class="optCard" hidden>
@@ -556,6 +583,56 @@
     <div class="popRow"><span>File size</span><b>Max 3 MB</b></div>
     <p class="popNote">Non-square videos (like 9:16) are rejected because they would be cropped in the app.</p>
     <button id="rulesClose" class="primary" type="button">Got it</button>
+  </div>
+</div>
+
+<div id="guidePop" hidden>
+  <div class="guideCard" role="dialog" aria-modal="true" aria-labelledby="guideTitle">
+    <div class="guideHead">
+      <h3 id="guideTitle">Logo &amp; Signature Upload Guidelines</h3>
+      <p>Please follow these guidelines before submitting your designs.</p>
+      <button id="guideClose" class="guideX" type="button" aria-label="Close"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div id="guideBody" class="guideBody">
+      <div class="guideSec">Guidelines</div>
+      <div class="gRules">
+        <div class="gRule"><i>1</i><div><b>High Quality</b><span>Ensure all logos and signatures are uploaded in high resolution (HD), with clean and sharp details.</span><em>Tip: aim for at least 1000 px on the longest side. Avoid screenshots and blurry or heavily compressed images.</em></div></div>
+        <div class="gRule"><i>2</i><div><b>Color Compatibility</b><span>Choose icon colors that complement the artist or album page's overall theme and aesthetic.</span><em>Tip: turn on Custom button color to match the play button to the artwork.</em></div></div>
+        <div class="gRule"><i>3</i><div><b>Distinctive Styles</b><span>Keep Apple-style logos and signatures visually distinct. Each should have its own identity and design approach.</span><em>Tip: a signature is the artist's handwriting. Apple Music style is the artist's logo or wordmark.</em></div></div>
+        <div class="gRule"><i>4</i><div><b>Proper Positioning</b><span>Adjust the size and alignment carefully. Make sure the design looks balanced, not too large, too small, too high, or too low.</span><em>Tip: use Zoom and Position, and check the app preview before posting.</em></div></div>
+        <div class="gRule"><i>5</i><div><b>Visual Consistency</b><span>Ensure the final result looks polished, well-proportioned, and aesthetically pleasing.</span></div></div>
+      </div>
+      <div class="gWarn"><b>Important:</b> Submissions that fail to meet these standards may be rejected.</div>
+
+      <div class="guideSec">How to upload</div>
+      <div class="gRules">
+        <div class="gRule"><i>1</i><div><b>Pick a type</b><span>Choose Signature or Album logo at the top of the page.</span></div></div>
+        <div class="gRule"><i>2</i><div><b>Paste the song info</b><span>Copy the song info in the app, then tap Paste Song Info from App. The preview loads from Apple Music.</span></div></div>
+        <div class="gRule"><i>3</i><div><b>Choose and adjust your image</b><span>Select your image, then fine-tune it until it looks right in the app preview.</span></div></div>
+        <div class="gRule"><i>4</i><div><b>Check and post</b><span>Make sure every requirement line is green, then tap Post.</span></div></div>
+        <div class="gRule"><i>5</i><div><b>Wait for approval</b><span>An admin reviews every upload. Members can post up to 5 images per day.</span></div></div>
+      </div>
+
+      <div class="guideSec">What you can adjust</div>
+      <div class="gFeat">
+        <div><b>Live app preview</b><span>See how your design looks on the album or artist page before posting.</span></div>
+        <div><b>Theme colors</b><span>The preview uses the artist or album colors from Apple Music, like the app.</span></div>
+        <div><b>Button color</b><span>Set a custom color for the play button and accents with the color picker or a HEX code.</span></div>
+        <div><b>Size (Zoom)</b><span>Make the design larger or smaller with the Zoom slider.</span></div>
+        <div><b>Position</b><span>Drag the logo to move it. Use Center, Reset and the Grid guide to keep it balanced.</span></div>
+        <div><b>Background removal</b><span>A solid background is removed automatically. Adjust Strength, or clear the inside of letters too.</span></div>
+        <div><b>Preview background</b><span>Switch between Dark, Checker and Light to check the edges of your design.</span></div>
+        <div><b>Apple Music style</b><span>For signatures, switch on Apple Music style to upload a logo with the same frame and controls as an album logo.</span></div>
+      </div>
+
+      <div class="guideSec">Quick requirements</div>
+      <div class="popRow"><span>Formats</span><b>PNG, JPG, WebP or SVG (converted to PNG automatically)</b></div>
+      <div class="popRow"><span>File size</span><b>Max 1 MB</b></div>
+      <div class="popRow"><span>Signature shape</span><b>Width between 0.8x and 10x the height</b></div>
+      <div class="popRow"><span>Album logo shape</span><b>Square or wider, up to 8x the height</b></div>
+      <div class="popRow"><span>Animated GIF</span><b>Admin only for now</b></div>
+    </div>
+    <div class="guideFoot"><button id="guideOk" class="primary" type="button">Got it, let's start</button></div>
   </div>
 </div>
 
@@ -834,6 +911,35 @@ $("rulesBtn").onclick = () => {
 $("rulesClose").onclick = closeRules;
 $("rulesPop").onclick = (e) => { if (e.target === $("rulesPop")) closeRules(); };
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("rulesPop").hidden) closeRules(); });
+
+const GUIDE_KEY = "zc_guide_v1";
+function guideSeen() {
+  try { return localStorage.getItem(GUIDE_KEY) === "1"; } catch (e) { return false; }
+}
+function closeGuide() {
+  const pop = $("guidePop");
+  pop.classList.remove("show");
+  setTimeout(() => { if (!pop.classList.contains("show")) pop.hidden = true; }, 200);
+}
+function openGuide() {
+  const pop = $("guidePop");
+  $("guideBody").scrollTop = 0;
+  pop.hidden = false;
+  requestAnimationFrame(() => pop.classList.add("show"));
+  $("guideOk").focus({ preventScroll: true });
+}
+// Shown once on this device the first time a signature or album logo is started;
+// the Upload guidelines button opens it again at any time.
+function maybeShowGuide() {
+  if (guideSeen()) return;
+  try { localStorage.setItem(GUIDE_KEY, "1"); } catch (e) {}
+  openGuide();
+}
+$("guideBtn").onclick = openGuide;
+$("guideClose").onclick = closeGuide;
+$("guideOk").onclick = closeGuide;
+$("guidePop").onclick = (e) => { if (e.target === $("guidePop")) closeGuide(); };
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("guidePop").hidden) closeGuide(); });
 $("tabBrowse").onclick = () => show("browse");
 $("tabMine").onclick = () => show("mine");
 window.addEventListener("popstate", (e) => {
@@ -1142,6 +1248,8 @@ function applyKind(next) {
   $("drop").hidden = art;
   $("artBox").hidden = !art;
   $("rulesRow").hidden = art;
+  $("guideRow").hidden = !art;
+  if (art) maybeShowGuide();
   $("artRules").hidden = !art;
   $("artRules").textContent = art ? ui.hint : "";
   $("artOpts").hidden = !art;
