@@ -421,6 +421,11 @@ fun FullArtworkBlurBackdrop(
     onMotionFrame: ((ImageBitmap) -> Unit)? = null,
     /** True di halaman player: swirl dirender lebih kasar sehingga warnanya lebih kalem. */
     calm: Boolean = false,
+    /**
+     * Lama peralihan ke cover/swirl baru. Null memakai [APPLE_SWAP_MS]; saat mix diisi
+     * lama mix-nya supaya background berganti sepanjang proses mixing.
+     */
+    swapMillis: Int? = null,
 ) {
     // Follows the in-app theme (ZenithTheme) for day/night colours.
     val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
@@ -461,6 +466,7 @@ fun FullArtworkBlurBackdrop(
     // Dikunci ke pergantian lagu (swapId), bukan ke tiap frame swirl, supaya frame 42 ms
     // berikutnya tidak membatalkan fade di tengah jalan.
     val swapProgress = remember { Animatable(0f) }
+    val swapMs by rememberUpdatedState(swapMillis ?: APPLE_SWAP_MS)
     var settledSwapId by remember { mutableIntStateOf(0) }
     val swapFrom = if (appleMotion) {
         motionHolder?.let { h -> h.handoff?.takeIf { h.swapId != settledSwapId } }
@@ -479,7 +485,7 @@ fun FullArtworkBlurBackdrop(
             if (holder.resumed) {
                 tween<Float>(APPLE_RESUME_MS, easing = FastOutSlowInEasing)
             } else {
-                tween<Float>(APPLE_SWAP_MS, easing = AppleSwapEasing)
+                tween<Float>(swapMs, easing = AppleSwapEasing)
             },
         )
         settledSwapId = holder.swapId
@@ -594,7 +600,7 @@ fun FullArtworkBlurBackdrop(
                 val spec = if (gapMs < LIVE_BLUR_GAP_MS && !kindChanged) {
                     tween<Float>((gapMs * 0.9f).toInt().coerceIn(LIVE_FADE_MIN_MS, 700), easing = LinearEasing)
                 } else if (appleMusicStyle) {
-                    tween<Float>(APPLE_SWAP_MS, easing = AppleSwapEasing)
+                    tween<Float>(swapMs, easing = AppleSwapEasing)
                 } else {
                     tween<Float>(700, easing = FastOutSlowInEasing)
                 }

@@ -671,6 +671,34 @@ private const val CLIP_MIX_FADE_IN_MS = 500
 /** Setelah mix/crossfade, klip lagu berikutnya ditahan sebentar supaya dissolve cover tuntas dulu. */
 private const val CLIP_MIX_HOLD_MS = 2_000
 
+/** Canvas lagu tujuan mulai disiapkan sejak sisa waktu lagu segini (jendela mix maksimal 30 dtk). */
+private const val MIX_CANVAS_PREP_MS = 40_000L
+
+/** Lama overlay frame awal canvas lagu tujuan melebur ke klip lagu baru setelah mix selesai. */
+private const val MIX_CANVAS_HANDOFF_MS = 350
+
+/** Batas tunggu klip lagu baru tampil sebelum overlay tetap dilepas. */
+private const val MIX_CANVAS_HANDOFF_WAIT_MS = 2_500L
+
+/**
+ * Klip canvas lagu tujuan yang disiapkan di player tersembunyi sebelum mix: dibekukan di frame
+ * awalnya, dilebur di atas klip lagu lama selama mix, lalu diserahkan ke klip lagu baru.
+ */
+private class MixIncomingClip(
+    val videoId: String,
+    val clip: com.music.zenith.data.canvas.CanvasArtwork,
+) {
+    /** Frame awal sudah tergambar di player tersembunyi. */
+    var ready by mutableStateOf(false)
+
+    /** Mix berjalan dengan mode hold ini (klip lama dijeda, bukan dipadamkan ke cover). */
+    var used by mutableStateOf(false)
+
+    /** Serah-terima ke klip lagu baru selesai; overlay dilepas. */
+    var done by mutableStateOf(false)
+    var aspect by mutableFloatStateOf(0f)
+}
+
 
 
 /** Seberapa jauh drag (0..1 dari mini ke penuh) saat cover sudah selebar panel dan menutup sudutnya. */
@@ -1373,24 +1401,7 @@ fun NowPlayingScreen(
     val skipCrossfadeMs by PlayerSettings.skipCrossfadeMs.collectAsStateWithLifecycle()
     // Lama mix/crossfade yang sedang berjalan: transisi cover berlangsung selama itu.
     val mixFadeMs by PlayerSettings.mixFadeMs.collectAsStateWithLifecycle()
-    // Begitu mix atau crossfade berjalan, clip animasi cover dipadamkan halus
-    // sehingga yang tersisa adalah cover thumbnail; transisi ke cover lagu
-    // berikutnya lalu berangkat dari gambar diam, bukan dari video yang masih
-    // berputar. Kembali menyala setelah transisi selesai.
-    val clipMixFade = animateFloatAsState(
-        targetValue = if (mixing || crossfading) 0f else 1f,
-        animationSpec = tween(
-            durationMillis = if (mixing || crossfading) CLIP_MIX_FADE_OUT_MS else CLIP_MIX_FADE_IN_MS,
-            delayMillis = if (mixing || crossfading) 0 else CLIP_MIX_HOLD_MS,
-            easing = FastOutSlowInEasing,
-        ),
-        label = "clipMixFade",
-    )
-    // True selagi klip dipadamkan oleh mix/crossfade, dan sampai klip benar-benar
-    // kembali penuh. Selama itu yang tampil adalah cover diam, yang tepi bawahnya
-    // melebur ke backdrop blur — jadi backdrop itu harus menyala, bukan hitam.
-    // Derived: layar ini hanya recompose saat nilainya berganti, bukan tiap frame fade.
-    val clipDimmed by remember { derivedStateOf { clipMixFade.value < 0.999f } }
+    // clipMixFade dan clipDimmed ada di bawah, setelah canvas dan keputusan hold mix diketahui.
     // A music video plays its own picture where the sleeve is — see
     // [MusicVideoSurface] — and takes the place of any animated cover.
     val pictureCompanions by PlayerPlatform.host.musicVideoCompanions.collectAsStateWithLifecycle()
@@ -1446,6 +1457,84 @@ fun NowPlayingScreen(
     // frame of the fade, and the still art it governs is an AsyncImage whose
     // request is rebuilt on each pass and so would not be skipped.
     val canvasCover = remember(canvas?.url) { mutableFloatStateOf(0f) }
+    // Mix dengan canvas: klip lagu lama dijeda di frame terakhirnya (tidak dipadamkan ke cover).
+    // Klip lagu tujuan disiapkan lebih awal di player tersembunyi, dibekukan di frame awalnya,
+    // lalu dilebur di atas klip lama sepanjang mix. Klip baru baru diputar setelah mix selesai.
+    // Bila frame awal belum siap saat mix mulai, perilaku lama dipakai (klip padam ke cover).
+    val mixActive = mixing || crossfading
+    val mixHeroEligible = canvas != null && !videoMode && playerFillsWindow(windowWidth) &&
+        canvas.source != CanvasSource.SPOTIFY
+    val mixNextSong = queue.getOrNull(queueIndex + 1)?.takeIf { it.videoId != song.videoId }
+    val mixPrepNear by remember(durationMs) {
+        derivedStateOf { durationMs > 0L && durationMs - position.positionMs <= MIX_CANVAS_PREP_MS }
+    }
+    var mixIncoming by remember { mutableStateOf<MixIncomingClip?>(null) }
+    val mixLookupSong = mixNextSong?.takeIf {
+        mixHeroEligible && (mixPrepNear || mixActive) &&
+            mixIncoming?.let { held -> held.videoId == song.videoId && !held.done } != true
+    }
+    val mixNextCanvas = if (mixLookupSong != null) rememberCanvasArtwork(mixLookupSong) else null
+    val mixNextClip = mixNextCanvas?.takeIf { it.source != CanvasSource.SPOTIFY }?.let {
+        val tall = it.portraitUrl
+        if (tall != null && playerFillsWindow(windowWidth)) {
+            it.copy(url = tall, fallbackUrl = it.url, portraitUrl = null)
+        } else it
+    }
+    LaunchedEffect(mixLookupSong?.videoId, mixNextClip?.url) {
+        val next = mixLookupSong ?: return@LaunchedEffect
+        val clip = mixNextClip ?: return@LaunchedEffect
+        val held = mixIncoming
+        if (held != null && held.videoId == next.videoId && held.clip.url == clip.url) return@LaunchedEffect
+        mixIncoming = MixIncomingClip(next.videoId, clip)
+    }
+    // Diputuskan sekali, saat mix mulai: hanya bila frame awal lagu tujuan sudah siap.
+    val mixHoldInMix = remember(mixActive) {
+        mixActive && mixHeroEligible && canvasRenderedState.value &&
+            mixIncoming?.let { it.ready && it.videoId == mixNextSong?.videoId } == true
+    }
+    // Setelah lagu pindah: overlay bertahan sampai klip lagu baru tampil.
+    val mixHoldPost = mixIncoming?.let { it.videoId == song.videoId && it.used && !it.done } == true
+    val canvasMixHold = mixHoldInMix || mixHoldPost
+    SideEffect { if (mixHoldInMix) mixIncoming?.used = true }
+    val mixOverlayIn = remember { Animatable(0f) }
+    val mixOverlayOut = remember { Animatable(1f) }
+    LaunchedEffect(mixHoldInMix) {
+        if (!mixHoldInMix) return@LaunchedEffect
+        mixOverlayOut.snapTo(1f)
+        mixOverlayIn.snapTo(0f)
+        mixOverlayIn.animateTo(
+            1f,
+            tween(mixFadeMs.toInt().coerceIn(400, 60_000), easing = LinearEasing),
+        )
+    }
+    LaunchedEffect(mixIncoming, song.videoId) {
+        val held = mixIncoming ?: return@LaunchedEffect
+        // Lagu pindah tanpa hold (mix biasa / skip): tidak ada overlay yang perlu dilepas.
+        if (held.videoId == song.videoId && !held.used) held.done = true
+    }
+    LaunchedEffect(mixHoldPost, mixIncoming, canvas?.url) {
+        val held = mixIncoming ?: return@LaunchedEffect
+        if (!mixHoldPost) return@LaunchedEffect
+        withTimeoutOrNull(MIX_CANVAS_HANDOFF_WAIT_MS) {
+            snapshotFlow { canvasRenderedState.value }.first { it }
+        }
+        mixOverlayOut.animateTo(0f, tween(MIX_CANVAS_HANDOFF_MS, easing = FastOutSlowInEasing))
+        held.done = true
+    }
+    // Hold aktif: klip lama tetap tampil (dijeda). Selain itu padam ke cover seperti semula.
+    val clipFadesOut = mixActive && !canvasMixHold
+    val clipMixFade = animateFloatAsState(
+        targetValue = if (clipFadesOut) 0f else 1f,
+        animationSpec = tween(
+            durationMillis = if (clipFadesOut) CLIP_MIX_FADE_OUT_MS else CLIP_MIX_FADE_IN_MS,
+            delayMillis = if (clipFadesOut || canvasMixHold) 0 else CLIP_MIX_HOLD_MS,
+            easing = FastOutSlowInEasing,
+        ),
+        label = "clipMixFade",
+    )
+    // True selagi klip dipadamkan oleh mix/crossfade, dan sampai klip benar-benar
+    // kembali penuh. Derived: layar ini hanya recompose saat nilainya berganti.
+    val clipDimmed by remember { derivedStateOf { clipMixFade.value < 0.999f } }
     // Gaya backdrop: dua saklar Settings diterjemahkan SEKALI di sini. Di bawah ini jangan
     // membaca saklar mentahnya lagi; pakai [backdropStyle] atau tiga flag turunannya.
     val legacyMeshSwitch by PlayerSettings.legacyMeshGradient.collectAsStateWithLifecycle()
@@ -2644,7 +2733,7 @@ fun NowPlayingScreen(
     val extensionAnchorFor = remember { longArrayOf(-1L) }
     LaunchedEffect(song.videoId, extensionMixing) {
         extensionSwitchMs.value = if (extensionMixing) {
-            mixFadeMs.coerceIn(1_500L, 12_000L)
+            mixFadeMs.coerceIn(1_500L, 60_000L)
         } else {
             APPLE_EXTENSION_SWITCH_MS.toLong()
         }
@@ -2772,6 +2861,12 @@ fun NowPlayingScreen(
                 seam = { blurSeamPx.value },
                 appleMusicStyle = appleDock,
                 calm = currentBackdropCalm.value,
+                // Selama mix, swirl/blur berganti sepanjang lama mix, bukan 1 detik tetap.
+                swapMillis = if (mixing || crossfading) {
+                    mixFadeMs.toInt().coerceIn(1_500, 60_000)
+                } else {
+                    null
+                },
             )
         }
     }
@@ -3714,7 +3809,7 @@ fun NowPlayingScreen(
                         continuous = true,
                         driftMillis = 20_000,
                         colorFadeMillis = if (mixing || crossfading) {
-                            mixFadeMs.toInt().coerceIn(1_500, 12_000)
+                            mixFadeMs.toInt().coerceIn(1_500, 60_000)
                         } else {
                             3_500
                         },
@@ -4159,7 +4254,8 @@ fun NowPlayingScreen(
                             // Not for the drawers, popups and ⋯ menu over a
                             // full-screen Spotify Canvas, though: that is the whole
                             // screen, and keeps playing under them, blurred live.
-                            pausedForTransition = (!liveCanvasPanels && (lyricsOpen || queueOpen)) ||
+                            pausedForTransition = mixHoldInMix ||
+                                (!liveCanvasPanels && (lyricsOpen || queueOpen)) ||
                                 (dockMoving && CanvasFadeTuning.pausesWhileDocking()) ||
                                 queueDragging ||
                                 (collapseStarted && !(liveCanvasPanels && (lyricsOpen || queueOpen))) ||
@@ -4326,6 +4422,60 @@ fun NowPlayingScreen(
                                 .hazeSource(playerHaze),
                         )
                     }
+                }
+                // Klip lagu tujuan: dibekukan di frame awalnya, dilebur di atas klip lagu lama
+                // selama mix, lalu diserahkan ke klip lagu baru. Dimuat sejak mix mendekat
+                // (alpha 0) supaya frame awalnya sudah siap saat mix mulai.
+                val mixHeld = mixIncoming
+                if (mixHeld != null && !mixHeld.done && heroMode && heroHeight > 0.dp &&
+                    !clipFullscreen && (mixPrepNear || mixActive || mixHeld.videoId == song.videoId)
+                ) {
+                    DisposableEffect(mixHeld) { onDispose { mixHeld.ready = false } }
+                    val incomingPortrait = mixHeld.aspect > 0f && mixHeld.aspect < 1f
+                    CanvasArtworkPlayer(
+                        canvas = mixHeld.clip,
+                        isPlaying = false,
+                        contentMode = CanvasContentMode.FIT_PORTRAIT,
+                        alignPortraitTop = incomingPortrait,
+                        onAspectRatioChanged = { if (it > 0f) mixHeld.aspect = it },
+                        portraitRevealBounds = playerBounds,
+                        presentationAlpha = {
+                            if (!CanvasFadeTuning.layerOn(CanvasFadeTuning.layerVideo) ||
+                                stillTakesOver() || dockMoving || lyricsOpen || queueOpen
+                            ) {
+                                0f
+                            } else {
+                                AppleCanvasFade.video(p()) * dockFade() *
+                                    (if (mixHeld.videoId == song.videoId) mixOverlayOut.value else mixOverlayIn.value)
+                            }
+                        },
+                        onRenderedChanged = { mixHeld.ready = it },
+                        // Warna backdrop ikut frame awal lagu tujuan selama mix, sehingga
+                        // peralihannya berjalan sepanjang mix dan bukan setelah selesai.
+                        frameCapturePx = if (legacyMesh) CANVAS_FRAME_CAPTURE_PX else LIVE_BLUR_CAPTURE_PX,
+                        onFrameCaptured = { frame ->
+                            if (mixActive) {
+                                if (legacyMesh) canvasFrame = frame else canvasEdgeFrame = frame
+                            }
+                        },
+                        bottomFade = when {
+                            appleCanvasHero -> 0f
+                            incomingPortrait -> clipFadeFraction
+                            else -> HERO_FADE_FRACTION
+                        },
+                        bottomFadeEndPx = if (incomingPortrait) with(density) { clipBottom.toPx() } else null,
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .then(
+                                if (incomingPortrait) {
+                                    Modifier.fillMaxSize()
+                                } else {
+                                    Modifier.fillMaxWidth().height(
+                                        heroHeight + CanvasFadeTuning.offset().coerceAtLeast(0f).dp,
+                                    )
+                                },
+                            ),
+                    )
                 }
                 }
 
