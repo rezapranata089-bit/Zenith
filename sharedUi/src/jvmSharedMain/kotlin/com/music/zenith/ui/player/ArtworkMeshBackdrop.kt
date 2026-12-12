@@ -222,10 +222,19 @@ fun rememberFullArtworkSourceImage(
             .size(FULL_BLUR_SOURCE_PX)
             .forPixelAccess()
             .build()
-        val result = SingletonImageLoader.get(context).execute(request)
-        val bitmap = (result as? SuccessResult)?.image?.toImageBitmap() ?: return@LaunchedEffect
-        fullRawArtCache[imageUrl] = bitmap
-        image = bitmap
+        // Request ini terpisah dari request cover, jadi bisa gagal walau cover sudah tampil.
+        // Dicoba lagi, dan cache dicek dulu karena loader blur bisa lebih dulu mengisinya.
+        repeat(SOURCE_LOAD_ATTEMPTS) { attempt ->
+            val bitmap = fullRawArtCache[imageUrl]
+                ?: (SingletonImageLoader.get(context).execute(request) as? SuccessResult)
+                    ?.image?.toImageBitmap()
+            if (bitmap != null) {
+                fullRawArtCache[imageUrl] = bitmap
+                image = bitmap
+                return@LaunchedEffect
+            }
+            delay(SOURCE_RETRY_DELAY_MS * (attempt + 1))
+        }
     }
     return image
 }
@@ -763,6 +772,10 @@ private val FallbackBackdrop = Color(0xFF121212)
 
 /** A screen cannot recover detail discarded here; small is the performance feature. */
 private const val FULL_BLUR_SOURCE_PX = 128
+
+/** Percobaan memuat cover mentah untuk swirl, dan jeda dasar antar percobaan. */
+private const val SOURCE_LOAD_ATTEMPTS = 3
+private const val SOURCE_RETRY_DELAY_MS = 400L
 
 /**
  * Sisi terpanjang frame klip sebelum di-blur. Strip backdrop gaya Apple Music blur

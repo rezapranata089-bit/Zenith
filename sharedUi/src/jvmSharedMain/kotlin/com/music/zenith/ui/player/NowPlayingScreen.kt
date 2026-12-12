@@ -2707,16 +2707,23 @@ fun NowPlayingScreen(
     val washClip = canvas != null && appleDock
     LaunchedEffect(canvas?.url, washClip, currentFullArtworkSourceImage.value, extensionMixing) {
         if (!washClip) return@LaunchedEffect
-        snapshotFlow { canvasEdgeFrame }.collectLatest { frame ->
+        // collect, bukan collectLatest: frame klip datang tiap ~42 ms, jadi build yang belum
+        // selesai tidak boleh dibatalkan frame berikutnya. snapshotFlow tetap memberi yang terbaru,
+        // dan juga memantau cover fallback yang baru selesai dimuat.
+        snapshotFlow {
+            val frame = canvasEdgeFrame
             // Selama mix/crossfade frame klip lama berhenti masuk; strip menuju cover tujuan,
             // sama seperti mesh legacy yang memakai palet cover tujuan sejak mix mulai.
-            val source = if (extensionMixing) {
-                currentFullArtworkSourceImage.value ?: frame ?: currentWashFallback.value()
-            } else {
-                frame ?: currentWashFallback.value()
+            val cover = if (extensionMixing) currentFullArtworkSourceImage.value else null
+            cover ?: frame ?: currentWashFallback.value()
+        }.collect { source ->
+            if (source == null) return@collect
+            var built = withContext(Dispatchers.Default) { buildMotionStrip(source) }
+            // Frame awal klip sering hitam (fade-in). Bila belum ada strip sama sekali, pakai cover.
+            if (built == null && liveWashStrip.value == null) {
+                val fallback = currentWashFallback.value()
+                built = withContext(Dispatchers.Default) { buildMotionStrip(fallback) }
             }
-            if (source == null) return@collectLatest
-            val built = withContext(Dispatchers.Default) { buildMotionStrip(source) }
             if (built != null) liveWashStrip.value = built
         }
     }
