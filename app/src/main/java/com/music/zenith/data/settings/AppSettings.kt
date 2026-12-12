@@ -1483,7 +1483,11 @@ object AppSettings {
             metered = meteredConnection.value,
             override = streamCeilingOverride.value,
         )
-        if (streamCeilingOverride.value != null) return base
+        // On a metered connection the listener's mobile data rung is final.
+        // The per-track floor would otherwise lift Low back to Lossless for any
+        // track once heard on an addon (e.g. Dolby Atmos over Wi-Fi), which
+        // re-enables addons and streams hundreds of MB/hr on mobile data.
+        if (streamCeilingOverride.value != null || meteredConnection.value == true) return base
         val kept = TrackQualityMemory.floorFor(track) ?: return base
         return if (kept.ordinal > base.ordinal) kept else base
     }
