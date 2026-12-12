@@ -394,6 +394,7 @@ import com.music.zenith.ui.replay.rememberReplayState
 import com.music.zenith.ui.theme.ZenithTheme
 import com.music.zenith.ui.theme.rememberArtworkPalette
 import com.music.zenith.data.canvas.AppleArtistArtRepository
+import com.music.zenith.data.canvas.CanvasRepository
 import com.music.zenith.data.canvas.keyColors
 import com.music.zenith.ui.theme.SystemBarIcons
 import com.music.zenith.ui.utils.rememberIosOverscrollFactory
@@ -2772,8 +2773,17 @@ private fun ZenithApp(
     // song's menu. The open folder re-reads itself off [AudioCache.contentsChanged].
     val removeFromCache: (List<Song>) -> Unit = { songs ->
         scope.launch {
+            // A track's canvas clip lives in its own cache. It goes with the
+            // audio, so "Remove from cache" also clears the clip when one is stored.
+            val canvasRemoved = withContext(Dispatchers.IO) {
+                songs.count { song ->
+                    val hadClip = CanvasRepository.cachedOnDisk(song) != null
+                    CanvasRepository.forget(song)
+                    hadClip
+                }
+            }
             val removed = songs.sumOf { AudioCache.remove(it.videoId) }
-            if (removed > 0) showQueueNotice(removedFromCacheMessage)
+            if (removed > 0 || canvasRemoved > 0) showQueueNotice(removedFromCacheMessage)
         }
     }
     /**
@@ -5473,9 +5483,13 @@ private fun ZenithApp(
             // Re-asked when the cache changes, which is what drops the row
             // once the track has gone.
             val cacheVersion by AudioCache.contentsChanged.collectAsStateWithLifecycle()
+            // A stored canvas clip also counts, so the button shows up for a
+            // track whose only cached piece is its canvas.
             val inCache by produceState(false, song.videoId, cacheVersion) {
-                value = song.localUri == null &&
-                    withContext(Dispatchers.IO) { AudioCache.holds(song.videoId) }
+                value = withContext(Dispatchers.IO) {
+                    (song.localUri == null && AudioCache.holds(song.videoId)) ||
+                        CanvasRepository.cachedOnDisk(song) != null
+                }
             }
             val trackSpatialOverrides by AppSettings.spatialAudioByTrack.collectAsStateWithLifecycle()
             val spatialAudioGlobal by AppSettings.spatialAudio.collectAsStateWithLifecycle()
