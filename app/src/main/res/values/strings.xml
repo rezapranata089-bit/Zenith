@@ -198,6 +198,12 @@
     <string name="spatial_audio_state_on">On</string>
     <string name="spatial_audio_state_off">Off</string>
     <string name="animated_cover_cellular">Play animated cover over cellular</string>
+    <string name="animated_cover_local_files">Animated cover for local files</string>
+    <string name="animated_cover_local_files_subtitle">Off by default: a file has no catalogue entry, so the clip is guessed from its tags and can be the wrong one</string>
+    <string name="song_spotify_canvas">Spotify Canvas</string>
+    <string name="song_spotify_canvas_state_on">On</string>
+    <string name="song_spotify_canvas_state_off">Off</string>
+    <string name="song_spotify_canvas_this_song_only">This song only</string>
     <string name="replay">Replay</string>
     <string name="replay_subtitle">Your top songs, artists, albums and genres</string>
     <string name="work_out_genres">Work out genres</string>

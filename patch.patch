@@ -1,0 +1,783 @@
+diff -ruN a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+--- a/app/src/main/AndroidManifest.xml	2026-12-11 04:53:39.000000000 +0000
++++ b/app/src/main/AndroidManifest.xml	2026-12-12 21:28:02.457949628 +0000
+@@ -469,6 +469,17 @@
+                 android:resource="@xml/file_paths" />
+         </provider>
+ 
++        <!--
++          Covers of local files and downloads, for readers outside this app —
++          Android Auto above all, which cannot open the app's own cover scheme.
++          Exported on purpose; it only ever returns a downscaled picture. See
++          LocalArtProvider.
++        -->
++        <provider
++            android:name=".data.LocalArtProvider"
++            android:authorities="${applicationId}.localart"
++            android:exported="true" />
++
+         <!-- Where the Cast framework asks how this app wants to cast. -->
+         <meta-data
+             android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
+diff -ruN a/app/src/main/java/com/music/zenith/MainActivity.kt b/app/src/main/java/com/music/zenith/MainActivity.kt
+--- a/app/src/main/java/com/music/zenith/MainActivity.kt	2026-12-11 04:53:39.000000000 +0000
++++ b/app/src/main/java/com/music/zenith/MainActivity.kt	2026-12-12 21:27:23.089288483 +0000
+@@ -395,6 +395,8 @@
+ import com.music.zenith.ui.theme.rememberArtworkPalette
+ import com.music.zenith.data.canvas.AppleArtistArtRepository
+ import com.music.zenith.data.canvas.keyColors
++import com.music.zenith.data.canvas.canvasKey
++import com.music.zenith.data.canvas.isLocalFile
+ import com.music.zenith.ui.theme.SystemBarIcons
+ import com.music.zenith.ui.utils.rememberIosOverscrollFactory
+ import com.music.zenith.ui.performance.resolvePerformanceRefreshRate
+@@ -5480,6 +5482,17 @@
+             val trackSpatialOverrides by AppSettings.spatialAudioByTrack.collectAsStateWithLifecycle()
+             val spatialAudioGlobal by AppSettings.spatialAudio.collectAsStateWithLifecycle()
+             val spatialAudioOn = trackSpatialOverrides[song.videoId] ?: spatialAudioGlobal
++            // The Spotify Canvas row: only on the player's own menu, and only
++            // where Spotify could answer — the feature on, a Spotify session
++            // set up, and not a local file kept off Canvas altogether.
++            val animatedCanvasOn by AppSettings.animatedCanvas.collectAsStateWithLifecycle()
++            val canvasForLocalFiles by AppSettings.canvasForLocalFiles.collectAsStateWithLifecycle()
++            val spotifyToken by AppSettings.spotifySpdcToken.collectAsStateWithLifecycle()
++            val spotifyCanvasDisabledSongs by AppSettings.spotifyCanvasDisabledSongs.collectAsStateWithLifecycle()
++            val songCanvasKey = song.canvasKey()
++            val spotifyCanvasOff = songCanvasKey in spotifyCanvasDisabledSongs
++            val canOfferSpotifyCanvas = fromPlayer && animatedCanvasOn && spotifyToken.isNotBlank() &&
++                (canvasForLocalFiles || !song.isLocalFile())
+             SongActionsMenu(
+                 song = song,
+                 signedIn = signedIn,
+@@ -5736,6 +5749,12 @@
+                     null
+                 },
+                 spatialAudioOn = spatialAudioOn,
++                onToggleSpotifyCanvas = if (canOfferSpotifyCanvas) {
++                    { AppSettings.setSpotifyCanvasDisabledForSong(songCanvasKey, !spotifyCanvasOff) }
++                } else {
++                    null
++                },
++                spotifyCanvasOff = spotifyCanvasOff,
+             )
+         }
+         // ---- Now Playing ----
+diff -ruN a/app/src/main/java/com/music/zenith/data/LocalArtFetcher.kt b/app/src/main/java/com/music/zenith/data/LocalArtFetcher.kt
+--- a/app/src/main/java/com/music/zenith/data/LocalArtFetcher.kt	2026-12-11 04:53:39.000000000 +0000
++++ b/app/src/main/java/com/music/zenith/data/LocalArtFetcher.kt	2026-12-12 21:28:02.454152191 +0000
+@@ -156,5 +156,8 @@
+ 
+         /** The cover URL for a file that has no MediaStore album behind it. */
+         fun trackArtUrl(uri: String): String = LocalArt.TRACK_PREFIX + uri
++
++        /** The cover's bytes, read the way Coil's fetch would — for callers outside Coil. Blocking. */
++        fun readBytes(context: Context, art: LocalArt): ByteArray? = LocalArtFetcher(context, art).read()
+     }
+ }
+\ No newline at end of file
+diff -ruN a/app/src/main/java/com/music/zenith/data/LocalArtProvider.kt b/app/src/main/java/com/music/zenith/data/LocalArtProvider.kt
+--- a/app/src/main/java/com/music/zenith/data/LocalArtProvider.kt	1970-01-01 00:00:00.000000000 +0000
++++ b/app/src/main/java/com/music/zenith/data/LocalArtProvider.kt	2026-12-12 21:28:02.432954691 +0000
+@@ -0,0 +1,171 @@
++package com.music.zenith.data
++
++import android.content.ContentProvider
++import android.content.ContentValues
++import android.content.Context
++import android.database.Cursor
++import android.graphics.Bitmap
++import android.graphics.BitmapFactory
++import android.net.Uri
++import android.os.ParcelFileDescriptor
++import java.io.ByteArrayOutputStream
++import java.io.File
++import java.io.FileNotFoundException
++import java.security.MessageDigest
++
++/**
++ * Serves covers of the listener's own files to anything that can't speak
++ * [LocalArtFetcher]'s private `zenith-art:` scheme — above all Android Auto.
++ *
++ * The in-app player draws a local cover through Coil, which knows that scheme.
++ * The media session hands the same string to other processes as the track's
++ * artwork URI, and none of them can open it, so the cover showed in the app
++ * and nowhere else. A `content://` URI served from here can be opened by
++ * Android Auto itself, and by Media3's default bitmap loader for the
++ * notification and lock screen, which read it in this process.
++ *
++ * Exported, because Android Auto is another app. That is safe for what it does:
++ * it only ever answers with a decoded, downscaled *picture* — a file's embedded
++ * cover, or a cover this app saved in its own folders — never with file
++ * contents, and refuses any other source.
++ */
++class LocalArtProvider : ContentProvider() {
++
++    override fun onCreate(): Boolean {
++        authority = context?.packageName?.let { "$it.localart" }
++        return true
++    }
++
++    override fun getType(uri: Uri): String = "image/jpeg"
++
++    override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
++        val ctx = context ?: throw FileNotFoundException("No context")
++        if (mode != "r") throw FileNotFoundException("Read-only")
++        val src = uri.getQueryParameter(PARAM_SRC) ?: throw FileNotFoundException("No source")
++
++        val dir = File(ctx.cacheDir, CACHE_DIR).apply { mkdirs() }
++        val file = File(dir, sha1(src) + ".jpg")
++        if (!file.isFile) {
++            val bytes = bytesFor(ctx, src) ?: throw FileNotFoundException("No artwork for $src")
++            // Written beside and renamed in, so a reader never sees half a picture.
++            val temp = File(dir, "${file.name}.${System.nanoTime()}.part")
++            try {
++                temp.writeBytes(downscale(bytes))
++                if (!temp.renameTo(file) && !file.isFile) throw FileNotFoundException("Could not store $src")
++            } finally {
++                temp.delete()
++            }
++            trim(dir)
++        }
++        return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
++    }
++
++    /** The picture behind [src], or null for anything this provider will not read. */
++    private fun bytesFor(ctx: Context, src: String): ByteArray? {
++        LocalArt.parse(src)?.let { return LocalArtFetcher.readBytes(ctx, it) }
++        // A cover saved beside a download. Only this app's own folders: a
++        // path from outside is somebody asking us to read a file for them.
++        if (src.startsWith("file:")) {
++            val file = runCatching { File(Uri.parse(src).path ?: return null).canonicalFile }.getOrNull() ?: return null
++            val inside = listOf(ctx.filesDir, ctx.cacheDir)
++                .any { file.path.startsWith(it.canonicalPath + File.separator) }
++            return if (inside && file.isFile) file.readBytes() else null
++        }
++        return null
++    }
++
++    /** No larger than the notification's own size: enough for Auto, small enough for its Binder. */
++    private fun downscale(bytes: ByteArray, maxEdge: Int = MAX_EDGE_PX): ByteArray {
++        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
++        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
++        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return bytes
++        var sample = 1
++        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxEdge) sample *= 2
++        val bitmap = BitmapFactory.decodeByteArray(
++            bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample },
++        ) ?: return bytes
++        return ByteArrayOutputStream().use { out ->
++            bitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)
++            bitmap.recycle()
++            out.toByteArray()
++        }
++    }
++
++    /** Keeps the folder from growing with the library: the least recently written go first. */
++    private fun trim(dir: File) {
++        val files = dir.listFiles { f -> f.name.endsWith(".jpg") } ?: return
++        if (files.size <= MAX_CACHED) return
++        files.sortedBy { it.lastModified() }.take(files.size - MAX_CACHED).forEach { it.delete() }
++    }
++
++    private fun sha1(text: String): String =
++        MessageDigest.getInstance("SHA-1").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
++
++    // A cover provider has no table, and nothing here is writable.
++    override fun query(
++        uri: Uri,
++        projection: Array<out String>?,
++        selection: String?,
++        selectionArgs: Array<out String>?,
++        sortOrder: String?,
++    ): Cursor? = null
++
++    override fun insert(uri: Uri, values: ContentValues?): Uri? = null
++
++    override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int = 0
++
++    override fun update(
++        uri: Uri,
++        values: ContentValues?,
++        selection: String?,
++        selectionArgs: Array<out String>?,
++    ): Int = 0
++
++    companion object {
++        private const val PARAM_SRC = "src"
++        private const val CACHE_DIR = "localart"
++        private const val MAX_EDGE_PX = 544
++        private const val MAX_CACHED = 500
++
++        /** Set when the provider starts, which is before any service or activity of the app. */
++        @Volatile
++        private var authority: String? = null
++
++        /**
++         * What the media session should carry as a track's artwork URI.
++         *
++         * A cover only this app can resolve (a local file's, or one saved
++         * beside a download) becomes a `content://` URI served from here;
++         * everything else — a YouTube thumbnail, a remote URL — is returned
++         * as it came, and so is everything when the provider is not running
++         * (a unit test).
++         */
++        fun forSession(url: String?): String? {
++            val host = authority ?: return url
++            if (url == null) return null
++            val ours = LocalArt.parse(url) != null || url.startsWith("file:")
++            if (!ours) return url
++            return Uri.Builder()
++                .scheme("content")
++                .authority(host)
++                .path("cover")
++                .appendQueryParameter(PARAM_SRC, url)
++                .build()
++                .toString()
++        }
++
++        /**
++         * The inverse of [forSession], for the places that read a MediaItem's
++         * artwork back into the app: the UI keys its cover cache, and draws
++         * through Coil, on the original URL.
++         */
++        fun original(uri: Uri?): String? {
++            val host = authority
++            return if (uri != null && host != null && uri.authority == host) {
++                uri.getQueryParameter(PARAM_SRC)
++            } else {
++                uri?.toString()
++            }
++        }
++    }
++}
+diff -ruN a/app/src/main/java/com/music/zenith/data/canvas/CanvasRepository.kt b/app/src/main/java/com/music/zenith/data/canvas/CanvasRepository.kt
+--- a/app/src/main/java/com/music/zenith/data/canvas/CanvasRepository.kt	2026-12-11 04:53:39.000000000 +0000
++++ b/app/src/main/java/com/music/zenith/data/canvas/CanvasRepository.kt	2026-12-12 21:26:57.464747545 +0000
+@@ -73,6 +73,8 @@
+      * ([NowPlayingScreen], which checks [AppSettings.canvasOverCellular]).
+      */
+     suspend fun canvasFor(song: Song): CanvasArtwork? {
++        // Switched off for this song, or a local file when those are not allowed one.
++        if (isBlocked(song)) return null
+         // Only skip when there is no catalogue identity to search on.
+         if (song.videoId.isBlank() && (song.localUri != null || song.localPath != null)) return null
+ 
+@@ -86,7 +88,7 @@
+         // a second time. [reusable] decides when the earlier answer still
+         // stands instead.
+         val album = song.albumName
+-        val order = AppSettings.canvasProviderOrder.value
++        val order = orderFor(song)
+         val key = cacheKey("song|${song.videoId}", order)
+ 
+         return resolve(key, album != null) {
+@@ -108,6 +110,29 @@
+     }
+ 
+     /**
++     * Whether no Canvas, from any provider, may be looked up or shown for
++     * [song]: it is a local file and local files are not allowed one. Answered
++     * here, ahead of every cache and provider, so each caller — the player,
++     * AutoMix's prefetch, the lyrics share sheet — gets the same answer
++     * without repeating the rule.
++     */
++    fun isBlocked(song: Song): Boolean = song.canvasBlocked(AppSettings.canvasForLocalFiles.value)
++
++    /**
++     * The provider order for [song]: the configured one, minus Spotify when
++     * the listener switched Spotify's Canvas off for this song.
++     *
++     * Everything below keys its caches on this order rather than on the
++     * configured one, so a song with Spotify skipped never reads — or writes —
++     * the answer that included it.
++     */
++    private fun orderFor(song: Song): List<CanvasProvider> = orderForSong(
++        order = AppSettings.canvasProviderOrder.value,
++        song = song,
++        disabledSongs = AppSettings.spotifyCanvasDisabledSongs.value,
++    )
++
++    /**
+      * A canvas already worked out for [song], without going near the network.
+      *
+      * Lets a caller paint what it knows before it starts waiting on anything —
+@@ -116,9 +141,10 @@
+      */
+     @OptIn(UnstableApi::class)
+     fun cached(song: Song): CanvasArtwork? {
++        if (isBlocked(song)) return null
+         val key = cacheKey(
+             base = "song|${song.videoId}",
+-            order = AppSettings.canvasProviderOrder.value,
++            order = orderFor(song),
+         )
+         synchronized(cache) { cache[key]?.artwork }?.let { return it }
+         // Offline (no active network) the lookup cannot run at all, so the
+@@ -138,10 +164,10 @@
+      */
+     @OptIn(UnstableApi::class)
+     fun cachedOnDisk(song: Song): CanvasArtwork? {
+-        if (song.videoId.isBlank()) return null
++        if (song.videoId.isBlank() || isBlocked(song)) return null
+         val key = cacheKey(
+             base = "song|${song.videoId}",
+-            order = AppSettings.canvasProviderOrder.value,
++            order = orderFor(song),
+         )
+         val artwork = synchronized(cache) { cache[key]?.artwork }
+             ?: CanvasIndex.get(key)
+diff -ruN a/app/src/main/java/com/music/zenith/data/settings/AppSettings.kt b/app/src/main/java/com/music/zenith/data/settings/AppSettings.kt
+--- a/app/src/main/java/com/music/zenith/data/settings/AppSettings.kt	2026-12-11 04:53:39.000000000 +0000
++++ b/app/src/main/java/com/music/zenith/data/settings/AppSettings.kt	2026-12-12 21:26:57.464322816 +0000
+@@ -1090,6 +1090,23 @@
+      */
+     val canvasOverCellular = MutableStateFlow(false)
+ 
++    /**
++     * Songs for which the listener switched Spotify's Canvas off from the
++     * player's menu, as [canvasKey][com.music.zenith.data.canvas.canvasKey]s —
++     * title and artist, not video id, so the choice survives a switch to
++     * another cut of the song. Only the Spotify provider is skipped for these
++     * songs; the other providers are asked as usual.
++     */
++    val spotifyCanvasDisabledSongs = MutableStateFlow<Set<String>>(emptySet())
++
++    /**
++     * Whether a file from the device (or a WebDAV/SMB server) may look up an
++     * animated cover at all. Off by default: with no catalogue identity, the
++     * lookup is a guess from the file's tags, and a wrong guess is worse than
++     * the still sleeve every local file already has.
++     */
++    val canvasForLocalFiles = MutableStateFlow(false)
++
+     /** Automatically collapses the lower controls after Spotify Canvas settles. */
+     val spotifyCanvasAutoHide = MutableStateFlow(true)
+ 
+@@ -1843,6 +1860,8 @@
+         }
+         animatedCanvas.value = prefs.getBoolean(KEY_ANIMATED_CANVAS, true)
+         canvasOverCellular.value = prefs.getBoolean(KEY_CANVAS_OVER_CELLULAR, false)
++        spotifyCanvasDisabledSongs.value = prefs.getStringSet(KEY_SPOTIFY_CANVAS_DISABLED_SONGS, emptySet())?.toSet() ?: emptySet()
++        canvasForLocalFiles.value = prefs.getBoolean(KEY_CANVAS_FOR_LOCAL_FILES, false)
+         spotifyCanvasAutoHide.value = prefs.getBoolean(KEY_SPOTIFY_CANVAS_AUTO_HIDE, true)
+         prioritizeSpotifyCanvas.value = prefs.getBoolean(KEY_PRIORITIZE_SPOTIFY_CANVAS, false)
+         canvasProviderOrder.value = readCanvasProviderOrder()
+@@ -3184,6 +3203,19 @@
+         prefs.edit().putBoolean(KEY_CANVAS_OVER_CELLULAR, value).apply()
+     }
+ 
++    /** Skips (or restores) the Spotify Canvas provider for one song, by its [canvasKey][com.music.zenith.data.canvas.canvasKey]. */
++    fun setSpotifyCanvasDisabledForSong(key: String, disabled: Boolean) {
++        if (key.isBlank()) return
++        val next = if (disabled) spotifyCanvasDisabledSongs.value + key else spotifyCanvasDisabledSongs.value - key
++        spotifyCanvasDisabledSongs.value = next
++        prefs.edit().putStringSet(KEY_SPOTIFY_CANVAS_DISABLED_SONGS, next).apply()
++    }
++
++    fun setCanvasForLocalFiles(value: Boolean) {
++        canvasForLocalFiles.value = value
++        prefs.edit().putBoolean(KEY_CANVAS_FOR_LOCAL_FILES, value).apply()
++    }
++
+     fun setSpotifyCanvasAutoHide(value: Boolean) {
+         spotifyCanvasAutoHide.value = value
+         prefs.edit().putBoolean(KEY_SPOTIFY_CANVAS_AUTO_HIDE, value).apply()
+@@ -4011,6 +4043,8 @@
+     private const val KEY_AI_PREFIX = "ai_translate_"
+     private const val KEY_ANIMATED_CANVAS = "animated_canvas"
+     private const val KEY_CANVAS_OVER_CELLULAR = "canvas_over_cellular"
++    private const val KEY_SPOTIFY_CANVAS_DISABLED_SONGS = "spotify_canvas_disabled_songs"
++    private const val KEY_CANVAS_FOR_LOCAL_FILES = "canvas_for_local_files"
+     private const val KEY_SPOTIFY_CANVAS_AUTO_HIDE = "spotify_canvas_auto_hide"
+     private const val KEY_PRIORITIZE_SPOTIFY_CANVAS = "prioritize_spotify_canvas"
+     private const val KEY_CANVAS_PROVIDER_ORDER = "canvas_provider_order"
+diff -ruN a/app/src/main/java/com/music/zenith/playback/CrossfadeController.kt b/app/src/main/java/com/music/zenith/playback/CrossfadeController.kt
+--- a/app/src/main/java/com/music/zenith/playback/CrossfadeController.kt	2026-12-11 04:53:39.000000000 +0000
++++ b/app/src/main/java/com/music/zenith/playback/CrossfadeController.kt	2026-12-12 21:28:02.457329138 +0000
+@@ -11,6 +11,7 @@
+ import androidx.media3.exoplayer.ExoPlayer
+ import com.music.zenith.data.listentogether.ListenTogether
+ import com.music.zenith.data.TrackLog
++import com.music.zenith.data.LocalArtProvider
+ import com.music.zenith.data.settings.AppSettings
+ import com.music.zenith.data.settings.AutomixTransitionLength
+ import com.music.zenith.data.settings.AutomixTransitionStyle
+@@ -2247,7 +2248,7 @@
+         // Lama blend dipublikasikan sebelum flag mix, satu tick, supaya cover
+         // sudah tahu durasinya saat transisi dimulai.
+         AppSettings.mixFadeMs.value = plannedBlend?.fadeMs ?: fadeMs
+-        AppSettings.mixIncomingArtworkUrl.value = into.currentMediaItem?.mediaMetadata?.artworkUri?.toString()
++        AppSettings.mixIncomingArtworkUrl.value = LocalArtProvider.original(into.currentMediaItem?.mediaMetadata?.artworkUri)
+         AppSettings.crossfadeRunning.value = true
+         AppSettings.smartMixInProgress.value = isRealMix()
+         if (isRealMix()) publishMixView(out, into)
+@@ -2696,7 +2697,7 @@
+         fun deck(item: MediaItem, player: ExoPlayer, analysis: TrackAnalysis, from: Double, to: Double) = MixDeck(
+             title = item.mediaMetadata.title?.toString().orEmpty(),
+             artist = item.mediaMetadata.artist?.toString().orEmpty(),
+-            artworkUrl = item.mediaMetadata.artworkUri?.toString(),
++            artworkUrl = LocalArtProvider.original(item.mediaMetadata.artworkUri),
+             bpm = analysis.bpm,
+             key = analysis.key,
+             durationMs = player.duration.takeIf { it != C.TIME_UNSET && it > 0L }
+@@ -2832,7 +2833,7 @@
+         fun deck(item: MediaItem, analysis: TrackAnalysis, durationMs: Long, from: Double, to: Double) = MixDeck(
+             title = item.mediaMetadata.title?.toString().orEmpty(),
+             artist = item.mediaMetadata.artist?.toString().orEmpty(),
+-            artworkUrl = item.mediaMetadata.artworkUri?.toString(),
++            artworkUrl = LocalArtProvider.original(item.mediaMetadata.artworkUri),
+             bpm = analysis.bpm,
+             key = analysis.key,
+             durationMs = durationMs.takeIf { it > 0L } ?: (analysis.duration * 1000).roundToLong(),
+diff -ruN a/app/src/main/java/com/music/zenith/playback/PlayerConnection.kt b/app/src/main/java/com/music/zenith/playback/PlayerConnection.kt
+--- a/app/src/main/java/com/music/zenith/playback/PlayerConnection.kt	2026-12-11 04:53:39.000000000 +0000
++++ b/app/src/main/java/com/music/zenith/playback/PlayerConnection.kt	2026-12-12 21:28:02.455112714 +0000
+@@ -21,6 +21,7 @@
+ import androidx.media3.session.MediaController
+ import androidx.media3.session.SessionCommand
+ import androidx.media3.session.SessionToken
++import com.music.zenith.data.LocalArtProvider
+ import com.music.zenith.data.model.ArtistRef
+ import com.music.zenith.data.model.NOTIFICATION_ART_PX
+ import com.music.zenith.data.model.PlaybackSourceType
+@@ -443,7 +444,7 @@
+     videoId = mediaId,
+     title = mediaMetadata.title?.toString().orEmpty(),
+     artist = mediaMetadata.artist?.toString().orEmpty(),
+-    thumbnailUrl = mediaMetadata.artworkUri?.toString(),
++    thumbnailUrl = LocalArtProvider.original(mediaMetadata.artworkUri),
+     durationText = mediaMetadata.extras?.getString(EXTRA_DURATION),
+     artistId = mediaMetadata.extras?.getString(EXTRA_ARTIST_ID),
+     artists = mediaMetadata.extras?.artistsFromBundle() ?: emptyList(),
+@@ -719,7 +720,15 @@
+             // Media3 loads this itself with no second URL to try, so a YouTube
+             // cover goes at the size every video has (a larger one 404s for
+             // an old upload, leaving a blank lock screen).
+-            .setArtworkUri(artworkAt(NOTIFICATION_ART_PX)?.let { youTubeThumbnailFallback(it) ?: it }?.toUri())
++            // A cover only this app can resolve (a local file's, a download's) goes out
++            // as a content:// URI the provider serves: Android Auto, the lock screen
++            // and the notification read this field in other processes, none of which
++            // understand the app's own cover scheme.
++            .setArtworkUri(
++                LocalArtProvider.forSession(
++                    artworkAt(NOTIFICATION_ART_PX)?.let { youTubeThumbnailFallback(it) ?: it },
++                )?.toUri(),
++            )
+             // System media surfaces (One UI's Now Bar, Android Auto, Assistant)
+             // classify a session by its media type; untyped sessions get treated
+             // as generic audio and lose the music-specific card.
+diff -ruN a/app/src/main/java/com/music/zenith/ui/components/SongActionsMenu.kt b/app/src/main/java/com/music/zenith/ui/components/SongActionsMenu.kt
+--- a/app/src/main/java/com/music/zenith/ui/components/SongActionsMenu.kt	2026-12-11 04:53:39.000000000 +0000
++++ b/app/src/main/java/com/music/zenith/ui/components/SongActionsMenu.kt	2026-12-12 21:27:23.084900325 +0000
+@@ -185,6 +185,14 @@
+     /** The track's effective spatial-audio state, so the row offers the opposite. */
+     spatialAudioOn: Boolean = false,
+     /**
++     * Flips Spotify's Canvas for the playing track alone and saves the choice;
++     * the other animated-cover providers are unaffected. Null hides the row;
++     * only the player's menu offers it, and only where Spotify could answer.
++     */
++    onToggleSpotifyCanvas: (() -> Unit)? = null,
++    /** True when Spotify's Canvas is switched off for this track, so the row offers to turn it back on. */
++    spotifyCanvasOff: Boolean = false,
++    /**
+      * True while a lookup for this track's album/artist ids is still in
+      * flight, so it isn't yet known whether "Open album" and "Open artist"
+      * belong on this menu at all. Only the player ever opens a menu before
+@@ -233,7 +241,7 @@
+         val shareAction = onShare?.takeIf { !isOffline }
+         val hasMore = onRollbackToOriginal != null || onUpgradeQuality != null ||
+             onToggleAudioVersion != null || showSleepTimer || onLyricsOffset != null || onEditTransition != null ||
+-            onCopyLog != null || onToggleSpatialAudio != null || onRemoveFromCache != null ||
++            onCopyLog != null || onToggleSpatialAudio != null || onToggleSpotifyCanvas != null || onRemoveFromCache != null ||
+             onRemoveFromHistory != null || (onUploadToWebDav != null && isOffline)
+ 
+         // The second page opens with the way back.
+@@ -440,7 +448,7 @@
+ 
+         // The player's own: about the track playing right now rather than
+         // about the song as a thing in a library.
+-        if (showingMore && (showSleepTimer || onLyricsOffset != null || onEditTransition != null || onCopyLog != null || onToggleSpatialAudio != null)) {
++        if (showingMore && (showSleepTimer || onLyricsOffset != null || onEditTransition != null || onCopyLog != null || onToggleSpatialAudio != null || onToggleSpotifyCanvas != null)) {
+             if (startsGroup()) IosMenuSeparator()
+             if (showSleepTimer) {
+                 ActionRow(
+@@ -473,6 +481,21 @@
+                     onClick = it,
+                 )
+             }
++            // Same shape as the row above: stays open, label flips in place,
++            // and the cover behind the player changes at once.
++            onToggleSpotifyCanvas?.let {
++                ActionRow(
++                    icon = SfIcons.Video,
++                    label = stringResource(R.string.song_spotify_canvas),
++                    value = stringResource(
++                        if (spotifyCanvasOff) R.string.song_spotify_canvas_state_off else R.string.song_spotify_canvas_state_on,
++                    ),
++                    tint = if (spotifyCanvasOff) null else palette.accent,
++                    description = stringResource(R.string.song_spotify_canvas_this_song_only),
++                    accent = if (spotifyCanvasOff) palette.onBackgroundVariant else palette.accent,
++                    onClick = it,
++                )
++            }
+             // Local files and completed downloads use the same player lyric
+             // clock (including embedded synced lyrics), so they need this
+             // control just as much as streamed songs do.
+diff -ruN a/app/src/main/java/com/music/zenith/ui/player/AndroidPlayerHost.kt b/app/src/main/java/com/music/zenith/ui/player/AndroidPlayerHost.kt
+--- a/app/src/main/java/com/music/zenith/ui/player/AndroidPlayerHost.kt	2026-12-11 04:53:39.000000000 +0000
++++ b/app/src/main/java/com/music/zenith/ui/player/AndroidPlayerHost.kt	2026-12-12 21:26:48.788542506 +0000
+@@ -67,6 +67,8 @@
+         override val audioQualityCellular get() = AppSettings.audioQualityCellular
+         override val audioQualityWifi get() = AppSettings.audioQualityWifi
+         override val canvasOverCellular get() = AppSettings.canvasOverCellular
++        override val spotifyCanvasDisabledSongs get() = AppSettings.spotifyCanvasDisabledSongs
++        override val canvasForLocalFiles get() = AppSettings.canvasForLocalFiles
+         override val fullBleedArtwork get() = AppSettings.fullBleedArtwork
+         override val hideSongStatus get() = AppSettings.hideSongStatus
+         override val showQueueHistory get() = AppSettings.showQueueHistory
+diff -ruN a/app/src/main/java/com/music/zenith/ui/screens/DetailScreen.kt b/app/src/main/java/com/music/zenith/ui/screens/DetailScreen.kt
+--- a/app/src/main/java/com/music/zenith/ui/screens/DetailScreen.kt	2026-12-11 04:53:39.000000000 +0000
++++ b/app/src/main/java/com/music/zenith/ui/screens/DetailScreen.kt	2026-12-12 21:23:43.370128668 +0000
+@@ -650,6 +650,7 @@
+     // Albums only: a playlist's artwork is a collage and an artist page's is a
+     // photograph, and neither is something a label publishes a canvas for.
+     val canvasEnabled by AppSettings.animatedCanvas.collectAsStateWithLifecycle()
++    val canvasForLocalFiles by AppSettings.canvasForLocalFiles.collectAsStateWithLifecycle()
+     val canvasProviderOrder by AppSettings.canvasProviderOrder.collectAsStateWithLifecycle()
+     // The credit line the header shows is the artist as far as the catalogue
+     // services are concerned. A browse card's subtitle sometimes omits it, in
+@@ -660,10 +661,13 @@
+     var canvas by remember(page.browseId) {
+         mutableStateOf<CanvasArtwork?>(coverFlightClip(page.browseId)?.takeIf { canvasEnabled })
+     }
+-    LaunchedEffect(page.browseId, page.title, credit, canvasEnabled, canvasProviderOrder) {
++    LaunchedEffect(page.browseId, page.title, credit, canvasEnabled, canvasForLocalFiles, canvasProviderOrder) {
+         // An artist's clip is set below, by the lookup that finds it.
+         if (isArtist) return@LaunchedEffect
+-        if (!canvasEnabled || page.type != BrowseType.ALBUM) {
++        // A local album (a folder or album of device files) has no catalogue
++        // identity to look a clip up by, so it follows the local-files setting.
++        val localAlbum = page.browseId.startsWith("local:")
++        if (!canvasEnabled || page.type != BrowseType.ALBUM || (localAlbum && !canvasForLocalFiles)) {
+             canvas = null
+             return@LaunchedEffect
+         }
+diff -ruN a/app/src/main/java/com/music/zenith/ui/screens/SettingsSheet.kt b/app/src/main/java/com/music/zenith/ui/screens/SettingsSheet.kt
+--- a/app/src/main/java/com/music/zenith/ui/screens/SettingsSheet.kt	2026-12-11 04:53:39.000000000 +0000
++++ b/app/src/main/java/com/music/zenith/ui/screens/SettingsSheet.kt	2026-12-12 21:24:24.358332216 +0000
+@@ -1293,7 +1293,7 @@
+                     else -> R.string.cover_style_slide
+                 },
+             )
+-            row(coverSlideTitle, "cover", "slide", "animation", "animasi", "sampul", "fluid", "liquid", "morph", "cair", "canvas", "video", "spotify", "cellular", "seluler", "animated") {
++            row(coverSlideTitle, "cover", "slide", "animation", "animasi", "sampul", "fluid", "liquid", "morph", "cair", "canvas", "video", "spotify", "cellular", "seluler", "animated", "local", "lokal", "files", "device") {
+                 SettingsRow(
+                     icon = SfIcons.Animation,
+                     title = coverSlideTitle,
+@@ -4660,6 +4660,7 @@
+                 val mixOnly by AppSettings.coverMixOnlyEffects.collectAsStateWithLifecycle()
+                 val animatedCanvas by AppSettings.animatedCanvas.collectAsStateWithLifecycle()
+                 val canvasOverCellular by AppSettings.canvasOverCellular.collectAsStateWithLifecycle()
++                val canvasForLocalFiles by AppSettings.canvasForLocalFiles.collectAsStateWithLifecycle()
+                 val canvasOrder by AppSettings.canvasProviderOrder.collectAsStateWithLifecycle()
+                 SettingsGroup(header = stringResource(R.string.cover_section_transition)) {
+                     SettingsRow(
+@@ -4744,6 +4745,23 @@
+                     )
+                     RowDivider()
+                     SettingsRow(
++                        icon = SfIcons.MusicOff,
++                        title = stringResource(R.string.animated_cover_local_files),
++                        subtitle = stringResource(
++                            if (animatedCanvas) R.string.animated_cover_local_files_subtitle else R.string.animated_cover_locked,
++                        ),
++                        enabled = animatedCanvas,
++                        trailing = {
++                            IosSwitch(
++                                checked = canvasForLocalFiles,
++                                onCheckedChange = AppSettings::setCanvasForLocalFiles,
++                                enabled = animatedCanvas,
++                            )
++                        },
++                        onClick = { AppSettings.setCanvasForLocalFiles(!canvasForLocalFiles) },
++                    )
++                    RowDivider()
++                    SettingsRow(
+                         icon = SfIcons.Reorder,
+                         title = stringResource(R.string.canvas_provider_order),
+                         subtitle = canvasOrder
+diff -ruN a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+--- a/app/src/main/res/values/strings.xml	2026-12-11 04:53:39.000000000 +0000
++++ b/app/src/main/res/values/strings.xml	2026-12-12 21:27:23.091180104 +0000
+@@ -198,6 +198,12 @@
+     <string name="spatial_audio_state_on">On</string>
+     <string name="spatial_audio_state_off">Off</string>
+     <string name="animated_cover_cellular">Play animated cover over cellular</string>
++    <string name="animated_cover_local_files">Animated cover for local files</string>
++    <string name="animated_cover_local_files_subtitle">Off by default: a file has no catalogue entry, so the clip is guessed from its tags and can be the wrong one</string>
++    <string name="song_spotify_canvas">Spotify Canvas</string>
++    <string name="song_spotify_canvas_state_on">On</string>
++    <string name="song_spotify_canvas_state_off">Off</string>
++    <string name="song_spotify_canvas_this_song_only">This song only</string>
+     <string name="replay">Replay</string>
+     <string name="replay_subtitle">Your top songs, artists, albums and genres</string>
+     <string name="work_out_genres">Work out genres</string>
+diff -ruN a/app/src/main/res/values-in/strings.xml b/app/src/main/res/values-in/strings.xml
+--- a/app/src/main/res/values-in/strings.xml	2026-12-11 04:53:39.000000000 +0000
++++ b/app/src/main/res/values-in/strings.xml	2026-12-12 21:27:23.091974083 +0000
+@@ -140,6 +140,12 @@
+     <string name="spatial_audio_state_on">Nyala</string>
+     <string name="spatial_audio_state_off">Mati</string>
+     <string name="animated_cover_cellular">Putar sampul animasi lewat data seluler</string>
++    <string name="animated_cover_local_files">Sampul animasi untuk file lokal</string>
++    <string name="animated_cover_local_files_subtitle">Mati secara bawaan: file tidak punya entri katalog, jadi klip ditebak dari tag-nya dan bisa salah</string>
++    <string name="song_spotify_canvas">Spotify Canvas</string>
++    <string name="song_spotify_canvas_state_on">Nyala</string>
++    <string name="song_spotify_canvas_state_off">Mati</string>
++    <string name="song_spotify_canvas_this_song_only">Hanya lagu ini</string>
+     <string name="replay">Replay</string>
+     <string name="replay_subtitle">Lagu, artis, album, dan genre teratas Anda</string>
+     <string name="work_out_genres">Hitung genre</string>
+diff -ruN a/shared/src/jvmSharedMain/kotlin/com/music/zenith/data/canvas/CanvasOptOut.kt b/shared/src/jvmSharedMain/kotlin/com/music/zenith/data/canvas/CanvasOptOut.kt
+--- a/shared/src/jvmSharedMain/kotlin/com/music/zenith/data/canvas/CanvasOptOut.kt	1970-01-01 00:00:00.000000000 +0000
++++ b/shared/src/jvmSharedMain/kotlin/com/music/zenith/data/canvas/CanvasOptOut.kt	2026-12-12 21:26:48.796300962 +0000
+@@ -0,0 +1,44 @@
++package com.music.zenith.data.canvas
++
++import com.music.zenith.data.model.Song
++
++/**
++ * Whether [this] is a file of the listener's own — one picked off the device,
++ * or read from their WebDAV/SMB server — rather than a catalogue track.
++ *
++ * Such a row's whole identity is a URI (`content://…`, `file://…`, `webdav:…`,
++ * `smb:…`), so a Canvas can only ever be guessed for it from its tags, and a
++ * guess by title and artist is how a ripped live bootleg ends up wearing the
++ * studio album's clip. A finished *download* is not one of these: it keeps its
++ * catalogue video id and so keeps its catalogue lookup.
++ */
++fun Song.isLocalFile(): Boolean =
++    videoId.startsWith("content://") || videoId.startsWith("file://") ||
++        videoId.startsWith("webdav:") || videoId.startsWith("smb:")
++
++/**
++ * What "this song" means for the per-song Spotify Canvas switch: title and
++ * artist folded the way [CanvasArtwork.matches] folds them, not the video id.
++ *
++ * A Canvas is searched for by title and artist, and a version switch swaps the
++ * video id for another cut of the same song — keyed on the id, turning the
++ * switch off would silently come undone the moment the song's audio version
++ * played.
++ */
++fun Song.canvasKey(): String = "${title.normalizeForMatch()}|${artist.normalizeForMatch()}"
++
++/**
++ * Whether no Canvas at all, from any provider, may be looked up or shown for
++ * [this]: it is a local file and local files are not allowed one.
++ */
++fun Song.canvasBlocked(allowLocalFiles: Boolean): Boolean = !allowLocalFiles && isLocalFile()
++
++/**
++ * Whether the listener switched Spotify's Canvas off for this one song. Only
++ * that provider is affected: the others are still asked, in their usual order.
++ */
++fun Song.spotifyCanvasOff(disabledSongs: Set<String>): Boolean = canvasKey() in disabledSongs
++
++/** [order] as it applies to [song]: without Spotify when its Canvas is switched off for the song. */
++fun orderForSong(order: List<CanvasProvider>, song: Song, disabledSongs: Set<String>): List<CanvasProvider> =
++    if (song.spotifyCanvasOff(disabledSongs)) order.filter { it != CanvasProvider.SPOTIFY } else order
+diff -ruN a/sharedUi/src/jvmSharedMain/kotlin/com/music/zenith/ui/player/PlayerHost.kt b/sharedUi/src/jvmSharedMain/kotlin/com/music/zenith/ui/player/PlayerHost.kt
+--- a/sharedUi/src/jvmSharedMain/kotlin/com/music/zenith/ui/player/PlayerHost.kt	2026-12-11 04:53:39.000000000 +0000
++++ b/sharedUi/src/jvmSharedMain/kotlin/com/music/zenith/ui/player/PlayerHost.kt	2026-12-12 21:27:23.084014870 +0000
+@@ -263,6 +263,10 @@
+     val audioQualityCellular: StateFlow<AudioQuality>
+     val audioQualityWifi: StateFlow<AudioQuality>
+     val canvasOverCellular: StateFlow<Boolean>
++    /** [canvasKey][com.music.zenith.data.canvas.canvasKey]s of songs whose Spotify Canvas was switched off from the player's menu. */
++    val spotifyCanvasDisabledSongs: StateFlow<Set<String>>
++    /** Whether local files (device, WebDAV, SMB) may show a Canvas. Off by default. */
++    val canvasForLocalFiles: StateFlow<Boolean>
+     val fullBleedArtwork: StateFlow<Boolean>
+     val hideSongStatus: StateFlow<Boolean>
+     val showQueueHistory: StateFlow<Boolean>
+diff -ruN a/sharedUi/src/jvmSharedMain/kotlin/com/music/zenith/ui/player/PlayerState.kt b/sharedUi/src/jvmSharedMain/kotlin/com/music/zenith/ui/player/PlayerState.kt
+--- a/sharedUi/src/jvmSharedMain/kotlin/com/music/zenith/ui/player/PlayerState.kt	2026-12-11 04:53:39.000000000 +0000
++++ b/sharedUi/src/jvmSharedMain/kotlin/com/music/zenith/ui/player/PlayerState.kt	2026-12-12 21:27:07.056642692 +0000
+@@ -34,6 +34,9 @@
+ import coil3.request.ImageRequest
+ import coil3.request.crossfade
+ import com.music.zenith.data.canvas.CanvasArtwork
++import com.music.zenith.data.canvas.CanvasSource
++import com.music.zenith.data.canvas.canvasBlocked
++import com.music.zenith.data.canvas.spotifyCanvasOff
+ import com.music.zenith.data.model.PLAYER_ART_MEMORY_CACHE_KEY_EXTRA
+ import com.music.zenith.data.model.Song
+ import com.music.zenith.data.model.artworkAt
+@@ -55,10 +58,20 @@
+     val canvasOverCellular by PlayerSettings.canvasOverCellular.collectAsStateWithLifecycle()
+     val canvasProviderOrder by PlayerSettings.canvasProviderOrder.collectAsStateWithLifecycle()
+     val meteredConnection by PlayerSettings.meteredConnection.collectAsStateWithLifecycle()
++    // Off for a local file unless local files were allowed one: no provider is
++    // asked about it at all.
++    val canvasForLocalFiles by PlayerSettings.canvasForLocalFiles.collectAsStateWithLifecycle()
++    val canvasOn = canvasEnabled && !song.canvasBlocked(canvasForLocalFiles)
++    // Spotify's Canvas switched off for this one song from the player's menu:
++    // the other providers are still asked, so this narrows the lookup rather
++    // than ending it. Read as state so toggling it takes effect on the song
++    // already playing, not on the next one.
++    val spotifyDisabledSongs by PlayerSettings.spotifyCanvasDisabledSongs.collectAsStateWithLifecycle()
++    val spotifyOff = song.spotifyCanvasOff(spotifyDisabledSongs)
+     // The switch turns the feature off outright; this is the narrower "not
+     // over cellular" case — see [PlayerSettings.canvasOverCellular] for why a
+     // clip's own loop makes that worth guarding separately from a still image.
+-    val canvasAllowedNow = canvasEnabled && (meteredConnection != true || canvasOverCellular)
++    val canvasAllowedNow = canvasOn && (meteredConnection != true || canvasOverCellular)
+     // Keyed on the song's identity rather than its videoId: a version switch
+     // swaps the videoId for another cut of the *same* song, and a canvas is
+     // searched for by title and artist — resetting here threw the clip out
+@@ -72,17 +85,17 @@
+     var canvas by remember(song.title, song.artist, refresh) {
+         mutableStateOf<CanvasArtwork?>(
+             when {
+-                !canvasEnabled -> null
++                !canvasOn -> null
+                 canvasAllowedNow -> PlayerPlatform.host.cachedCanvas(song)
+                 else -> PlayerPlatform.host.cachedCanvasOnDisk(song)
+             },
+         )
+     }
+-    LaunchedEffect(song.videoId, song.albumName, canvasEnabled, canvasAllowedNow, canvasProviderOrder, refresh) {
++    LaunchedEffect(song.videoId, song.albumName, canvasOn, canvasAllowedNow, spotifyOff, canvasProviderOrder, refresh) {
+         if (!canvasAllowedNow) {
+             // Fitur hidup tapi data seluler tidak diizinkan: hanya klip yang
+             // sudah utuh di cache disk yang diputar. Selain itu, still art.
+-            canvas = if (canvasEnabled) PlayerPlatform.host.cachedCanvasOnDisk(song) else null
++            canvas = if (canvasOn) PlayerPlatform.host.cachedCanvasOnDisk(song) else null
+             return@LaunchedEffect
+         }
+         // Anything already settled for this track paints immediately: a
+@@ -94,7 +107,11 @@
+         // what is playing: [CanvasArtwork.matches] is what stops a preserved
+         // clip from being a different song's that happens to share a title.
+         canvas = PlayerPlatform.host.cachedCanvas(song)
+-            ?: canvas?.takeIf { it.matches(song.title, song.artist, song.albumName) }
++            ?: canvas?.takeIf {
++                it.matches(song.title, song.artist, song.albumName) &&
++                    // A Spotify clip already playing when its switch is turned off must go.
++                    !(spotifyOff && it.source == CanvasSource.SPOTIFY)
++            }
+ 
+         // The album name is looked up separately and lands a moment after the
+         // player opens, and it is the field that makes the catalogue searches
+@@ -105,7 +122,9 @@
+         if (canvas == null && song.albumName == null) delay(ALBUM_SETTLE_MS)
+         // Keep what an earlier pass found if this one comes back empty, rather
+         // than pulling a playing clip out from under itself.
+-        canvas = PlayerPlatform.host.canvasFor(song) ?: canvas
++        canvas = PlayerPlatform.host.canvasFor(song) ?: canvas?.takeUnless {
++            spotifyOff && it.source == CanvasSource.SPOTIFY
++        }
+     }
+ 
+     return canvas

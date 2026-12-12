@@ -1090,6 +1090,23 @@ object AppSettings {
      */
     val canvasOverCellular = MutableStateFlow(false)
 
+    /**
+     * Songs for which the listener switched Spotify's Canvas off from the
+     * player's menu, as [canvasKey][com.music.zenith.data.canvas.canvasKey]s —
+     * title and artist, not video id, so the choice survives a switch to
+     * another cut of the song. Only the Spotify provider is skipped for these
+     * songs; the other providers are asked as usual.
+     */
+    val spotifyCanvasDisabledSongs = MutableStateFlow<Set<String>>(emptySet())
+
+    /**
+     * Whether a file from the device (or a WebDAV/SMB server) may look up an
+     * animated cover at all. Off by default: with no catalogue identity, the
+     * lookup is a guess from the file's tags, and a wrong guess is worse than
+     * the still sleeve every local file already has.
+     */
+    val canvasForLocalFiles = MutableStateFlow(false)
+
     /** Automatically collapses the lower controls after Spotify Canvas settles. */
     val spotifyCanvasAutoHide = MutableStateFlow(true)
 
@@ -1843,6 +1860,8 @@ object AppSettings {
         }
         animatedCanvas.value = prefs.getBoolean(KEY_ANIMATED_CANVAS, true)
         canvasOverCellular.value = prefs.getBoolean(KEY_CANVAS_OVER_CELLULAR, false)
+        spotifyCanvasDisabledSongs.value = prefs.getStringSet(KEY_SPOTIFY_CANVAS_DISABLED_SONGS, emptySet())?.toSet() ?: emptySet()
+        canvasForLocalFiles.value = prefs.getBoolean(KEY_CANVAS_FOR_LOCAL_FILES, false)
         spotifyCanvasAutoHide.value = prefs.getBoolean(KEY_SPOTIFY_CANVAS_AUTO_HIDE, true)
         prioritizeSpotifyCanvas.value = prefs.getBoolean(KEY_PRIORITIZE_SPOTIFY_CANVAS, false)
         canvasProviderOrder.value = readCanvasProviderOrder()
@@ -3184,6 +3203,19 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_CANVAS_OVER_CELLULAR, value).apply()
     }
 
+    /** Skips (or restores) the Spotify Canvas provider for one song, by its [canvasKey][com.music.zenith.data.canvas.canvasKey]. */
+    fun setSpotifyCanvasDisabledForSong(key: String, disabled: Boolean) {
+        if (key.isBlank()) return
+        val next = if (disabled) spotifyCanvasDisabledSongs.value + key else spotifyCanvasDisabledSongs.value - key
+        spotifyCanvasDisabledSongs.value = next
+        prefs.edit().putStringSet(KEY_SPOTIFY_CANVAS_DISABLED_SONGS, next).apply()
+    }
+
+    fun setCanvasForLocalFiles(value: Boolean) {
+        canvasForLocalFiles.value = value
+        prefs.edit().putBoolean(KEY_CANVAS_FOR_LOCAL_FILES, value).apply()
+    }
+
     fun setSpotifyCanvasAutoHide(value: Boolean) {
         spotifyCanvasAutoHide.value = value
         prefs.edit().putBoolean(KEY_SPOTIFY_CANVAS_AUTO_HIDE, value).apply()
@@ -4011,6 +4043,8 @@ object AppSettings {
     private const val KEY_AI_PREFIX = "ai_translate_"
     private const val KEY_ANIMATED_CANVAS = "animated_canvas"
     private const val KEY_CANVAS_OVER_CELLULAR = "canvas_over_cellular"
+    private const val KEY_SPOTIFY_CANVAS_DISABLED_SONGS = "spotify_canvas_disabled_songs"
+    private const val KEY_CANVAS_FOR_LOCAL_FILES = "canvas_for_local_files"
     private const val KEY_SPOTIFY_CANVAS_AUTO_HIDE = "spotify_canvas_auto_hide"
     private const val KEY_PRIORITIZE_SPOTIFY_CANVAS = "prioritize_spotify_canvas"
     private const val KEY_CANVAS_PROVIDER_ORDER = "canvas_provider_order"

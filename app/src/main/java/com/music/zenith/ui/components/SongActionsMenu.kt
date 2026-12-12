@@ -185,6 +185,14 @@ fun SongActionsMenu(
     /** The track's effective spatial-audio state, so the row offers the opposite. */
     spatialAudioOn: Boolean = false,
     /**
+     * Flips Spotify's Canvas for the playing track alone and saves the choice;
+     * the other animated-cover providers are unaffected. Null hides the row;
+     * only the player's menu offers it, and only where Spotify could answer.
+     */
+    onToggleSpotifyCanvas: (() -> Unit)? = null,
+    /** True when Spotify's Canvas is switched off for this track, so the row offers to turn it back on. */
+    spotifyCanvasOff: Boolean = false,
+    /**
      * True while a lookup for this track's album/artist ids is still in
      * flight, so it isn't yet known whether "Open album" and "Open artist"
      * belong on this menu at all. Only the player ever opens a menu before
@@ -233,7 +241,7 @@ fun SongActionsMenu(
         val shareAction = onShare?.takeIf { !isOffline }
         val hasMore = onRollbackToOriginal != null || onUpgradeQuality != null ||
             onToggleAudioVersion != null || showSleepTimer || onLyricsOffset != null || onEditTransition != null ||
-            onCopyLog != null || onToggleSpatialAudio != null || onRemoveFromCache != null ||
+            onCopyLog != null || onToggleSpatialAudio != null || onToggleSpotifyCanvas != null || onRemoveFromCache != null ||
             onRemoveFromHistory != null || (onUploadToWebDav != null && isOffline)
 
         // The second page opens with the way back.
@@ -440,7 +448,7 @@ fun SongActionsMenu(
 
         // The player's own: about the track playing right now rather than
         // about the song as a thing in a library.
-        if (showingMore && (showSleepTimer || onLyricsOffset != null || onEditTransition != null || onCopyLog != null || onToggleSpatialAudio != null)) {
+        if (showingMore && (showSleepTimer || onLyricsOffset != null || onEditTransition != null || onCopyLog != null || onToggleSpatialAudio != null || onToggleSpotifyCanvas != null)) {
             if (startsGroup()) IosMenuSeparator()
             if (showSleepTimer) {
                 ActionRow(
@@ -470,6 +478,21 @@ fun SongActionsMenu(
                     tint = if (spatialAudioOn) palette.accent else null,
                     description = stringResource(R.string.spatial_audio_this_song_only),
                     accent = if (spatialAudioOn) palette.accent else palette.onBackgroundVariant,
+                    onClick = it,
+                )
+            }
+            // Same shape as the row above: stays open, label flips in place,
+            // and the cover behind the player changes at once.
+            onToggleSpotifyCanvas?.let {
+                ActionRow(
+                    icon = SfIcons.Video,
+                    label = stringResource(R.string.song_spotify_canvas),
+                    value = stringResource(
+                        if (spotifyCanvasOff) R.string.song_spotify_canvas_state_off else R.string.song_spotify_canvas_state_on,
+                    ),
+                    tint = if (spotifyCanvasOff) null else palette.accent,
+                    description = stringResource(R.string.song_spotify_canvas_this_song_only),
+                    accent = if (spotifyCanvasOff) palette.onBackgroundVariant else palette.accent,
                     onClick = it,
                 )
             }

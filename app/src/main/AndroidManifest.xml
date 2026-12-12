@@ -469,6 +469,17 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
+        <!--
+          Covers of local files and downloads, for readers outside this app —
+          Android Auto above all, which cannot open the app's own cover scheme.
+          Exported on purpose; it only ever returns a downscaled picture. See
+          LocalArtProvider.
+        -->
+        <provider
+            android:name=".data.LocalArtProvider"
+            android:authorities="${applicationId}.localart"
+            android:exported="true" />
+
         <!-- Where the Cast framework asks how this app wants to cast. -->
         <meta-data
             android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"

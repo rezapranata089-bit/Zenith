@@ -395,6 +395,8 @@ import com.music.zenith.ui.theme.ZenithTheme
 import com.music.zenith.ui.theme.rememberArtworkPalette
 import com.music.zenith.data.canvas.AppleArtistArtRepository
 import com.music.zenith.data.canvas.keyColors
+import com.music.zenith.data.canvas.canvasKey
+import com.music.zenith.data.canvas.isLocalFile
 import com.music.zenith.ui.theme.SystemBarIcons
 import com.music.zenith.ui.utils.rememberIosOverscrollFactory
 import com.music.zenith.ui.performance.resolvePerformanceRefreshRate
@@ -5480,6 +5482,17 @@ private fun ZenithApp(
             val trackSpatialOverrides by AppSettings.spatialAudioByTrack.collectAsStateWithLifecycle()
             val spatialAudioGlobal by AppSettings.spatialAudio.collectAsStateWithLifecycle()
             val spatialAudioOn = trackSpatialOverrides[song.videoId] ?: spatialAudioGlobal
+            // The Spotify Canvas row: only on the player's own menu, and only
+            // where Spotify could answer — the feature on, a Spotify session
+            // set up, and not a local file kept off Canvas altogether.
+            val animatedCanvasOn by AppSettings.animatedCanvas.collectAsStateWithLifecycle()
+            val canvasForLocalFiles by AppSettings.canvasForLocalFiles.collectAsStateWithLifecycle()
+            val spotifyToken by AppSettings.spotifySpdcToken.collectAsStateWithLifecycle()
+            val spotifyCanvasDisabledSongs by AppSettings.spotifyCanvasDisabledSongs.collectAsStateWithLifecycle()
+            val songCanvasKey = song.canvasKey()
+            val spotifyCanvasOff = songCanvasKey in spotifyCanvasDisabledSongs
+            val canOfferSpotifyCanvas = fromPlayer && animatedCanvasOn && spotifyToken.isNotBlank() &&
+                (canvasForLocalFiles || !song.isLocalFile())
             SongActionsMenu(
                 song = song,
                 signedIn = signedIn,
@@ -5736,6 +5749,12 @@ private fun ZenithApp(
                     null
                 },
                 spatialAudioOn = spatialAudioOn,
+                onToggleSpotifyCanvas = if (canOfferSpotifyCanvas) {
+                    { AppSettings.setSpotifyCanvasDisabledForSong(songCanvasKey, !spotifyCanvasOff) }
+                } else {
+                    null
+                },
+                spotifyCanvasOff = spotifyCanvasOff,
             )
         }
         // ---- Now Playing ----
