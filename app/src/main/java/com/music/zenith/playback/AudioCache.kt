@@ -2646,6 +2646,13 @@ internal fun cachedContainerOf(magic: ByteArray): Pair<String, String>? {
             magic[2] == 0xDF.toByte() && magic[3] == 0xA3.toByte() -> "webm" to "audio/webm"
         ascii(4, 8) == "ftyp" -> "m4a" to "audio/mp4"
         ascii(0, 4) == "fLaC" -> "flac" to "audio/flac"
+        ascii(0, 4) == "OggS" -> "ogg" to "audio/ogg"
+        ascii(0, 3) == "ID3" -> "mp3" to "audio/mpeg"
+        ascii(0, 4) == "RIFF" && ascii(8, 12) == "WAVE" -> "wav" to "audio/wav"
+        magic[0] == 0xFF.toByte() && (magic[1].toInt() and 0xF6) == 0xF0 -> "aac" to "audio/aac"
+        magic[0] == 0xFF.toByte() && (magic[1].toInt() and 0xE0) == 0xE0 &&
+            (magic[1].toInt() and 0x06) != 0 -> "mp3" to "audio/mpeg"
+        magic[0] == 0x0B.toByte() && magic[1] == 0x77.toByte() -> "ec3" to "audio/eac3"
         else -> null
     }
 }
