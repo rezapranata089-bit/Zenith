@@ -6278,7 +6278,8 @@ private fun ZenithApp(
                 item = songActions?.takeIf { songMenuOrigin == null && !((menuFromPlayer || menuFromQueue) && playerRaised) },
                 anchor = songMenuAnchor,
                 onDismiss = { songActions = null },
-                backdrop = if (navGlass) pageBackdrop else null,
+                // Haze langsung seperti FrostedSortMenu, bukan still halaman yang didesaturasi.
+                backdrop = null,
                 hazeState = hazeState,
             ) { song ->
                 songMenuBody(song)
@@ -6289,9 +6290,8 @@ private fun ZenithApp(
                 item = searchSourceMenu,
                 anchor = searchSourceMenu?.anchor,
                 onDismiss = { searchSourceMenu?.onDismiss?.invoke() },
-                // Without liquid glass the page's haze does the frosting, as in
-                // the other non-glass panels; a recorded still would draw nothing.
-                backdrop = if (navGlass) pageBackdrop else null,
+                // Haze langsung seperti FrostedSortMenu, bukan still halaman yang didesaturasi.
+                backdrop = null,
                 hazeState = hazeState,
                 placement = IosMenuPlacement.AboveStart,
                 dimBackground = false,
