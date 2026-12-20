@@ -3057,9 +3057,8 @@ private fun CircleIconButton(
     val haptics = rememberHaptics()
     val glassOn = LocalLiquidGlassEnabled.current && isGlassSupported()
     val primary = MaterialTheme.colorScheme.primary
-    // Tint putih 0,10 di atas kaca; tombol aktif memakai warna utama 0,45.
+    // Tint putih 0,10 di atas kaca. Tombol aktif tidak diberi warna: hanya ikonnya yang jadi putih penuh.
     val fill = when {
-        active -> primary.copy(alpha = 0.45f)
         glassOn -> Color.White.copy(alpha = 0.10f)
         else -> Color.White.copy(alpha = LIGHT_FILL_ALPHA)
     }
@@ -3090,7 +3089,11 @@ private fun CircleIconButton(
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = tint?.takeIf { it.luminance() >= 0.03f } ?: MaterialTheme.colorScheme.onSurface,
+            tint = if (active) {
+                Color.White
+            } else {
+                tint?.takeIf { it.luminance() >= 0.03f } ?: MaterialTheme.colorScheme.onSurface
+            },
             modifier = Modifier.size(size * iconScale),
         )
     }
