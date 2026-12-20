@@ -775,6 +775,21 @@ private fun SharedTransitionScope.InlineBar(
     // Tab menyingkir ke sisi awalnya, Search ke sisi akhirnya.
     val startSign = if (LocalLayoutDirection.current == LayoutDirection.Rtl) 1f else -1f
 
+    // Lingkaran Search hasil pecahan (mode Search tidak terpisah) muncul menyusul:
+    // pil tab masih lebar di awal transisi, jadi lingkaran yang langsung penuh
+    // menimpa ujung pil dan terlihat menyembul keluar. Ia dimunculkan setelah pil
+    // mengecil, tumbuh dari tengah. Hanya berlaku saat masuk ke bentuk inline.
+    val splitReveal by animatedVisibilityScope.transition.animateFloat(
+        transitionSpec = {
+            androidx.compose.animation.core.tween(
+                durationMillis = 300,
+                delayMillis = 150,
+                easing = FastOutSlowInEasing,
+            )
+        },
+        label = "splitSearchReveal",
+    ) { state -> if (state == EnterExitState.Visible) 1f else 0f }
+
     // With an accessory the row spans the full width ([tab][accessory][standalone],
     // iOS 26 Apple Music style); without one, the cluster is packed and centered.
     Row(
@@ -849,6 +864,21 @@ private fun SharedTransitionScope.InlineBar(
                                         androidx.compose.animation.EnterExitState.Visible
                                 },
                             )
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .then(
+                        if (scope.standaloneTab == null) {
+                            Modifier.graphicsLayer {
+                                val entering = animatedVisibilityScope.transition.targetState ==
+                                    EnterExitState.Visible
+                                val reveal = if (entering) splitReveal else 1f
+                                val s = 0.6f + 0.4f * reveal
+                                alpha = reveal
+                                scaleX = s
+                                scaleY = s
+                            }
                         } else {
                             Modifier
                         },
