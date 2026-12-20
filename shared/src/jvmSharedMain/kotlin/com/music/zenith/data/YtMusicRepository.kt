@@ -50,8 +50,10 @@ object YtMusicRepository {
     // answer makes the eventual player switch use the exact rendition whose
     // bytes were warmed, without repeating a 10–30 second catalogue search.
     private val audioVersionCache = ConcurrentHashMap<String, Song>()
-    // Cache for video version lookups from audio tracks (null means no video found).
-    private val videoVersionCache = ConcurrentHashMap<String, Song?>()
+    // Cache for video version lookups from audio tracks. ConcurrentHashMap
+    // cannot hold null, so "no video found" lives in [noVideoVersion].
+    private val videoVersionCache = ConcurrentHashMap<String, Song>()
+    private val noVideoVersion: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     // (from, to) -> YouTube's own alignment between two versions, kept for
     // both directions so switching back lines up without asking again.
@@ -62,6 +64,9 @@ object YtMusicRepository {
     /** True bila pencarian versi audio untuk [videoId] sudah selesai dan memang tidak ada hasilnya. */
     fun hasNoAudioVersion(videoId: String): Boolean = audioVersionCache[videoId]?.videoId == videoId
     fun cachedVideoVersion(videoId: String): Song? = videoVersionCache[videoId]
+
+    /** True bila pencarian versi video untuk [videoId] sudah selesai penuh dan memang tidak ada hasilnya. */
+    fun hasNoVideoVersion(videoId: String): Boolean = videoId in noVideoVersion
 
     /** Kembali dari [audioId] ke video berarti ke [video], baris asal konversinya. */
     fun rememberVideoVersion(audioId: String, video: Song) {
@@ -630,26 +635,42 @@ object YtMusicRepository {
      */
     suspend fun resolveVideo(song: Song): Song? {
         if (song.isVideo) return null
+        if (song.videoId in noVideoVersion) return null
         videoVersionCache[song.videoId]?.let { return it }
         officialVersion(song, wantAudio = false)?.let { video ->
             videoVersionCache[song.videoId] = video
             return video
         }
         val target = TrackMatcher.targetOf(song)
+        var lookupFailed = false
         for (query in TrackMatcher.queries(target)) {
-            val candidates = search(query, SearchFilter.VIDEOS)
+            val searched = search(query, SearchFilter.VIDEOS)
+            if (searched.isFailure) {
+                lookupFailed = true
+                TrackLog.w("Zenith", "video switch: search failed for '$query': ${searched.exceptionOrNull()?.message}", about = song.videoId)
+            }
+            val candidates = searched
                 .getOrNull()
                 ?.filterIsInstance<SearchResult.Track>()
                 ?.map { it.song }
                 .orEmpty()
+            TrackLog.d("Zenith", "video switch: ${candidates.size} video candidates for '$query'", about = song.videoId)
             TrackMatcher.best(candidates, target)?.let { match ->
-                Log.d(TAG, "video switch: '${song.title}' -> '${match.title}' ($query)")
+                TrackLog.d("Zenith", "video switch: '${song.title}' -> '${match.title}' (${match.videoId}) via '$query'", about = song.videoId)
+                videoVersionCache[song.videoId] = match
+                return match
+            }
+            // Video timing includes intros/outros: exact title, same version
+            // markers and a shared artist are enough, duration only ranks.
+            TrackMatcher.bestOfficialAudioForVideo(candidates, target)?.let { match ->
+                TrackLog.d("Zenith", "video switch: accepted runtime drift '${song.title}' -> '${match.title}' (${match.videoId}) via '$query'", about = song.videoId)
                 videoVersionCache[song.videoId] = match
                 return match
             }
         }
-        Log.w(TAG, "video switch: no video match for '${song.title}' by '${song.artist}'")
-        videoVersionCache[song.videoId] = null
+        TrackLog.w("Zenith", "video switch: no video match for '${song.title}' by '${song.artist}' (searchFailed=$lookupFailed)", about = song.videoId)
+        // Jawaban "tidak ada" hanya disimpan bila semua pencarian berhasil dijalankan.
+        if (!lookupFailed) noVideoVersion += song.videoId
         return null
     }
 

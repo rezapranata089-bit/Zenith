@@ -166,6 +166,7 @@ object MusicVideoEngine {
     /** Shows [videoId]'s picture over [audioId]'s audio, which keeps playing untouched. Main thread. */
     fun showPictureOver(audioId: String, videoId: String) {
         if (audioId == videoId) return
+        TrackLog.d(TAG, "video: showing picture of $videoId over $audioId", about = audioId)
         noPicture -= videoId
         _companions.update { it + (audioId to videoId) }
         prefetchNext = true

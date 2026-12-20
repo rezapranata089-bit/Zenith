@@ -1865,12 +1865,17 @@ private fun ZenithApp(
         // A manual switch to the video version always shows the picture, even
         // with "Cover instead of video" on: that setting only covers videos
         // that start on their own.
-        val video = runCatching { YtMusicRepository.resolveVideo(song) }.getOrNull()
+        TrackLog.d("Player", "video picture requested for '${song.title}'", song.videoId)
+        val resolved = runCatching { YtMusicRepository.resolveVideo(song) }
+        resolved.exceptionOrNull()?.let { TrackLog.w("Player", "video resolve threw: $it", song.videoId) }
+        val video = resolved.getOrNull()
         val stillCurrent = c.currentMediaItem?.mediaId == song.videoId
         if (video == null || video.videoId == song.videoId) {
             TrackLog.w("Player", "video picture found no distinct video", song.videoId)
-            if (song.videoId !in missingVersions) missingVersions += song.videoId
-            if (stillCurrent) showQueueNotice(versionContext.getString(R.string.no_video_version))
+            // Gagal jaringan tidak boleh mengunci tombol sebagai "tidak ada video".
+            val confirmedMissing = YtMusicRepository.hasNoVideoVersion(song.videoId)
+            if (confirmedMissing && song.videoId !in missingVersions) missingVersions += song.videoId
+            if (stillCurrent && confirmedMissing) showQueueNotice(versionContext.getString(R.string.no_video_version))
             return
         }
         if (!stillCurrent) return
