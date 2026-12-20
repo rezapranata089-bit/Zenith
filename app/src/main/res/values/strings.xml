@@ -438,6 +438,7 @@
     <string name="clear_image_cache_warning">All stored album artwork will be deleted. It will be downloaded again when needed.</string>
     <string name="show_listen_together_tab">Show Listen Together tab</string>
     <string name="show_listen_together_tab_subtitle">Adds a Together tab to the navigation bar, right of Explore. Only one of the Radio and Together tabs can be on</string>
+    <string name="experimental">Experimental</string>
     <string name="show_radio_tab">Show Radio tab</string>
     <string name="show_radio_tab_subtitle">Adds a Radio tab to the navigation bar. Only one of the Radio and Together tabs can be on</string>
     <string name="search_tab_separate">Separate Search tab</string>

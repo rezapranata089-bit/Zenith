@@ -1593,6 +1593,7 @@
     <string name="clear_image_cache_warning">Semua sampul album yang tersimpan akan dihapus. Sampul akan diunduh lagi saat dibutuhkan.</string>
     <string name="show_listen_together_tab">Tampilkan tab Dengar bersama</string>
     <string name="show_listen_together_tab_subtitle">Menambahkan tab Bersama di bilah navigasi, di kanan Explore. Hanya satu dari tab Radio atau Bersama yang bisa aktif</string>
+    <string name="experimental">Eksperimental</string>
     <string name="show_radio_tab">Tampilkan tab Radio</string>
     <string name="show_radio_tab_subtitle">Menambahkan tab Radio di bilah navigasi. Hanya satu dari tab Radio atau Bersama yang bisa aktif</string>
     <string name="search_tab_separate">Pisahkan tab Search</string>
