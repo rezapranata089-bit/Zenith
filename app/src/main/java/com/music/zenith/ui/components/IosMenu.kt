@@ -219,7 +219,10 @@ fun Modifier.iosMenuPanel(
     }
     val clipped = surface.clip(IosMenuShape)
     val rimmed = if (glassRim) {
-        clipped.liquidGlassRim(RoundedCornerShape(30.dp).continuous())
+        clipped.liquidGlassRim(
+            RoundedCornerShape(30.dp).continuous(),
+            strength = if (colors.dark) POPUP_RIM_STRENGTH_DARK else 1f,
+        )
     } else {
         clipped
     }

@@ -426,7 +426,7 @@ private class BackdropPlayerFrost(private val backdrop: LayerBackdrop) : PlayerF
     @Composable
     override fun Modifier.frostRim(shape: Shape): Modifier =
         if (shape is androidx.compose.foundation.shape.CornerBasedShape) {
-            liquidGlassRim(shape, strength = com.music.zenith.ui.components.POPUP_RIM_STRENGTH)
+            liquidGlassRim(shape, strength = com.music.zenith.ui.components.popupRimStrength())
         } else {
             this
         }

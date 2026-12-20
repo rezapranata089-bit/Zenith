@@ -349,6 +349,17 @@ fun Modifier.liquidGlassRim(shape: CornerBasedShape, strength: Float = 1f): Modi
 const val POPUP_RIM_STRENGTH = 0.45f
 
 /**
+ * Kekuatan rim kartu popup menurut tema. Di tema gelap, kilau putih atas dan bawah
+ * jauh lebih mencolok di atas player yang redup, jadi dibuat jauh lebih tipis.
+ */
+@Composable
+fun popupRimStrength(): Float =
+    if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) POPUP_RIM_STRENGTH else POPUP_RIM_STRENGTH_DARK
+
+/** Kekuatan rim kartu popup dan menu di tema gelap. */
+const val POPUP_RIM_STRENGTH_DARK = 0.16f
+
+/**
  * Renders this composable as a liquid glass surface sampling [LocalAppBackdrop]:
  * vibrancy, blur and lens refraction, then a theme-adaptive surface tint (light
  * glass on light theme, dark on dark). Returns the receiver unchanged on devices
