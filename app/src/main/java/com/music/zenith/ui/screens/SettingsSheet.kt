@@ -2183,7 +2183,7 @@ fun SettingsScreen(
                     )
                 }
             }
-            val appleMusicBlurTitle = "Rockly Flow (Beta)"
+            val appleMusicBlurTitle = "Rockly Flow"
             row(appleMusicBlurTitle, "background", "player", "blur", "flow", "rockly", "beta") {
                 // Menyalakan lewat popup Beta; mematikan langsung.
                 val onRocklyToggle: (Boolean) -> Unit = { on ->
@@ -2198,6 +2198,7 @@ fun SettingsScreen(
                     icon = SfIcons.Gradient,
                     title = appleMusicBlurTitle,
                     subtitle = "Smooth, deep artwork blur backdrop behind player controls",
+                    badge = "Beta",
                     trailing = {
                         // Di-reset tiap popup ditutup tanpa menyalakan, supaya thumb balik ke off.
                         androidx.compose.runtime.key(rocklySwitchSync) {
