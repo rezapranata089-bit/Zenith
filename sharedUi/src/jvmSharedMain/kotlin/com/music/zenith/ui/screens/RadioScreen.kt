@@ -9,8 +9,10 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -73,8 +75,13 @@ import com.music.zenith.ui.components.shelfStagger
  * app's own shared components.
  */
 
-private val RadioHeroShape = RoundedCornerShape(24.dp)
+private val RadioGridShape = RoundedCornerShape(16.dp)
+private val RadioWideShape = RoundedCornerShape(20.dp)
 private val RadioTileShape = RoundedCornerShape(14.dp)
+
+/** Stations in the opening grid: three columns, two rows, like Apple's Radio tab. */
+private const val RADIO_GRID_COLUMNS = 3
+private const val RADIO_GRID_COUNT = 6
 
 private val RadioTones = listOf(
     Color(0xFFFF5A3C), Color(0xFFFF4F8B), Color(0xFF8F5BFF), Color(0xFF3D7BFF),
@@ -164,21 +171,21 @@ private fun LazyListScope.radioShelves(
     isPlaying: Boolean,
     onStationClick: (RadioStation) -> Unit,
 ) {
-    val hero = shelves.firstOrNull()?.stations?.firstOrNull()
-    if (hero == null) {
+    val first = shelves.firstOrNull()?.stations.orEmpty()
+    if (first.isEmpty()) {
         item(key = "radio-empty") { MessageState(stringResource(Res.string.radio_unavailable)) }
         return
     }
-    item(key = "radio-hero") {
-        val active = hero.id == playingStationId
-        RadioHeroCard(
-            station = hero,
-            playing = active && isPlaying,
-            onClick = { onStationClick(hero) },
+    item(key = "radio-grid") {
+        RadioGrid(
+            stations = first.take(RADIO_GRID_COUNT),
+            playingStationId = playingStationId,
+            isPlaying = isPlaying,
+            onStationClick = onStationClick,
         )
     }
     shelves.forEachIndexed { index, shelf ->
-        val stations = if (index == 0) shelf.stations.drop(1) else shelf.stations
+        val stations = if (index == 0) shelf.stations.drop(RADIO_GRID_COUNT) else shelf.stations
         if (stations.isEmpty()) return@forEachIndexed
         item(key = "radio-shelf:$index") {
             RadioShelfRow(
@@ -188,6 +195,7 @@ private fun LazyListScope.radioShelves(
                 playingStationId = playingStationId,
                 isPlaying = isPlaying,
                 onStationClick = onStationClick,
+                wide = index == 0,
             )
         }
     }
@@ -201,6 +209,7 @@ private fun RadioShelfRow(
     playingStationId: String?,
     isPlaying: Boolean,
     onStationClick: (RadioStation) -> Unit,
+    wide: Boolean = false,
 ) {
     val title = when (shelf.kind) {
         RadioShelfKind.TOP -> stringResource(Res.string.radio_top_stations)
@@ -210,84 +219,168 @@ private fun RadioShelfRow(
     val rowState = rememberShelfListState(rowKey)
     Column(Modifier.padding(bottom = 26.dp)) {
         SectionHeader(title)
-        ShelfRow(
-            contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            state = rowState,
-        ) {
-            itemsIndexed(stations, key = { _, station -> station.id }) { index, station ->
-                val active = station.id == playingStationId
-                RadioTile(
-                    station = station,
-                    active = active,
-                    playing = active && isPlaying,
-                    onClick = { onStationClick(station) },
-                    modifier = Modifier.shelfStagger(index),
-                )
+        BoxWithConstraints {
+            // The wide card leaves the next one peeking in, as "On Air Now" does.
+            val cardWidth = minOf(maxWidth * 0.84f, 340.dp)
+            ShelfRow(
+                contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+                horizontalArrangement = Arrangement.spacedBy(if (wide) 12.dp else 14.dp),
+                state = rowState,
+            ) {
+                itemsIndexed(stations, key = { _, station -> station.id }) { index, station ->
+                    val active = station.id == playingStationId
+                    if (wide) {
+                        RadioWideCard(
+                            station = station,
+                            active = active,
+                            playing = active && isPlaying,
+                            onClick = { onStationClick(station) },
+                            modifier = Modifier.shelfStagger(index).width(cardWidth),
+                        )
+                    } else {
+                        RadioTile(
+                            station = station,
+                            active = active,
+                            playing = active && isPlaying,
+                            onClick = { onStationClick(station) },
+                            modifier = Modifier.shelfStagger(index),
+                        )
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun RadioHeroCard(station: RadioStation, playing: Boolean, onClick: () -> Unit) {
-    val tone = remember(station.name) { radioTone(station.name) }
-    val deep = remember(tone) { lerp(tone, Color.Black, 0.6f) }
-    Box(
-        Modifier
-            .padding(start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 26.dp)
-            .fillMaxWidth()
-            .aspectRatio(1.1f)
-            .clip(RadioHeroShape)
-            .background(Brush.linearGradient(listOf(tone, deep)))
-            .instantPressClickable(shape = RadioHeroShape, onClick = onClick),
+private fun RadioGrid(
+    stations: List<RadioStation>,
+    playingStationId: String?,
+    isPlaying: Boolean,
+    onStationClick: (RadioStation) -> Unit,
+) {
+    Column(
+        Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 26.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // A soft glow behind the logo, the way Apple's featured cards light their top.
-        Box(
-            Modifier
-                .align(Alignment.TopCenter)
-                .offset(y = (-70).dp)
-                .size(320.dp)
-                .background(
-                    Brush.radialGradient(listOf(Color.White.copy(alpha = 0.32f), Color.Transparent)),
-                    CircleShape,
-                ),
-        )
-        LiveBadge(Modifier.align(Alignment.TopStart).padding(16.dp))
-        RadioLogo(station, 112.dp, Modifier.align(Alignment.Center).offset(y = (-26).dp))
-        Box(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .height(150.dp)
-                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f)))),
-        )
+        stations.chunked(RADIO_GRID_COLUMNS).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                row.forEach { station ->
+                    val active = station.id == playingStationId
+                    RadioGridCard(
+                        station = station,
+                        active = active,
+                        playing = active && isPlaying,
+                        onClick = { onStationClick(station) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                // A short last row keeps its cards the size of a full row's.
+                repeat(RADIO_GRID_COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RadioGridCard(
+    station: RadioStation,
+    active: Boolean,
+    playing: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val tone = remember(station.name) { radioTone(station.name) }
+    Box(
+        modifier
+            .aspectRatio(1f)
+            .clip(RadioGridShape)
+            .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), RadioGridShape)
+            .instantPressClickable(shape = RadioGridShape, onClick = onClick),
+    ) {
+        RadioCover(station, tone)
+        // A cover without a logo has no name on it, so the card says it.
+        if (station.artworkUrl == null) {
+            Text(
+                text = station.name,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = Color.White,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.align(Alignment.BottomStart).padding(8.dp),
+            )
+        }
+        if (active) {
+            PlayDisc(
+                playing = playing,
+                size = 28.dp,
+                tint = tone,
+                modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun RadioWideCard(
+    station: RadioStation,
+    active: Boolean,
+    playing: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val tone = remember(station.name) { radioTone(station.name) }
+    Box(
+        modifier
+            .aspectRatio(1f)
+            .clip(RadioWideShape)
+            .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), RadioWideShape)
+            .instantPressClickable(shape = RadioWideShape, onClick = onClick),
+    ) {
+        RadioCover(station, tone)
+        LiveBadge(Modifier.align(Alignment.TopStart).padding(12.dp), compact = true)
         Row(
             Modifier
                 .align(Alignment.BottomStart)
                 .fillMaxWidth()
-                .padding(start = 18.dp, end = 14.dp, bottom = 16.dp),
+                .background(Color(0xFF3A3A3C).copy(alpha = 0.82f))
+                .padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    text = station.name,
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = stationSubtitle(station),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.75f),
+                    text = stringResource(Res.string.radio_live) +
+                        station.genre.takeIf { it.isNotBlank() }
+                            ?.let { " · " + it.replaceFirstChar { c -> c.uppercase() } }
+                            .orEmpty(),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Color.White.copy(alpha = 0.7f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                Text(
+                    text = station.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (station.country.isNotBlank()) {
+                    Text(
+                        text = station.country,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White.copy(alpha = 0.7f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
-            Spacer(Modifier.width(12.dp))
-            PlayDisc(playing = playing, size = 46.dp, tint = tone)
+            if (active) {
+                Spacer(Modifier.width(10.dp))
+                PlayDisc(playing = playing, size = 34.dp, tint = tone)
+            }
         }
     }
 }
@@ -311,7 +404,7 @@ private fun RadioTile(
                 .background(Brush.linearGradient(listOf(tone, deep)))
                 .instantPressClickable(shape = RadioTileShape, onClick = onClick),
         ) {
-            RadioLogo(station, 68.dp, Modifier.align(Alignment.Center))
+            RadioCover(station, tone)
             LiveBadge(Modifier.align(Alignment.TopStart).padding(8.dp), compact = true)
             if (active) {
                 PlayDisc(
@@ -342,27 +435,29 @@ private fun RadioTile(
 }
 
 @Composable
-private fun RadioLogo(station: RadioStation, size: Dp, modifier: Modifier = Modifier) {
-    Box(
-        modifier
-            .size(size)
-            .clip(RoundedCornerShape(size * 0.22f))
-            .background(Color.White.copy(alpha = 0.94f)),
-        contentAlignment = Alignment.Center,
-    ) {
+private fun RadioCover(station: RadioStation, tone: Color, modifier: Modifier = Modifier) {
+    // The cover fills the whole card. A pale ground sits behind logos with
+    // transparent corners; a station with no logo gets its tone and an initial.
+    val backdrop = if (station.artworkUrl != null) {
+        Brush.linearGradient(listOf(Color(0xFFF2F2F4), Color(0xFFE4E4E8)))
+    } else {
+        Brush.linearGradient(listOf(tone, lerp(tone, Color.Black, 0.55f)))
+    }
+    Box(modifier.fillMaxSize().background(backdrop)) {
         if (station.artworkUrl != null) {
             AsyncImage(
                 model = station.artworkUrl,
                 contentDescription = null,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxSize().padding(size * 0.12f),
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
             )
         } else {
             Text(
                 text = station.name.take(1).uppercase(),
-                fontSize = (size.value * 0.42f).sp,
+                fontSize = 44.sp,
                 fontWeight = FontWeight.Black,
-                color = radioTone(station.name),
+                color = Color.White.copy(alpha = 0.92f),
+                modifier = Modifier.align(Alignment.Center),
             )
         }
     }
