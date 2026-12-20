@@ -1,5 +1,6 @@
 package com.music.zenith.ui.screens
 
+import com.music.zenith.data.model.HOME_SLOT_MADE_FOR_YOU
 import com.music.zenith.data.model.HOME_SLOT_MOODS
 import com.music.zenith.data.model.HOME_SLOT_TOP_PICKS
 import com.music.zenith.data.model.HomeLayout
@@ -569,6 +570,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeLayoutSkeleton(
                 recentlyPlayedSkeleton()
                 shown++
             }
+            key == HOME_SLOT_MADE_FOR_YOU -> Unit
             key == HOME_SLOT_MOODS -> if (withMoods) {
                 item(key = "skeleton:slot:$key") { ShelfSkeleton(index = position) }
                 shown++
@@ -869,8 +871,10 @@ fun homeDefaultSlotKeys(
         ordered.forEachIndexed { index, shelf ->
             if (withMoods && index == moodAt) add(HOME_SLOT_MOODS)
             add(homeShelfKey(shelf.title))
+            if (homeShelfKey(shelf.title) == "shelf:listen-again") add(HOME_SLOT_MADE_FOR_YOU)
         }
         if (withMoods && moodAt >= ordered.size) add(HOME_SLOT_MOODS)
+        add(HOME_SLOT_MADE_FOR_YOU)
     }.distinct()
 }
 
@@ -1031,6 +1035,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.itemsIndexedShelves(
         val entries = buildList<Pair<String, HomeShelf?>> {
             if (topPicksItem != null || topPicksPending) add(HOME_SLOT_TOP_PICKS to null)
             if (onMoodClick != null) add(HOME_SLOT_MOODS to null)
+            if (madeForYouItem != null) add(HOME_SLOT_MADE_FOR_YOU to null)
             ordered.forEach { add(homeShelfKey(it.title) to it) }
         }
         var shelfIndex = 0
@@ -1038,8 +1043,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.itemsIndexedShelves(
             when {
                 shelf != null -> {
                     shelfItem(shelfIndex++, shelf)
-                    if (isListenAgainShelf(shelf)) addMadeForYou()
                 }
+                key == HOME_SLOT_MADE_FOR_YOU -> addMadeForYou()
                 key == HOME_SLOT_TOP_PICKS -> if (topPicksItem != null) {
                     item(key = "top-picks") { topPicksItem() }
                 } else {
@@ -1050,7 +1055,6 @@ private fun androidx.compose.foundation.lazy.LazyListScope.itemsIndexedShelves(
                 }
             }
         }
-        addMadeForYou()
         return
     }
 

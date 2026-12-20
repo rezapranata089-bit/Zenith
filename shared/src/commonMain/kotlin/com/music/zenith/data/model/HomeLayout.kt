@@ -6,6 +6,9 @@ const val HOME_SLOT_TOP_PICKS = "slot:top-picks"
 /** Key of the Find Your Mood slot on Home. */
 const val HOME_SLOT_MOODS = "slot:moods"
 
+/** Key of the Playlists Made for You slot on Home. */
+const val HOME_SLOT_MADE_FOR_YOU = "slot:made-for-you"
+
 /** Keys of the fixed rows of the Library tab. Shelves use [homeShelfKey]. */
 const val LIBRARY_SLOT_PINNED = "slot:library-pinned"
 const val LIBRARY_SLOT_LINKS = "slot:library-links"
@@ -67,6 +70,7 @@ data class HomeLayout(val slots: List<HomeSlot> = emptyList()) {
                 HomeSlot("shelf:quick-picks"),
                 HomeSlot("shelf:cover dan remix"),
                 HomeSlot("shelf:listen-again"),
+                HomeSlot(HOME_SLOT_MADE_FOR_YOU),
                 HomeSlot("shelf:my speed dial", hidden = true),
             ),
         )
