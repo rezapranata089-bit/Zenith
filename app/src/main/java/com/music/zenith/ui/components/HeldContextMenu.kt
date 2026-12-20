@@ -228,6 +228,9 @@ fun <T : Any> HeldContextMenu(
                     .then(if (reduceMotion) Modifier else Modifier.shadow(20.dp, cardShape, clip = false))
                     .pointerInput(Unit) {}
                     .clip(cardShape)
+                    // Dasar hampir solid: tanpa ini item asli di halaman (cover, garis
+                    // pemisah) tembus dari balik plate yang hanya 50% buram.
+                    .background(MaterialTheme.colorScheme.background.copy(alpha = 0.97f))
                     .background(plate)
                     .border(0.5.dp, hairline, cardShape)
                     .then(
@@ -246,7 +249,7 @@ fun <T : Any> HeldContextMenu(
                     )
                     .padding(platePadding),
             ) {
-                heldItem.image?.takeIf { false }?.let { image ->
+                heldItem.image?.let { image ->
                     Image(
                         bitmap = image,
                         contentDescription = null,
