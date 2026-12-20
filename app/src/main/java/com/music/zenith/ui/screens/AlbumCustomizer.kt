@@ -1187,6 +1187,7 @@ internal fun AlbumCustomizerHost(browseId: String, title: String = "") {
     }
     BackHandler { AlbumCustomizer.cancel(context) }
     var tab by remember { mutableIntStateOf(0) }
+    var showFile by remember { mutableStateOf(false) }
     var hidden by remember { mutableStateOf(false) }
     val panel: @Composable () -> Unit = {
         Box(Modifier.fillMaxSize().zIndex(1f), contentAlignment = Alignment.BottomEnd) {
@@ -1244,23 +1245,36 @@ internal fun AlbumCustomizerHost(browseId: String, title: String = "") {
                 .padding(horizontal = 16.dp, vertical = 10.dp),
         ) {
             if (jellyEnabled) JellyHandle(jelly)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp, bottom = 6.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.08f))
+                    .padding(3.dp),
+            ) {
                 listOf("Logo", "Icon color", "Page color", "Canvas").forEachIndexed { index, label ->
-                    Text(
-                        text = label,
-                        color = Color.White,
-                        fontSize = 13.sp,
-                        modifier = Modifier
+                    Box(
+                        Modifier
+                            .weight(1f)
                             .clip(CircleShape)
-                            .background(Color.White.copy(alpha = if (tab == index) 0.24f else 0.08f))
-                            .border(
-                                1.dp,
-                                Color.White.copy(alpha = if (tab == index) 0.35f else 0.14f),
-                                CircleShape,
-                            )
+                            .background(Color.White.copy(alpha = if (tab == index) 0.24f else 0f))
                             .clickable { tab = index }
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
-                    )
+                            .padding(vertical = 8.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = label,
+                            color = Color.White,
+                            fontSize = 12.5.sp,
+                            maxLines = 1,
+                            fontWeight = if (tab == index) {
+                                androidx.compose.ui.text.font.FontWeight.Medium
+                            } else {
+                                androidx.compose.ui.text.font.FontWeight.Normal
+                            },
+                        )
+                    }
                 }
             }
             when (tab) {
@@ -1333,7 +1347,7 @@ internal fun AlbumCustomizerHost(browseId: String, title: String = "") {
                 }
                 else -> ColorEditor(d.pageColor) { AlbumCustomizer.draft = AlbumCustomizer.draft.copy(pageColor = it) }
             }
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+            if (showFile) Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                 PanelPill(
                     onClick = { importer.launch(arrayOf("*/*")) },
                 ) { Text("Import") }
@@ -1355,15 +1369,35 @@ internal fun AlbumCustomizerHost(browseId: String, title: String = "") {
                     },
                 ) { Text("Share") }
             }
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PanelPill(onClick = { AlbumCustomizer.draft = AlbumCustom() }) { Text("Reset") }
-                    PanelPill(onClick = { hidden = true }) { Text("Hide") }
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp)
+                    .height(0.5.dp)
+                    .background(Color.White.copy(alpha = 0.14f)),
+            )
+            Row(
+                Modifier.fillMaxWidth().padding(top = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                PanelPill(onClick = { AlbumCustomizer.draft = AlbumCustom() }, subtle = true) { Text("Reset") }
+                PanelPill(onClick = { hidden = true }, subtle = true) { Text("Hide") }
+                PanelPill(onClick = { showFile = !showFile }, subtle = true) {
+                    Text(if (showFile) "File ▴" else "File ▾")
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PanelPill(onClick = { AlbumCustomizer.cancel(context) }) { Text("Cancel") }
-                    PanelPill(onClick = { AlbumCustomizer.save(context) }, primary = true) { Text("Save") }
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                PanelPill(onClick = { AlbumCustomizer.cancel(context) }, modifier = Modifier.weight(1f)) {
+                    Text("Cancel")
                 }
+                PanelPill(
+                    onClick = { AlbumCustomizer.save(context) },
+                    modifier = Modifier.weight(1f),
+                    primary = true,
+                ) { Text("Save") }
             }
         }
         }
@@ -1385,27 +1419,50 @@ private fun panelButtonColors() = androidx.compose.material3.ButtonDefaults.text
     contentColor = Color.White,
 )
 
-/** Pill button for the panel: tinted fill and hairline ring so it reads as tappable, not as plain text. */
+/**
+ * Pill button for the panel. Default has a tinted fill and hairline ring; [subtle] is a smaller,
+ * quieter chip for secondary actions; [primary] is the solid white call to action.
+ */
 @Composable
 private fun PanelPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     primary: Boolean = false,
+    subtle: Boolean = false,
     content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
 ) {
-    androidx.compose.material3.Button(
-        onClick = onClick,
-        modifier = modifier,
-        shape = CircleShape,
-        elevation = null,
-        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-            containerColor = if (primary) Color.White else Color.White.copy(alpha = 0.16f),
-            contentColor = if (primary) Color(0xFF1C1C1E) else Color.White,
-        ),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = if (primary) 0f else 0.22f)),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-        content = content,
-    )
+    val fill = when {
+        primary -> Color.White
+        subtle -> Color.White.copy(alpha = 0.08f)
+        else -> Color.White.copy(alpha = 0.16f)
+    }
+    val ink = if (primary) Color(0xFF1C1C1E) else Color.White
+    Row(
+        modifier = modifier
+            .heightIn(min = if (subtle) 32.dp else 38.dp)
+            .clip(CircleShape)
+            .background(fill)
+            .then(
+                if (primary || subtle) Modifier else Modifier.border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape),
+            )
+            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+            .padding(horizontal = if (subtle) 12.dp else 16.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.material3.LocalContentColor provides ink,
+        ) {
+            androidx.compose.material3.ProvideTextStyle(
+                androidx.compose.ui.text.TextStyle(
+                    fontSize = if (subtle) 12.5.sp else 14.sp,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+                ),
+            ) {
+                content()
+            }
+        }
+    }
 }
 
 @Composable
