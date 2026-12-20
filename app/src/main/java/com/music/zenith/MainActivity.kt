@@ -1574,6 +1574,8 @@ private fun ZenithApp(
     val exploreListState = rememberLazyListState()
     val moodGenreListState = rememberLazyListState()
     val libraryListState = rememberLazyListState()
+    val radioListState = rememberLazyListState()
+    val radioPull = rememberElasticRefreshState()
     val historyListState = rememberLazyListState()
     val libraryShowAllGridState = rememberLazyGridState()
     val moodsGridState = rememberLazyGridState()
@@ -1585,6 +1587,7 @@ private fun ZenithApp(
     val currentListState = when (selectedTab) {
         TAB_HOME -> homeListState
         TAB_EXPLORE -> exploreListState
+        TAB_RADIO -> radioListState
         TAB_LIBRARY -> libraryListState
         else -> if (selectedMoodGenre == null) searchListState else moodGenreListState
     }
@@ -1723,10 +1726,12 @@ private fun ZenithApp(
     val queueLabel = stringResource(R.string.queue)
     val sharedLinkLabel = stringResource(R.string.shared_link)
     val openedFileLabel = stringResource(R.string.opened_file)
-    val tabs = remember(homeLabel, exploreLabel, libraryLabel, searchLabel) {
+    val radioLabel = stringResource(R.string.radio)
+    val tabs = remember(homeLabel, exploreLabel, radioLabel, libraryLabel, searchLabel) {
         listOf(
             BottomTab(homeLabel, ZenithIcons.Home),
             BottomTab(exploreLabel, ZenithIcons.TabExplore),
+            BottomTab(radioLabel, com.music.zenith.ui.icons.SfIcons.Radio),
             BottomTab(libraryLabel, ZenithIcons.TabLibrary),
             BottomTab(searchLabel, ZenithIcons.TabSearch),
         )
@@ -1750,6 +1755,34 @@ private fun ZenithApp(
     }
 
     val scope = rememberCoroutineScope()
+
+    // Radio tab: live stations, fetched the first time the tab opens.
+    var radioState by remember {
+        mutableStateOf<com.music.zenith.data.model.UiState<List<com.music.zenith.data.model.RadioShelf>>>(
+            com.music.zenith.data.model.UiState.Loading,
+        )
+    }
+    var radioRefreshing by remember { mutableStateOf(false) }
+    val loadRadio: () -> Unit = {
+        if (!radioRefreshing) {
+            radioRefreshing = true
+            scope.launch {
+                val shelves = runCatching { com.music.zenith.data.radio.RadioBrowser.loadShelves() }
+                    .getOrDefault(emptyList())
+                if (shelves.isNotEmpty()) {
+                    radioState = com.music.zenith.data.model.UiState.Success(shelves)
+                } else if (radioState !is com.music.zenith.data.model.UiState.Success) {
+                    radioState = com.music.zenith.data.model.UiState.Error(
+                        context.getString(R.string.radio_unavailable),
+                    )
+                }
+                radioRefreshing = false
+            }
+        }
+    }
+    LaunchedEffect(selectedTab) {
+        if (selectedTab == TAB_RADIO && radioState !is com.music.zenith.data.model.UiState.Success) loadRadio()
+    }
 
     // Copies tracks to the WebDAV server, leaving the local files alone.
     // A clash suspends the batch on WebDavUploads.conflict until the dialog
@@ -2023,6 +2056,22 @@ private fun ZenithApp(
             )
             c.playSongs(oneOffQueue, 0)
             // Start radio in the mini-player; the user opens the full view by tapping it.
+        }
+    }
+
+    /** Plays a live station from the Radio tab; tapping the one already loaded toggles it. */
+    val playStation: (com.music.zenith.data.model.RadioStation) -> Unit = { station ->
+        playRequestGeneration++
+        activeRadioSeed = null
+        scope.launch {
+            if (refusedByHost()) return@launch
+            val c = controller ?: return@launch
+            val song = com.music.zenith.data.radio.RadioBrowser.songFor(station)
+            if (c.currentMediaItem?.mediaId == song.videoId) {
+                if (c.isPlaying) c.pause() else c.play()
+            } else {
+                c.playSongs(listOf(song), 0)
+            }
         }
     }
 
@@ -4074,6 +4123,21 @@ private fun ZenithApp(
                                 onRefresh = { viewModel.refresh(MainViewModel.Feed.EXPLORE) },
                                 pullState = explorePull,
                                 contentPadding = listPadding,
+                            )
+                            TAB_RADIO -> com.music.zenith.ui.screens.RadioScreen(
+                                state = radioState,
+                                listState = radioListState,
+                                onRetry = loadRadio,
+                                refreshing = radioRefreshing &&
+                                    radioState is com.music.zenith.data.model.UiState.Success,
+                                onRefresh = loadRadio,
+                                pullState = radioPull,
+                                contentPadding = listPadding,
+                                onStationClick = playStation,
+                                playingStationId = player.song?.videoId
+                                    ?.takeIf { it.startsWith(com.music.zenith.data.radio.RadioBrowser.ID_PREFIX) }
+                                    ?.removePrefix(com.music.zenith.data.radio.RadioBrowser.ID_PREFIX),
+                                isPlaying = player.isPlaying,
                             )
                             TAB_SEARCH -> selectedMoodGenre?.let { category ->
                                 MoodGenrePlaylistsScreen(
@@ -7927,5 +7991,6 @@ private const val SNAPSHOT_RELEASE_DELAY_MS = 400L
 
 private const val TAB_HOME = 0
 private const val TAB_EXPLORE = 1
-private const val TAB_LIBRARY = 2
-private const val TAB_SEARCH = 3
+private const val TAB_RADIO = 2
+private const val TAB_LIBRARY = 3
+private const val TAB_SEARCH = 4

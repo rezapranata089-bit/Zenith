@@ -166,6 +166,12 @@
     <string name="pull_release">Lepas untuk memuat ulang</string>
     <string name="pull_refreshing">Memuat ulang…</string>
     <string name="explore">Baru</string>
+    <string name="radio">Radio</string>
+    <string name="radio_live">LIVE</string>
+    <string name="radio_top_stations">Stasiun Teratas</string>
+    <string name="radio_local_stations">Stasiun di Dekat Anda</string>
+    <string name="radio_genre_stations">Stasiun %1$s</string>
+    <string name="radio_unavailable">Tidak dapat memuat stasiun radio</string>
     <string name="library">Pustaka</string>
     <string name="library_sign_in_description">Masuk ke akun Google Anda untuk melihat lagu yang disukai, playlist, dan riwayat YouTube Music Anda.</string>
     <string name="new_playlist">Playlist baru</string>

@@ -23,6 +23,8 @@
     <string name="home">홈</string>
     <string name="play">재생</string>
     <string name="explore">신규</string>
+    <string name="radio">라디오</string>
+    <string name="radio_unavailable">라디오 방송국을 불러올 수 없어요</string>
     <string name="listen_now">지금 듣기</string>
     <string name="downloads">다운로드</string>
     <string name="downloaded_songs">다운로드한 곡</string>

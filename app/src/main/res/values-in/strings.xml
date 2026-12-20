@@ -23,6 +23,8 @@
     <string name="home">Beranda</string>
     <string name="play">Putar</string>
     <string name="explore">Baru</string>
+    <string name="radio">Radio</string>
+    <string name="radio_unavailable">Tidak dapat memuat stasiun radio</string>
     <string name="listen_now">Dengarkan Sekarang</string>
     <string name="downloads">Unduhan</string>
     <string name="downloaded_songs">Lagu yang diunduh</string>

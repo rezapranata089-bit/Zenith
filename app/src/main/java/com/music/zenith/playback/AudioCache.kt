@@ -1290,17 +1290,25 @@ object AudioCache {
     fun playbackFactory(upstream: DataSource.Factory): DataSource.Factory = DataSource.Factory {
         val cacheDs = cacheFactory(upstream).createDataSource()
         val upstreamDs = upstream.createDataSource()
+        // A live radio station is one endless response: no cache entry, and no
+        // chunked Range reads, which would restart the stream at every chunk.
+        val liveDs = androidx.media3.datasource.okhttp.OkHttpDataSource
+            .Factory(com.music.zenith.data.Http.client)
+            .createDataSource()
         object : DataSource {
             private var activeDs: DataSource = cacheDs
 
             override fun addTransferListener(transferListener: androidx.media3.datasource.TransferListener) {
                 cacheDs.addTransferListener(transferListener)
                 upstreamDs.addTransferListener(transferListener)
+                liveDs.addTransferListener(transferListener)
             }
 
             override fun open(dataSpec: DataSpec): Long {
                 val scheme = dataSpec.uri.scheme
-                activeDs = if (scheme == "file" || scheme == "content") {
+                activeDs = if (dataSpec.uri.fragment == com.music.zenith.data.radio.RadioBrowser.LIVE_FRAGMENT) {
+                    liveDs
+                } else if (scheme == "file" || scheme == "content") {
                     upstreamDs
                 } else {
                     dropStrandedForeignEntry(dataSpec.uri)
