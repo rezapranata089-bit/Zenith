@@ -6790,6 +6790,7 @@ fun NowPlayingScreen(
                                                 null
                                             },
                                             badgeWidth = com.music.zenith.ui.components.explicitBadgeSide(),
+                                            badgeLeading = queueOpen,
                                             onOverflowChange = { titleOverflowing = it },
                                             modifier = Modifier.opensPage(shown.albumId, onOpenAlbum),
                                         )

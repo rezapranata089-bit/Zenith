@@ -1102,6 +1102,7 @@ private fun InlineQueueRowBody(
                 song = song,
                 style = MaterialTheme.typography.titleMedium,
                 color = if (isCurrent) Color.White else Color.White.copy(alpha = 0.92f),
+                badgeFirst = true,
             )
             Text(
                 text = song.artist,

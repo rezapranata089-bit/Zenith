@@ -1654,6 +1654,8 @@ internal fun MarqueeText(
     badge: (@Composable () -> Unit)? = null,
     /** The [badge]'s width, needed up front to tell whether title and badge together overflow. */
     badgeWidth: Dp = 0.dp,
+    /** Badge di depan setiap salinan judul, bukan di belakangnya. */
+    badgeLeading: Boolean = false,
     onOverflowChange: (Boolean) -> Unit = {},
     // Room the parent has given this line to its left, out to the screen's edge:
     // the line rests this far in, and crawls and fades out across it.
@@ -1718,15 +1720,23 @@ internal fun MarqueeText(
                     .offset { IntOffset(offsetX.value.roundToInt(), 0) },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                if (badge != null && badgeLeading) {
+                    badge()
+                    Spacer(Modifier.width(6.dp))
+                }
                 MarqueeLine(text = text, style = style, color = color)
-                if (badge != null) {
+                if (badge != null && !badgeLeading) {
                     Spacer(Modifier.width(6.dp))
                     badge()
                 }
                 if (crawls) {
                     Spacer(Modifier.width(MARQUEE_GAP))
+                    if (badge != null && badgeLeading) {
+                        badge()
+                        Spacer(Modifier.width(6.dp))
+                    }
                     MarqueeLine(text = text, style = style, color = color)
-                    if (badge != null) {
+                    if (badge != null && !badgeLeading) {
                         Spacer(Modifier.width(6.dp))
                         badge()
                     }

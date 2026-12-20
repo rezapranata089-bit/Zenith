@@ -75,8 +75,14 @@ fun ExplicitSongTitle(
     modifier: Modifier = Modifier,
     badgeColor: Color = color,
     fadeOverflow: Boolean = false,
+    /** Badge di kiri judul (halaman queue) alih-alih di kanan. */
+    badgeFirst: Boolean = false,
 ) {
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        if (badgeFirst && song.isExplicit == true) {
+            ExplicitBadge(badgeColor)
+            Spacer(Modifier.width(6.dp))
+        }
         if (fadeOverflow) {
             FadingLine(text = song.title, style = style, color = color, modifier = Modifier.weight(1f, fill = false))
         } else {
@@ -89,7 +95,7 @@ fun ExplicitSongTitle(
                 modifier = Modifier.weight(1f, fill = false),
             )
         }
-        if (song.isExplicit == true) {
+        if (!badgeFirst && song.isExplicit == true) {
             Spacer(Modifier.width(6.dp))
             ExplicitBadge(badgeColor)
         }
