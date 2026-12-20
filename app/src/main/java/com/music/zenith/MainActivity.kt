@@ -3407,10 +3407,20 @@ private fun ZenithApp(
                             // A release page brings its own colour: let it come in over
                             // the cover's flight instead of snapping, while the page it
                             // replaces clears a little faster so the two don't ghost.
-                            fadeIn(tween(620, easing = androidx.compose.animation.core.LinearOutSlowInEasing)) togetherWith
-                                fadeOut(tween(340))
+                            // Fade through: the old page clears first and the release
+                            // fades in right after, so its content never shows on top
+                            // of the page it replaces before its own colour has arrived.
+                            fadeIn(
+                                tween(
+                                    560,
+                                    delayMillis = 90,
+                                    easing = androidx.compose.animation.core.LinearOutSlowInEasing,
+                                ),
+                            ) togetherWith fadeOut(tween(110))
                         } else {
-                            fadeIn(tween(180)) togetherWith fadeOut(tween(180))
+                            // Pages here paint no background of their own, so a plain
+                            // crossfade shows both at once. Out first, then in.
+                            fadeIn(tween(170, delayMillis = 90)) togetherWith fadeOut(tween(90))
                         }
                     },
                     modifier = Modifier
