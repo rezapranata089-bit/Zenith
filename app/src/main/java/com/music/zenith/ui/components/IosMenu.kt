@@ -173,17 +173,20 @@ fun Modifier.iosMenuPanel(
     darkNeutral: Boolean = false,
 ): Modifier {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    // Backdrop kaca hanya direkam saat Liquid Glass aktif. Saat mati, popup memakai
+    // frost datar ala navbar non-glass (Haze + hairline), bukan kaca refraksi.
+    val glassOn = LocalLiquidGlassEnabled.current && isGlassSupported()
     val blurs = translucent && !reduceDynamicBlur
     // A page snapshot draws nothing until its still has landed, which on a
     // busy page can take longer than the menu waits. Over it the slab alone
     // is 20% see-through and the page shows crisp through it, so the page's
     // live haze (or the opaque slab) stands in until the still is in.
     val stillMissing = backdrop is SnapshotBackdrop && !backdrop.hasStill
-    val backdropFrost = blurs && backdrop != null && isGlassSupported() && !stillMissing
+    val backdropFrost = glassOn && blurs && backdrop != null && !stillMissing
     val hazeFrost = blurs && !backdropFrost && hazeState != null
     // Tint netral: pelat abu terang semi-transparan di atas frost yang saturasinya
     // diturunkan. Tanpa frost (blur dikurangi / still belum ada) slab tetap charcoal.
-    val grayTint = neutralTint && fillOverride == null && (backdropFrost || hazeFrost)
+    val grayTint = glassOn && neutralTint && fillOverride == null && (backdropFrost || hazeFrost)
     val frostFill = if (grayTint) {
         if (darkNeutral) NeutralDarkGlassFill else NeutralGlassFill
     } else {
@@ -191,7 +194,7 @@ fun Modifier.iosMenuPanel(
     }
     val fill = fillOverride ?: if (backdropFrost || hazeFrost) {
         frostFill.copy(
-            alpha = frostAlpha ?: if (grayTint) {
+            alpha = if (!glassOn) FLAT_MENU_FROST_ALPHA else frostAlpha ?: if (grayTint) {
                 if (darkNeutral) 0.55f else 0.50f
             } else if (colors.dark) {
                 0.80f
@@ -218,7 +221,7 @@ fun Modifier.iosMenuPanel(
         shadowed.clip(IosMenuShape).background(fill)
     }
     val clipped = surface.clip(IosMenuShape)
-    val rimmed = if (glassRim) {
+    val rimmed = if (glassRim && glassOn) {
         clipped.liquidGlassRim(
             RoundedCornerShape(30.dp).continuous(),
             strength = if (colors.dark) POPUP_RIM_STRENGTH_DARK else 1f,
@@ -226,7 +229,7 @@ fun Modifier.iosMenuPanel(
     } else {
         clipped
     }
-    return rimmed.border(0.5.dp, rimOverride ?: colors.rim, IosMenuShape)
+    return rimmed.border(0.5.dp, rimOverride ?: if (glassOn) colors.rim else navEdgeColor(), IosMenuShape)
 }
 
 /** The shadow the menu panel casts. */
@@ -325,6 +328,9 @@ fun Modifier.refractiveMenuGlass(
 
 /** The longest a menu waits for its frost's still before growing without it. */
 private const val STILL_WAIT_MS = 150L
+
+/** Pekat slab menu di atas frost Haze saat Liquid Glass mati, supaya isi halaman tidak tembus tajam. */
+private const val FLAT_MENU_FROST_ALPHA = 0.90f
 
 /** Where [IosMenuPopover] settles relative to the button that opened it. */
 enum class IosMenuPlacement {
@@ -664,6 +670,7 @@ private fun <T : Any> IosMenuPopoverImpl(
     }
 
     val context = LocalContext.current
+    val glassOn = LocalLiquidGlassEnabled.current && isGlassSupported()
     val appReduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val systemAnimationsOff = remember(context) {
         runCatching {
@@ -692,7 +699,7 @@ private fun <T : Any> IosMenuPopoverImpl(
                 withFrameNanos { }
                 withFrameNanos { }
                 (backdrop as? SnapshotBackdrop)?.takeIf {
-                    isGlassSupported() && !AppSettings.reduceDynamicBlur.value
+                    glassOn && !AppSettings.reduceDynamicBlur.value
                 }?.let { still ->
                     withTimeoutOrNull(STILL_WAIT_MS) { snapshotFlow { still.hasStill }.first { it } }
                 }

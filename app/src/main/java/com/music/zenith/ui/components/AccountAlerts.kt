@@ -3,6 +3,7 @@ package com.music.zenith.ui.components
 import com.music.zenith.R
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -936,6 +937,15 @@ internal fun AlertScaffold(
     }
 }
 
+/** Tepi kartu alert: rim kaca saat Liquid Glass aktif, hairline navbar saat mati. */
+@Composable
+internal fun Modifier.alertRim(shape: RoundedCornerShape): Modifier =
+    if (LocalLiquidGlassEnabled.current && isGlassSupported()) {
+        liquidGlassRim(shape)
+    } else {
+        border(GLASS_EDGE_WIDTH, navEdgeColor(), shape)
+    }
+
 private const val ALERT_FROST_ALPHA_DARK = 0.80f
 private const val ALERT_FROST_ALPHA_LIGHT = 0.72f
 
@@ -949,8 +959,11 @@ private const val ALERT_FROST_ALPHA_LIGHT = 0.72f
 internal fun Modifier.alertGlass(shape: RoundedCornerShape): Modifier {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val colors = iosMenuColors()
+    // Backdrop app hanya direkam saat Liquid Glass aktif. Saat mati, jendela sendiri
+    // tidak punya apa pun untuk diblur, jadi kartu memakai slab pekat ala navbar.
+    val glassOn = LocalLiquidGlassEnabled.current && isGlassSupported()
     val backdrop = LocalMenuBackdrop.current ?: LocalAppBackdrop.current
-    return if (isGlassSupported() && !reduceDynamicBlur) {
+    return if (glassOn && !reduceDynamicBlur) {
         // Kaca refraksi tetap ala Apple Music, tidak mengikuti slider glass app.
         refractiveMenuGlass(
             backdrop = backdrop,
@@ -988,8 +1001,9 @@ internal fun Modifier.alertSurface(
         )
     }
     // Alert di jendela sendiri sudah membawa rimnya; jangan tambah rim yang mengikuti slider.
-    val ownGlass = !reduceDynamicBlur && (!frosted || hazeState == null)
-    return if (ownGlass) surface.touchGlow() else surface.liquidGlassRim(shape).touchGlow()
+    val ownGlass = LocalLiquidGlassEnabled.current && isGlassSupported() &&
+        !reduceDynamicBlur && (!frosted || hazeState == null)
+    return if (ownGlass) surface.touchGlow() else surface.alertRim(shape).touchGlow()
 }
 
 /**
