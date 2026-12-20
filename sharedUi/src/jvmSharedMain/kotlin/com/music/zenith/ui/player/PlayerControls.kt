@@ -274,6 +274,8 @@ internal fun PlayerScrubber(
     transitionWindow: ClosedFloatingPointRange<Float>?,
     onScrub: (Float) -> Unit,
     onScrubFinished: () -> Unit,
+    /** Live stream: the bar sits full and untouchable, and the times are hidden. */
+    live: Boolean = false,
     centerLabel: @Composable BoxScope.() -> Unit = {},
 ) {
     val shown = shown()
@@ -287,9 +289,10 @@ internal fun PlayerScrubber(
     val mixPulse = rememberMixPulse({ mixBlend.value }, enabled = !reduceAnimation)
     Column(Modifier.fillMaxWidth()) {
         ThinSlider(
-            value = shown,
+            value = if (live) 1f else shown,
             onValueChange = onScrub,
             onValueChangeFinished = onScrubFinished,
+            enabled = !live,
             loading = loading,
             mixing = mixing,
             mixPulse = mixPulse,
@@ -309,17 +312,18 @@ internal fun PlayerScrubber(
                 .offset(y = (-2).dp),
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth().plusLighter(),
+                modifier = Modifier.fillMaxWidth().plusLighter()
+                    .graphicsLayer { alpha = if (live) 0f else 1f },
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 // Putih transparan dengan blend ADD di atas warna cover.
                 Text(
-                    text = formatTime((shown * durationMs).toLong()),
+                    text = if (live) "0:00" else formatTime((shown * durationMs).toLong()),
                     style = MaterialTheme.typography.labelMedium,
                     color = Color.White.copy(alpha = 0.18f),
                 )
                 Text(
-                    text = "-" + formatTime(durationMs - (shown * durationMs).toLong()),
+                    text = if (live) "-0:00" else "-" + formatTime(durationMs - (shown * durationMs).toLong()),
                     style = MaterialTheme.typography.labelMedium,
                     color = Color.White.copy(alpha = 0.18f),
                 )
@@ -705,6 +709,8 @@ internal fun PlayerActionRow(
     onListenTogether: () -> Unit,
     /** Opens [ListenTogetherMembersSheet] rather than settings directly. */
     onOpenListenTogetherMembers: () -> Unit,
+    /** Off: the lyrics glyph stays but is pale and ignores taps. */
+    lyricsEnabled: Boolean = true,
 ) {
     val showPartyButton by PlayerSettings.showListenTogetherButton.collectAsStateWithLifecycle()
     val inParty = rememberPartyBadge().inParty
@@ -754,6 +760,7 @@ internal fun PlayerActionRow(
                     // opening either closes the other; lit to say which is up.
                     onClick = onToggleLyrics,
                     highlighted = lyricsOpen,
+                    enabled = lyricsEnabled,
                 )
             }
             // Shuffle, repeat and AutoPlay now live under the current song in
@@ -1466,6 +1473,8 @@ private fun BottomGlyph(
     label: String? = null,
     fluidPress: Boolean = false,
     iconSize: Dp = BOTTOM_ICON_SIZE,
+    /** Off: drawn pale and no longer clickable. */
+    enabled: Boolean = true,
     /**
      * Shortest gap between taps that both reach [onClick]. A tap inside the
      * window of the last one is dropped whole — haptic included, so a swallowed
@@ -1518,6 +1527,7 @@ private fun BottomGlyph(
             .clickable(
                 interactionSource = interaction,
                 indication = null,
+                enabled = enabled,
             ) {
                 val now = uptimeMillis()
                 if (now - lastTap.longValue >= tapWindowMs) {
@@ -1529,8 +1539,9 @@ private fun BottomGlyph(
             .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center,
     ) {
-        val tint = tintOverride
+        val baseTint = tintOverride
             ?: if (highlighted) LocalPlayerTint.current else Color.White.copy(alpha = 0.45f)
+        val tint = if (enabled) baseTint else baseTint.copy(alpha = 0.18f)
         if (icon != null) {
             Icon(
                 imageVector = icon,

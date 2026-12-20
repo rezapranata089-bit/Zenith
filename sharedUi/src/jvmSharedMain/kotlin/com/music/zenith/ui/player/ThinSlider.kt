@@ -113,6 +113,8 @@ fun ThinSlider(
     touchHeight: Dp? = null,
     /** Nilai mengikuti jari lewat spring dan bar melebar sedikit dengan pantulan saat ditekan. */
     fluid: Boolean = false,
+    /** Off: the bar ignores touch entirely (no seek, no thickening). */
+    enabled: Boolean = true,
 ) {
     var dragging by remember { mutableStateOf(false) }
     val fluidValue by animateFloatAsState(
@@ -180,7 +182,8 @@ fun ThinSlider(
             // One gesture loop for both taps and drags. Two separate detectors
             // — a drag one plus a tap one — meant taps never landed: the drag
             // detector took the pointer and a tap has no drag to report.
-            .pointerInput(Unit) {
+            .pointerInput(enabled) {
+                if (!enabled) return@pointerInput
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     dragging = true

@@ -1616,6 +1616,8 @@ fun NowPlayingScreen(
     }
 
     val scrub = rememberPlayerScrub(song.videoId, position, durationMs)
+    // A live station (RadioBrowser.ID_PREFIX) has no length to seek in and no lyrics.
+    val liveStream = song.videoId.startsWith("radio:")
     // Read by the scrubber itself — see [PlayerScrubber.shown].
     val shown: () -> Float = { scrub.shown(position.positionMs, durationMs) }
     // Back restarts the track rather than stepping back once it is a few
@@ -1716,7 +1718,8 @@ fun NowPlayingScreen(
     // controls from a LaunchedEffect left one composed frame where lyrics were
     // open but the half-player was not, so every trip into lyrics briefly
     // started an exit animation and reversed it on the following frame.
-    val openLyrics: () -> Unit = {
+    val openLyrics: () -> Unit = openLyrics@{
+        if (liveStream) return@openLyrics
         // Dari queue yang sudah terbuka penuh: crossfade, bukan tukar mendadak.
         if (queueOpen && queueSlide.floatValue >= 0.99f) {
             paneSwap.floatValue = 0f
@@ -1734,6 +1737,10 @@ fun NowPlayingScreen(
     }
     val toggleLyrics: () -> Unit = {
         if (lyricsOpen) closeLyrics() else openLyrics()
+    }
+    // Live radio has no lyrics: close the page if it was open when the station started.
+    LaunchedEffect(liveStream) {
+        if (liveStream && lyricsOpen) closeLyrics()
     }
     val toggleQueue: () -> Unit = {
         val opening = !queueOpen
@@ -2582,6 +2589,7 @@ fun NowPlayingScreen(
             repeatMode = repeatMode,
             autoplayEnabled = autoplayEnabled,
             onToggleLyrics = toggleLyrics,
+            lyricsEnabled = !liveStream,
             onToggleQueue = toggleQueue,
             onToggleShuffle = onToggleShuffle,
             onCycleRepeat = onCycleRepeat,
@@ -3299,6 +3307,7 @@ fun NowPlayingScreen(
                                 ?.let { it.start..it.end },
                             onScrub = onScrub,
                             onScrubFinished = onScrubFinished,
+                            live = liveStream,
                         ) {
                             PlaybackQualityLabel(
                                 song = song,
@@ -3570,6 +3579,7 @@ fun NowPlayingScreen(
                                         ?.let { it.start..it.end },
                                     onScrub = onScrub,
                                     onScrubFinished = onScrubFinished,
+                                    live = liveStream,
                                 ) {
                                     PlaybackQualityLabel(
                                         song = song,
@@ -7218,6 +7228,7 @@ Spacer(Modifier.width(12.dp))
                                             ?.let { it.start..it.end },
                                         onScrub = onScrub,
                                         onScrubFinished = onScrubFinished,
+                                        live = liveStream,
                                     ) {
                                         PlaybackQualityLabel(
                                             song = song,
@@ -7352,6 +7363,7 @@ Spacer(Modifier.width(12.dp))
                             ?.let { it.start..it.end },
                         onScrub = onScrub,
                         onScrubFinished = onScrubFinished,
+                        live = liveStream,
                     ) {
                         PlaybackQualityLabel(
                             song = song,
