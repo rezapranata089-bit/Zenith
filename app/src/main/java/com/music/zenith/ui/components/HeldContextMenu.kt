@@ -246,7 +246,7 @@ fun <T : Any> HeldContextMenu(
                     )
                     .padding(platePadding),
             ) {
-                heldItem.image?.let { image ->
+                heldItem.image?.takeIf { false }?.let { image ->
                     Image(
                         bitmap = image,
                         contentDescription = null,
