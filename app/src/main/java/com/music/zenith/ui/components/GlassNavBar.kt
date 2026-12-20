@@ -525,10 +525,13 @@ private fun GlassNowPlaying(
             TrackTextSwitch(song, Modifier.weight(1f)) { shown ->
                 Column {
                     val secondary = contentColor.copy(alpha = 0.7f)
-                    FadingLine(
-                        text = shown.title,
+                    com.music.zenith.ui.components.ExplicitSongTitle(
+                        song = shown,
                         style = titleStyle,
                         color = PageChromeAccent.active ?: contentColor,
+                        badgeColor = secondary,
+                        fadeOverflow = true,
+                        badgeFirst = true,
                     )
                     FadingLine(
                         text = shown.artist,
