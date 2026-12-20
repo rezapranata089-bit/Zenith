@@ -1146,7 +1146,12 @@ internal fun AlbumCustomizerHost(browseId: String, title: String = "") {
                         fontSize = 13.sp,
                         modifier = Modifier
                             .clip(CircleShape)
-                            .background(Color.White.copy(alpha = if (tab == index) 0.18f else 0f))
+                            .background(Color.White.copy(alpha = if (tab == index) 0.24f else 0.08f))
+                            .border(
+                                1.dp,
+                                Color.White.copy(alpha = if (tab == index) 0.35f else 0.14f),
+                                CircleShape,
+                            )
                             .clickable { tab = index }
                             .padding(horizontal = 14.dp, vertical = 8.dp),
                     )
@@ -1155,11 +1160,11 @@ internal fun AlbumCustomizerHost(browseId: String, title: String = "") {
             when (tab) {
                 0 -> {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        TextButton(colors = panelButtonColors(), onClick = {
+                        PanelPill(onClick = {
                             picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                         }) { Text(if (d.logo == null) "Choose logo" else "Change logo") }
                         if (d.logo != null) {
-                            TextButton(colors = panelButtonColors(), onClick = { AlbumCustomizer.draft = d.copy(logo = null) }) { Text("Remove logo") }
+                            PanelPill(onClick = { AlbumCustomizer.draft = d.copy(logo = null) }) { Text("Remove logo") }
                         }
                     }
                     SavedLogoRow(d)
@@ -1186,17 +1191,14 @@ internal fun AlbumCustomizerHost(browseId: String, title: String = "") {
                 1 -> ColorEditor(d.iconColor) { AlbumCustomizer.draft = AlbumCustomizer.draft.copy(iconColor = it) }
                 else -> ColorEditor(d.pageColor) { AlbumCustomizer.draft = AlbumCustomizer.draft.copy(pageColor = it) }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                TextButton(
-                    colors = panelButtonColors(),
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                PanelPill(
                     onClick = { importer.launch(arrayOf("*/*")) },
                 ) { Text("Import") }
-                TextButton(
-                    colors = panelButtonColors(),
+                PanelPill(
                     onClick = { exporter.launch(designFileName(title)) },
                 ) { Text("Export") }
-                TextButton(
-                    colors = panelButtonColors(),
+                PanelPill(
                     onClick = {
                         scope.launch {
                             val ok = AlbumCustomizer.shareDesign(context, AlbumCustomizer.draft, designFileName(title))
@@ -1211,14 +1213,14 @@ internal fun AlbumCustomizerHost(browseId: String, title: String = "") {
                     },
                 ) { Text("Share") }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Row {
-                    TextButton(colors = panelButtonColors(), onClick = { AlbumCustomizer.draft = AlbumCustom() }) { Text("Reset") }
-                    TextButton(colors = panelButtonColors(), onClick = { hidden = true }) { Text("Hide") }
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PanelPill(onClick = { AlbumCustomizer.draft = AlbumCustom() }) { Text("Reset") }
+                    PanelPill(onClick = { hidden = true }) { Text("Hide") }
                 }
-                Row {
-                    TextButton(colors = panelButtonColors(), onClick = { AlbumCustomizer.cancel(context) }) { Text("Cancel") }
-                    TextButton(colors = panelButtonColors(), onClick = { AlbumCustomizer.save(context) }) { Text("Save") }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PanelPill(onClick = { AlbumCustomizer.cancel(context) }) { Text("Cancel") }
+                    PanelPill(onClick = { AlbumCustomizer.save(context) }, primary = true) { Text("Save") }
                 }
             }
         }
@@ -1240,6 +1242,29 @@ internal fun AlbumCustomizerHost(browseId: String, title: String = "") {
 private fun panelButtonColors() = androidx.compose.material3.ButtonDefaults.textButtonColors(
     contentColor = Color.White,
 )
+
+/** Pill button for the panel: tinted fill and hairline ring so it reads as tappable, not as plain text. */
+@Composable
+private fun PanelPill(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    primary: Boolean = false,
+    content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
+) {
+    androidx.compose.material3.Button(
+        onClick = onClick,
+        modifier = modifier,
+        shape = CircleShape,
+        elevation = null,
+        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+            containerColor = if (primary) Color.White else Color.White.copy(alpha = 0.16f),
+            contentColor = if (primary) Color(0xFF1C1C1E) else Color.White,
+        ),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = if (primary) 0f else 0.22f)),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+        content = content,
+    )
+}
 
 @Composable
 private fun SavedLogoRow(current: AlbumCustom) {
@@ -1490,7 +1515,11 @@ private fun ColorEditor(color: Int?, onChange: (Int?) -> Unit) {
             )
         }
     }
-    TextButton(colors = panelButtonColors(), onClick = { change(null) }) {
+    PanelPill(
+        onClick = { change(null) },
+        modifier = Modifier.padding(bottom = 8.dp),
+        primary = color == null,
+    ) {
         Text(if (color == null) "Auto (active)" else "Use auto")
     }
 }
