@@ -392,7 +392,7 @@ object AlbumCustomizer {
         }.getOrNull()
     }
 
-    private const val VIDEO_MAX_BYTES = 80L * 1024 * 1024
+    private const val VIDEO_MAX_BYTES = 5L * 1024 * 1024
 
     private fun videoDir(context: Context) = File(context.filesDir, "album_video").apply { mkdirs() }
 
@@ -426,6 +426,7 @@ object AlbumCustomizer {
     private const val DESIGN_VERSION = 1
     private const val DESIGN_JSON = "design.json"
     private const val DESIGN_LOGO = "logo.png"
+    private const val DESIGN_VIDEO = "video.mp4"
     private const val DESIGN_MAX_JSON = 64 * 1024
     private const val DESIGN_MAX_LOGO = 8 * 1024 * 1024
     private const val DESIGN_MAX_PIXELS = 64_000_000L
@@ -435,6 +436,7 @@ object AlbumCustomizer {
         withContext(Dispatchers.IO) {
             runCatching {
                 val logoFile = d.logo?.let { File(it) }?.takeIf { it.isFile }
+                val videoFile = d.video?.let { File(it) }?.takeIf { it.isFile }
                 val json = JSONObject()
                     .put("format", DESIGN_FORMAT)
                     .put("version", DESIGN_VERSION)
@@ -446,6 +448,12 @@ object AlbumCustomizer {
                     .put("y", d.y.toDouble())
                 d.iconColor?.let { json.put("icon", it) }
                 d.pageColor?.let { json.put("page", it) }
+                json.put("hasVideo", videoFile != null)
+                if (videoFile != null) {
+                    json.put("vScale", d.videoScale.toDouble())
+                        .put("vX", d.videoX.toDouble())
+                        .put("vY", d.videoY.toDouble())
+                }
                 val out = context.contentResolver.openOutputStream(uri) ?: return@runCatching false
                 java.util.zip.ZipOutputStream(out.buffered()).use { zip ->
                     zip.putNextEntry(java.util.zip.ZipEntry(DESIGN_JSON))
@@ -453,6 +461,11 @@ object AlbumCustomizer {
                     zip.closeEntry()
                     logoFile?.let { f ->
                         zip.putNextEntry(java.util.zip.ZipEntry(DESIGN_LOGO))
+                        f.inputStream().use { input -> input.copyTo(zip) }
+                        zip.closeEntry()
+                    }
+                    videoFile?.let { f ->
+                        zip.putNextEntry(java.util.zip.ZipEntry(DESIGN_VIDEO))
                         f.inputStream().use { input -> input.copyTo(zip) }
                         zip.closeEntry()
                     }
@@ -490,6 +503,7 @@ object AlbumCustomizer {
             runCatching {
                 var json: JSONObject? = null
                 var logoBytes: ByteArray? = null
+                var videoBytes: ByteArray? = null
                 val input = context.contentResolver.openInputStream(uri) ?: return@runCatching null
                 java.util.zip.ZipInputStream(input.buffered()).use { zip ->
                     while (true) {
@@ -497,6 +511,7 @@ object AlbumCustomizer {
                         when (entry.name) {
                             DESIGN_JSON -> json = JSONObject(String(readCapped(zip, DESIGN_MAX_JSON), Charsets.UTF_8))
                             DESIGN_LOGO -> logoBytes = readCapped(zip, DESIGN_MAX_LOGO)
+                            DESIGN_VIDEO -> videoBytes = readCapped(zip, VIDEO_MAX_BYTES.toInt())
                         }
                         zip.closeEntry()
                     }
@@ -522,6 +537,14 @@ object AlbumCustomizer {
                 } else {
                     null
                 }
+                val vBytes = videoBytes
+                val videoPath = if (o.optBoolean("hasVideo") && vBytes != null && vBytes.isNotEmpty()) {
+                    val file = File(videoDir(context), "${UUID.randomUUID()}.mp4")
+                    file.writeBytes(vBytes)
+                    file.absolutePath
+                } else {
+                    null
+                }
                 AlbumCustom(
                     logo = logoPath,
                     removeBg = o.optBoolean("removeBg", true),
@@ -531,6 +554,10 @@ object AlbumCustomizer {
                     y = o.optDouble("y", 0.0).toFloat().coerceIn(-460f, 140f),
                     iconColor = if (o.has("icon")) o.getInt("icon") else null,
                     pageColor = if (o.has("page")) o.getInt("page") else null,
+                    video = videoPath,
+                    videoScale = o.optDouble("vScale", 1.0).toFloat().coerceIn(0.5f, 3f),
+                    videoX = o.optDouble("vX", 0.0).toFloat().coerceIn(-200f, 200f),
+                    videoY = o.optDouble("vY", 0.0).toFloat().coerceIn(-300f, 300f),
                 )
             }.getOrNull()
         }
@@ -1121,7 +1148,7 @@ internal fun AlbumCustomizerHost(browseId: String, title: String = "") {
                 } else {
                     android.widget.Toast.makeText(
                         context,
-                        "Could not import video (max 80 MB)",
+                        "Could not import video (max 5 MB)",
                         android.widget.Toast.LENGTH_SHORT,
                     ).show()
                 }
@@ -1146,7 +1173,10 @@ internal fun AlbumCustomizerHost(browseId: String, title: String = "") {
         if (uri != null) {
             scope.launch {
                 val design = AlbumCustomizer.importDesign(context, uri)
-                if (design != null) AlbumCustomizer.draft = design.keepingVideoOf(AlbumCustomizer.draft)
+                if (design != null) {
+                    AlbumCustomizer.draft =
+                        if (design.video != null) design else design.keepingVideoOf(AlbumCustomizer.draft)
+                }
                 android.widget.Toast.makeText(
                     context,
                     if (design != null) "Design imported" else "Not a valid Zenith design file",
@@ -1279,8 +1309,13 @@ internal fun AlbumCustomizerHost(browseId: String, title: String = "") {
                             }) { Text("Remove video") }
                         }
                     }
+                    val canvasOn by AppSettings.animatedCanvas.collectAsStateWithLifecycle()
                     Text(
-                        text = if (importingVideo) "Importing video…" else "Plays in the album header in place of the cover.",
+                        text = when {
+                            importingVideo -> "Importing video…"
+                            !canvasOn -> "Animated canvas is off in Settings, so the video is hidden."
+                            else -> "Plays in the album header in place of the cover. Max 5 MB."
+                        },
                         color = Color.White.copy(alpha = 0.7f),
                         fontSize = 12.sp,
                         modifier = Modifier.padding(top = 6.dp, bottom = 4.dp),

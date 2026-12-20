@@ -1351,10 +1351,13 @@ private fun ReleaseHeader(
     // Liked Music dan Most Played tidak memakai sleeve berbingkai: seninya full-bleed.
     val albumHero = page.isAlbumHero()
     val mixHero = page.isMixHero()
-    // A video the listener uploaded replaces the provider's clip on the album header.
+    // A video the listener uploaded replaces the provider's clip on the album header,
+    // and follows the same animated canvas on/off setting.
+    val canvasOn by AppSettings.animatedCanvas.collectAsStateWithLifecycle()
     val heroVideo = AlbumCustomizer.effective(LocalContext.current, page.browseId)
         ?.takeIf {
-            albumHero && page.type == BrowseType.ALBUM && !page.browseId.startsWith("local:") && it.video != null
+            canvasOn && albumHero && page.type == BrowseType.ALBUM &&
+                !page.browseId.startsWith("local:") && it.video != null
         }
     val fullBleed = page.isLikedMusic() || page.covers.isNotEmpty() || page.isFolderCover() || albumHero || mixHero
     // Every row on a release carries the same credit — see [pageCredit] — so
