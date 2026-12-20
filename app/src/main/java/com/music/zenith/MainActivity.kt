@@ -5516,8 +5516,12 @@ private fun ZenithApp(
             // Song Info sits in a window of its own and cannot reach Haze, so it
             // needs the still even when the nav bar is not glass.
             val infoStillUp = songInfoTarget != null && songInfoBackdrop === pageBackdrop
-            LaunchedEffect(pageMenuUp, infoStillUp, reduceDynamicBlur, navGlass) {
+            // Ganti tema dari dalam menu: still lama masih warna tema sebelumnya,
+            // jadi diambil ulang begitu halaman sudah digambar dengan tema baru.
+            val themeDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+            LaunchedEffect(pageMenuUp, infoStillUp, reduceDynamicBlur, navGlass, themeDark) {
                 if (pageMenuUp && !reduceDynamicBlur && isGlassSupported()) {
+                    if (pageBackdrop.hasStill) delay(80)
                     pageBackdrop.capture()
                 } else {
                     delay(SNAPSHOT_RELEASE_DELAY_MS)
