@@ -101,7 +101,16 @@ internal data class AlbumCustom(
     val y: Float = 0f,
     val iconColor: Int? = null,
     val pageColor: Int? = null,
+    /** A video the listener uploaded to play in the album header in place of the cover. */
+    val video: String? = null,
+    val videoScale: Float = 1f,
+    val videoX: Float = 0f,
+    val videoY: Float = 0f,
 )
+
+/** Carries the uploaded header video and its placement over to another design. */
+internal fun AlbumCustom.keepingVideoOf(o: AlbumCustom) =
+    copy(video = o.video, videoScale = o.videoScale, videoX = o.videoX, videoY = o.videoY)
 
 /** A logo kept in the library folder, with the settings it was saved with. */
 internal data class SavedLogo(
@@ -151,12 +160,13 @@ object AlbumCustomizer {
         if (library.none { it.album == id }) return false
         val current = saved[id] ?: AlbumCustom()
         val currentName = current.logo?.let { File(it).name }
-        val first = if (current.logo == null) current else AlbumCustom()
+        val first = if (current.logo == null) current else AlbumCustom().keepingVideoOf(current)
         val logos = library.filter { it.album == id }.map { e ->
             if (File(e.path).name == currentName) {
                 current
             } else {
                 AlbumCustom(e.path, e.removeBg, e.strength, e.scale, e.x, e.y, e.iconColor, e.pageColor)
+                    .keepingVideoOf(current)
             }
         }
         val items = listOf(first) + logos
@@ -189,6 +199,10 @@ object AlbumCustomizer {
                     y = o.optDouble("y", 0.0).toFloat(),
                     iconColor = if (o.has("icon")) o.getInt("icon") else null,
                     pageColor = if (o.has("page")) o.getInt("page") else null,
+                    video = o.optString("video").takeIf { it.isNotBlank() && File(it).isFile },
+                    videoScale = o.optDouble("vScale", 1.0).toFloat(),
+                    videoX = o.optDouble("vX", 0.0).toFloat(),
+                    videoY = o.optDouble("vY", 0.0).toFloat(),
                 )
             }
         }
@@ -256,6 +270,12 @@ object AlbumCustomizer {
             d.logo?.let { o.put("logo", it) }
             d.iconColor?.let { o.put("icon", it) }
             d.pageColor?.let { o.put("page", it) }
+            d.video?.let {
+                o.put("video", it)
+                    .put("vScale", d.videoScale.toDouble())
+                    .put("vX", d.videoX.toDouble())
+                    .put("vY", d.videoY.toDouble())
+            }
             editor.putString(id, o.toString())
         }
         editor.apply()
@@ -352,6 +372,8 @@ object AlbumCustomizer {
         dir(context).listFiles()?.forEach { if (it.absolutePath !in used) it.delete() }
         val kept = used + library.map { it.path }
         libDir(context).listFiles()?.forEach { if (it.absolutePath !in kept) it.delete() }
+        val usedVideos = saved.values.mapNotNull { it.video }.toSet()
+        videoDir(context).listFiles()?.forEach { if (it.absolutePath !in usedVideos) it.delete() }
     }
 
     internal suspend fun importLogo(context: Context, uri: Uri): String? = withContext(Dispatchers.IO) {
@@ -368,6 +390,36 @@ object AlbumCustomizer {
             file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
             file.absolutePath
         }.getOrNull()
+    }
+
+    private const val VIDEO_MAX_BYTES = 80L * 1024 * 1024
+
+    private fun videoDir(context: Context) = File(context.filesDir, "album_video").apply { mkdirs() }
+
+    /** Copies a picked video into app storage so it keeps playing after the picker's access ends. Null if it failed or is over the size cap. */
+    internal suspend fun importVideo(context: Context, uri: Uri): String? = withContext(Dispatchers.IO) {
+        val file = File(videoDir(context), "${UUID.randomUUID()}.mp4")
+        runCatching {
+            var total = 0L
+            val input = context.contentResolver.openInputStream(uri)
+                ?: throw java.io.IOException("Cannot open video")
+            input.use { src ->
+                file.outputStream().use { out ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        val n = src.read(buffer)
+                        if (n < 0) break
+                        total += n
+                        if (total > VIDEO_MAX_BYTES) throw java.io.IOException("Video too large")
+                        out.write(buffer, 0, n)
+                    }
+                }
+            }
+            file.absolutePath
+        }.getOrElse {
+            file.delete()
+            null
+        }
     }
 
     private const val DESIGN_FORMAT = "zenith-album-design"
@@ -1052,6 +1104,30 @@ internal fun AlbumCustomizerHost(browseId: String, title: String = "") {
             }
         }
     }
+    var importingVideo by remember { mutableStateOf(false) }
+    val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                importingVideo = true
+                val path = AlbumCustomizer.importVideo(context, uri)
+                importingVideo = false
+                if (path != null) {
+                    AlbumCustomizer.draft = AlbumCustomizer.draft.copy(
+                        video = path,
+                        videoScale = 1f,
+                        videoX = 0f,
+                        videoY = 0f,
+                    )
+                } else {
+                    android.widget.Toast.makeText(
+                        context,
+                        "Could not import video (max 80 MB)",
+                        android.widget.Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            }
+        }
+    }
     val exporter = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/octet-stream"),
     ) { uri ->
@@ -1070,7 +1146,7 @@ internal fun AlbumCustomizerHost(browseId: String, title: String = "") {
         if (uri != null) {
             scope.launch {
                 val design = AlbumCustomizer.importDesign(context, uri)
-                if (design != null) AlbumCustomizer.draft = design
+                if (design != null) AlbumCustomizer.draft = design.keepingVideoOf(AlbumCustomizer.draft)
                 android.widget.Toast.makeText(
                     context,
                     if (design != null) "Design imported" else "Not a valid Zenith design file",
@@ -1139,7 +1215,7 @@ internal fun AlbumCustomizerHost(browseId: String, title: String = "") {
         ) {
             if (jellyEnabled) JellyHandle(jelly)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                listOf("Logo", "Icon color", "Page color").forEachIndexed { index, label ->
+                listOf("Logo", "Icon color", "Page color", "Canvas").forEachIndexed { index, label ->
                     Text(
                         text = label,
                         color = Color.White,
@@ -1153,7 +1229,7 @@ internal fun AlbumCustomizerHost(browseId: String, title: String = "") {
                                 CircleShape,
                             )
                             .clickable { tab = index }
-                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
                     )
                 }
             }
@@ -1189,6 +1265,37 @@ internal fun AlbumCustomizerHost(browseId: String, title: String = "") {
                     }
                 }
                 1 -> ColorEditor(d.iconColor) { AlbumCustomizer.draft = AlbumCustomizer.draft.copy(iconColor = it) }
+                3 -> {
+                    Row(
+                        Modifier.fillMaxWidth().padding(top = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                    ) {
+                        PanelPill(onClick = {
+                            videoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
+                        }) { Text(if (d.video == null) "Choose video" else "Change video") }
+                        if (d.video != null) {
+                            PanelPill(onClick = {
+                                AlbumCustomizer.draft = d.copy(video = null, videoScale = 1f, videoX = 0f, videoY = 0f)
+                            }) { Text("Remove video") }
+                        }
+                    }
+                    Text(
+                        text = if (importingVideo) "Importing video…" else "Plays in the album header in place of the cover.",
+                        color = Color.White.copy(alpha = 0.7f),
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(top = 6.dp, bottom = 4.dp),
+                    )
+                    if (d.video != null) {
+                        CustomSlider("Zoom", d.videoScale, 0.5f..3f, { AlbumCustomizer.draft = d.copy(videoScale = it) })
+                        CustomSlider("X", d.videoX, -200f..200f, { AlbumCustomizer.draft = d.copy(videoX = it) })
+                        CustomSlider("Y", d.videoY, -300f..300f, { AlbumCustomizer.draft = d.copy(videoY = it) })
+                        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.Center) {
+                            PanelPill(onClick = {
+                                AlbumCustomizer.draft = d.copy(videoScale = 1f, videoX = 0f, videoY = 0f)
+                            }) { Text("Reset position") }
+                        }
+                    }
+                }
                 else -> ColorEditor(d.pageColor) { AlbumCustomizer.draft = AlbumCustomizer.draft.copy(pageColor = it) }
             }
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
