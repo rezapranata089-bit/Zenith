@@ -5503,6 +5503,9 @@ private fun ZenithApp(
                     (browseActions != null && browseMenuOrigin == null && !browseRenameInSheet) ||
                     songInfoTarget != null ||
                     chartCountryMenuOpen ||
+                    songSortMenuOpen ||
+                    librarySortMenuOpen ||
+                    folderMenuOpen ||
                     searchSourceMenu != null
             // The still re-draws the page into its own layer, which also re-records
             // the Haze source the non-glass bars sample. With the bar on Haze, no
@@ -5512,7 +5515,7 @@ private fun ZenithApp(
             // needs the still even when the nav bar is not glass.
             val infoStillUp = songInfoTarget != null && songInfoBackdrop === pageBackdrop
             LaunchedEffect(pageMenuUp, infoStillUp, reduceDynamicBlur, navGlass) {
-                if (pageMenuUp && !reduceDynamicBlur && (navGlass || infoStillUp)) {
+                if (pageMenuUp && !reduceDynamicBlur && isGlassSupported()) {
                     pageBackdrop.capture()
                 } else {
                     delay(SNAPSHOT_RELEASE_DELAY_MS)
@@ -6278,8 +6281,7 @@ private fun ZenithApp(
                 item = songActions?.takeIf { songMenuOrigin == null && !((menuFromPlayer || menuFromQueue) && playerRaised) },
                 anchor = songMenuAnchor,
                 onDismiss = { songActions = null },
-                // Haze langsung seperti FrostedSortMenu, bukan still halaman yang didesaturasi.
-                backdrop = null,
+                backdrop = pageBackdrop,
                 hazeState = hazeState,
             ) { song ->
                 songMenuBody(song)
@@ -6290,8 +6292,7 @@ private fun ZenithApp(
                 item = searchSourceMenu,
                 anchor = searchSourceMenu?.anchor,
                 onDismiss = { searchSourceMenu?.onDismiss?.invoke() },
-                // Haze langsung seperti FrostedSortMenu, bukan still halaman yang didesaturasi.
-                backdrop = null,
+                backdrop = pageBackdrop,
                 hazeState = hazeState,
                 placement = IosMenuPlacement.AboveStart,
                 dimBackground = false,
@@ -6900,9 +6901,7 @@ private fun ZenithApp(
                 item = browseActions?.takeIf { browseMenuOrigin == null && !browseRenameInSheet },
                 anchor = browseMenuAnchor,
                 onDismiss = { browseActions = null },
-                // Haze langsung seperti FrostedSortMenu, bukan still halaman:
-                // still didesaturasi (0.4) sehingga warna sampul hilang.
-                backdrop = null,
+                backdrop = pageBackdrop,
                 hazeState = hazeState,
                 frostAlpha = 0.55f,
             ) { target ->
@@ -7082,7 +7081,7 @@ private fun ZenithApp(
             )
         }
 
-        PopMenuHost(songSortMenuOpen) {
+        PopMenuHost(songSortMenuOpen, pageBackdrop) {
             BackHandler { songSortMenuOpen = false }
             FrostedSortMenu(
                 hazeState = hazeState,
@@ -7112,7 +7111,7 @@ private fun ZenithApp(
             )
         }
 
-        PopMenuHost(librarySortMenuOpen) {
+        PopMenuHost(librarySortMenuOpen, pageBackdrop) {
             BackHandler { librarySortMenuOpen = false }
             FrostedMenuPanel(hazeState = hazeState, onDismiss = { librarySortMenuOpen = false }) {
                 LibrarySort.entries.forEach { option ->
@@ -7129,7 +7128,7 @@ private fun ZenithApp(
         }
 
         val menuFolder = detail?.browseId?.takeIf { it.isDeviceFolder() }
-        PopMenuHost(folderMenuOpen && menuFolder != null) {
+        PopMenuHost(folderMenuOpen && menuFolder != null, pageBackdrop) {
             if (menuFolder == null) return@PopMenuHost
             BackHandler { folderMenuOpen = false }
             val downloadsFolder = menuFolder == "local:downloads"
@@ -7760,6 +7759,9 @@ private fun FrostedFolderMenu(
 /** 0 to 1 as a menu pops in and back to 0 as it folds away; 1 where nothing animates it. */
 private val LocalMenuPop = androidx.compose.runtime.staticCompositionLocalOf<() -> Float> { { 1f } }
 
+/** Snapshot halaman untuk kaca refraksi menu frosted (urutan, library, folder); null = pakai haze. */
+private val LocalFrostedMenuBackdrop = androidx.compose.runtime.staticCompositionLocalOf<Backdrop?> { null }
+
 /**
  * Keeps a menu composed while it plays its way out. A bare `if (open) Menu()`
  * removes it the instant the flag drops, so there is never a frame left to
@@ -7768,7 +7770,7 @@ private val LocalMenuPop = androidx.compose.runtime.staticCompositionLocalOf<() 
  * time, so a frame of it is a redraw and not a recomposition.
  */
 @Composable
-private fun PopMenuHost(visible: Boolean, content: @Composable () -> Unit) {
+private fun PopMenuHost(visible: Boolean, backdrop: Backdrop? = null, content: @Composable () -> Unit) {
     val progress = remember { androidx.compose.animation.core.Animatable(0f) }
     var present by remember { mutableStateOf(visible) }
     LaunchedEffect(visible) {
@@ -7781,7 +7783,10 @@ private fun PopMenuHost(visible: Boolean, content: @Composable () -> Unit) {
         }
     }
     if (present) {
-        CompositionLocalProvider(LocalMenuPop provides { progress.value }) { content() }
+        CompositionLocalProvider(
+            LocalMenuPop provides { progress.value },
+            LocalFrostedMenuBackdrop provides backdrop,
+        ) { content() }
     }
 }
 
@@ -7865,6 +7870,7 @@ private fun FrostedMenuPanelBody(
                 .clip(shape)
                 .iosMenuPanel(
                     translucent = true,
+                    backdrop = LocalFrostedMenuBackdrop.current,
                     hazeState = hazeState,
                     frostAlpha = 0.55f,
                     neutralTint = true,

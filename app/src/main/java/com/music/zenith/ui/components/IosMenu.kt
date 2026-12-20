@@ -207,11 +207,12 @@ fun Modifier.iosMenuPanel(
         val style = remember(colors, fill) { menuFrost(frostFill, alpha = fill.alpha) }
         shadowed.clip(IosMenuShape).optimizedHazeEffect(state = hazeState, style = style)
     } else if (backdropFrost) {
-        shadowed.menuBackdropFrost(
-            backdrop,
-            IosMenuShape,
-            fill,
-            saturation = if (grayTint) NEUTRAL_GLASS_SATURATION else 1.8f,
+        // Kaca refraksi tetap ala Apple Music; tidak mengikuti slider glass app.
+        shadowed.refractiveMenuGlass(
+            backdrop = backdrop,
+            shape = RoundedCornerShape(30.dp),
+            dark = colors.dark,
+            fillOverride = fill,
         )
     } else {
         shadowed.clip(IosMenuShape).background(fill)
@@ -285,8 +286,10 @@ fun Modifier.refractiveMenuGlass(
     backdrop: Backdrop,
     shape: CornerBasedShape,
     dark: Boolean,
+    /** Warna slab; null memakai abu netral bawaan. */
+    fillOverride: Color? = null,
 ): Modifier {
-    val fill = (if (dark) NeutralDarkGlassFill else NeutralGlassFill)
+    val fill = fillOverride ?: (if (dark) NeutralDarkGlassFill else NeutralGlassFill)
         .copy(alpha = if (dark) 0.50f else 0.42f)
     val lensOk = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU
     val rim = Highlight.Default.copy(
