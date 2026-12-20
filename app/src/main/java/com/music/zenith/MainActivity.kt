@@ -6900,7 +6900,9 @@ private fun ZenithApp(
                 item = browseActions?.takeIf { browseMenuOrigin == null && !browseRenameInSheet },
                 anchor = browseMenuAnchor,
                 onDismiss = { browseActions = null },
-                backdrop = if (navGlass) pageBackdrop else null,
+                // Haze langsung seperti FrostedSortMenu, bukan still halaman:
+                // still didesaturasi (0.4) sehingga warna sampul hilang.
+                backdrop = null,
                 hazeState = hazeState,
                 frostAlpha = 0.55f,
             ) { target ->
