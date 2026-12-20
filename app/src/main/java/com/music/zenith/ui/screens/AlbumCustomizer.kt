@@ -58,6 +58,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -1299,13 +1301,16 @@ internal fun AlbumCustomizerHost(browseId: String, title: String = "") {
                         }
                         if (d.removeBg) {
                             var strength by remember(d.logo, d.strength) { mutableFloatStateOf(d.strength) }
-                            CustomSlider("Strength", strength, 0f..1f, { strength = it }) {
+                            CustomSlider("Strength", strength, 0f..1f, { strength = it }, valueLabel = "${(strength * 100).roundToInt()}%") {
                                 AlbumCustomizer.draft = AlbumCustomizer.draft.copy(strength = strength)
                             }
                         }
-                        CustomSlider("Size", d.scale, 0.3f..4f, { AlbumCustomizer.draft = d.copy(scale = it) })
-                        CustomSlider("X", d.x, -240f..240f, { AlbumCustomizer.draft = d.copy(x = it) })
-                        CustomSlider("Y", d.y, -460f..140f, { AlbumCustomizer.draft = d.copy(y = it) })
+                        CustomSlider(
+                            "Size", d.scale, 0.3f..4f, { AlbumCustomizer.draft = d.copy(scale = it) },
+                            valueLabel = String.format(java.util.Locale.US, "%.2f×", d.scale),
+                        )
+                        PositionSlider("X", d.x, -240f..240f) { AlbumCustomizer.draft = d.copy(x = it) }
+                        PositionSlider("Y", d.y, -460f..140f) { AlbumCustomizer.draft = d.copy(y = it) }
                     }
                 }
                 1 -> ColorEditor(d.iconColor) { AlbumCustomizer.draft = AlbumCustomizer.draft.copy(iconColor = it) }
@@ -1335,9 +1340,12 @@ internal fun AlbumCustomizerHost(browseId: String, title: String = "") {
                         modifier = Modifier.padding(top = 6.dp, bottom = 4.dp),
                     )
                     if (d.video != null) {
-                        CustomSlider("Zoom", d.videoScale, 0.5f..3f, { AlbumCustomizer.draft = d.copy(videoScale = it) })
-                        CustomSlider("X", d.videoX, -200f..200f, { AlbumCustomizer.draft = d.copy(videoX = it) })
-                        CustomSlider("Y", d.videoY, -300f..300f, { AlbumCustomizer.draft = d.copy(videoY = it) })
+                        CustomSlider(
+                            "Zoom", d.videoScale, 0.5f..3f, { AlbumCustomizer.draft = d.copy(videoScale = it) },
+                            valueLabel = String.format(java.util.Locale.US, "%.2f×", d.videoScale),
+                        )
+                        PositionSlider("X", d.videoX, -200f..200f) { AlbumCustomizer.draft = d.copy(videoX = it) }
+                        PositionSlider("Y", d.videoY, -300f..300f) { AlbumCustomizer.draft = d.copy(videoY = it) }
                         Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.Center) {
                             PanelPill(onClick = {
                                 AlbumCustomizer.draft = d.copy(videoScale = 1f, videoX = 0f, videoY = 0f)
@@ -1556,6 +1564,7 @@ private fun CustomSlider(
     value: Float,
     range: ClosedFloatingPointRange<Float>,
     onChange: (Float) -> Unit,
+    valueLabel: String? = null,
     onFinished: () -> Unit = {},
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1581,6 +1590,104 @@ private fun CustomSlider(
                 modifier = Modifier.weight(1f).height(38.dp),
             )
         }
+        if (valueLabel != null) {
+            Spacer(Modifier.width(8.dp))
+            ValueChip(valueLabel)
+        }
+    }
+}
+
+/** Fixed-width numeric readout beside a slider; with [onClick] it is a button. */
+@Composable
+private fun ValueChip(text: String, highlighted: Boolean = false, onClick: (() -> Unit)? = null) {
+    val shape = RoundedCornerShape(8.dp)
+    Box(
+        Modifier
+            .width(56.dp)
+            .height(28.dp)
+            .clip(shape)
+            .background(Color.White.copy(alpha = if (highlighted) 0.26f else 0.10f), shape)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            color = Color.White.copy(alpha = if (highlighted) 1f else 0.85f),
+            fontSize = 12.sp,
+            maxLines = 1,
+            style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
+        )
+    }
+}
+
+/**
+ * Position slider with a live number, a center tick on the track, and a magnetic
+ * snap to [center] (with a haptic tick). Tapping the number resets to [center].
+ */
+@Composable
+private fun PositionSlider(
+    label: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    center: Float = 0f,
+    onChange: (Float) -> Unit,
+) {
+    val haptic = LocalHapticFeedback.current
+    val span = (range.endInclusive - range.start).coerceAtLeast(1e-3f)
+    val magnet = span * 0.03f
+    val centered = value == center
+    val move: (Float) -> Unit = { v ->
+        val next = if (abs(v - center) <= magnet) center else v
+        if (next == center && value != center) {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
+        onChange(next)
+    }
+    val glass = glassOn()
+    val inset = if (glass) 20.dp else 10.dp
+    val tickColor = Color.White.copy(alpha = if (centered) 0.95f else 0.38f)
+    val shown = (value - center).roundToInt()
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = Color.White, fontSize = 12.sp, modifier = Modifier.width(72.dp))
+        Box(
+            Modifier
+                .weight(1f)
+                .height(40.dp)
+                .drawBehind {
+                    val f = ((center - range.start) / span).coerceIn(0f, 1f)
+                    val pad = inset.toPx()
+                    val x = pad + (size.width - pad * 2f) * f
+                    val half = 9.dp.toPx()
+                    drawLine(
+                        color = tickColor,
+                        start = Offset(x, size.height / 2f - half),
+                        end = Offset(x, size.height / 2f + half),
+                        strokeWidth = 2.dp.toPx(),
+                        cap = StrokeCap.Round,
+                    )
+                },
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            if (glass) {
+                IosSlider(value = value, onValueChange = move, valueRange = range)
+            } else {
+                Slider(
+                    value = value,
+                    onValueChange = move,
+                    valueRange = range,
+                    modifier = Modifier.fillMaxWidth().height(38.dp),
+                )
+            }
+        }
+        Spacer(Modifier.width(8.dp))
+        ValueChip(
+            text = if (shown > 0) "+$shown" else "$shown",
+            highlighted = centered,
+            onClick = {
+                if (!centered) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onChange(center)
+            },
+        )
     }
 }
 
