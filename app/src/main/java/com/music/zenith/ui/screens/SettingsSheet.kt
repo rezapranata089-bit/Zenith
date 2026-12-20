@@ -264,6 +264,7 @@ fun SettingsScreen(
     val nerdStats by AppSettings.showNerdStats.collectAsStateWithLifecycle()
     val listenTogetherButton by AppSettings.showListenTogetherButton.collectAsStateWithLifecycle()
     val listenTogetherTab by AppSettings.showListenTogetherTab.collectAsStateWithLifecycle()
+    val radioTab by AppSettings.showRadioTab.collectAsStateWithLifecycle()
     val searchTabSeparate by AppSettings.searchTabSeparate.collectAsStateWithLifecycle()
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val coverSlideAnimation by AppSettings.coverSlideAnimation.collectAsStateWithLifecycle()
@@ -1450,6 +1451,21 @@ fun SettingsScreen(
         }
 
         if (shows(SettingsCategory.CONTENT)) SearchableSettingsGroup(search, header = stringResource(R.string.settings_group_navigation)) {
+            val radioTabTitle = stringResource(R.string.show_radio_tab)
+            row(radioTabTitle, "radio", "tab", "navbar", "navigation", "stasiun", "station") {
+                SettingsRow(
+                    icon = SfIcons.Radio,
+                    title = radioTabTitle,
+                    subtitle = stringResource(R.string.show_radio_tab_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = radioTab,
+                            onCheckedChange = AppSettings::setShowRadioTab,
+                        )
+                    },
+                    onClick = { AppSettings.setShowRadioTab(!radioTab) },
+                )
+            }
             val listenTogetherTabTitle = stringResource(R.string.show_listen_together_tab)
             row(listenTogetherTabTitle, "party", "jam", "tab", "navbar", "navigation", "listen together") {
                 SettingsRow(

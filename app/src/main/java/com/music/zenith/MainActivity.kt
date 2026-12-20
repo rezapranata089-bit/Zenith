@@ -1742,16 +1742,34 @@ private fun ZenithApp(
     // in right after Explore. Search still has to stay last: GlassNavBar
     // draws the final tab as its standalone circle.
     val listenTogetherTab by AppSettings.showListenTogetherTab.collectAsStateWithLifecycle()
+    val radioTab by AppSettings.showRadioTab.collectAsStateWithLifecycle()
     val searchTabSeparate by AppSettings.searchTabSeparate.collectAsStateWithLifecycle()
     val listenTogetherTabLabel = stringResource(R.string.listen_together_tab)
-    val barTabs = remember(tabs, listenTogetherTab, listenTogetherTabLabel) {
-        if (!listenTogetherTab) {
-            tabs
-        } else {
-            tabs.toMutableList().apply {
-                add(TAB_LIBRARY, BottomTab(listenTogetherTabLabel, Icons.Rounded.Groups))
+    // The page behind each bar slot, left to right. Radio and Together are
+    // optional and never both on (AppSettings enforces it); TAB_TOGETHER is
+    // not a page, its slot opens AppRoute.ListenTogether. Search stays last.
+    val barPages = remember(radioTab, listenTogetherTab) {
+        buildList {
+            add(TAB_HOME)
+            add(TAB_EXPLORE)
+            if (radioTab) add(TAB_RADIO)
+            if (listenTogetherTab) add(TAB_TOGETHER)
+            add(TAB_LIBRARY)
+            add(TAB_SEARCH)
+        }
+    }
+    val barTabs = remember(tabs, barPages, listenTogetherTabLabel) {
+        barPages.map { page ->
+            if (page == TAB_TOGETHER) {
+                BottomTab(listenTogetherTabLabel, Icons.Rounded.Groups)
+            } else {
+                tabs[page]
             }
         }
+    }
+    // Radio switched off while its page is showing: fall back to Home.
+    LaunchedEffect(radioTab) {
+        if (!radioTab && selectedTab == TAB_RADIO) selectedTab = TAB_HOME
     }
 
     val scope = rememberCoroutineScope()
@@ -5117,15 +5135,12 @@ private fun ZenithApp(
                 // One tab handler, whichever bar is drawing it.
                 // A tab is a fresh start: everything pushed over the old one —
                 // routes and release pages alike — goes with it.
-                // The bar's position of the highlighted tab. With the Listen
-                // Together tab on, it sits at TAB_LIBRARY (right of Explore)
-                // and Library and Search each move one place right; it is lit
-                // whenever its page is the one showing.
+                // The bar's position of the highlighted tab, read off [barPages].
+                // The Together slot is lit whenever its route is the one showing.
+                val togetherBarIndex = barPages.indexOf(TAB_TOGETHER)
                 val selectedBarIndex = when {
-                    !listenTogetherTab -> selectedTab
-                    route == AppRoute.ListenTogether -> TAB_LIBRARY
-                    selectedTab >= TAB_LIBRARY -> selectedTab + 1
-                    else -> selectedTab
+                    route == AppRoute.ListenTogether && togetherBarIndex >= 0 -> togetherBarIndex
+                    else -> barPages.indexOf(selectedTab).coerceAtLeast(0)
                 }
                 // Remember the last tab that was not Search. Read only off a
                 // tab, never off Search, so the morph always has a tab to fold to.
@@ -5133,7 +5148,8 @@ private fun ZenithApp(
                     if (selectedTab != TAB_SEARCH) lastBarTab = selectedBarIndex
                 }
                 val onTabSelected: (Int) -> Unit = tabSelected@{ barIndex ->
-                    if (listenTogetherTab && barIndex == TAB_LIBRARY) {
+                    val page = barPages.getOrElse(barIndex) { TAB_HOME }
+                    if (page == TAB_TOGETHER) {
                         if (route != AppRoute.ListenTogether) {
                             navigator.clear()
                             viewModel.closeMoodGenre()
@@ -5141,7 +5157,7 @@ private fun ZenithApp(
                         }
                         return@tabSelected
                     }
-                    val index = if (listenTogetherTab && barIndex > TAB_LIBRARY) barIndex - 1 else barIndex
+                    val index = page
                     // Liquid glass separate Search: entering the tab expands the Search
                     // circle into the field right away, still unfocused (categories stay).
                     // Otherwise, tapping Search while already on the categories opens the field.
@@ -7994,3 +8010,6 @@ private const val TAB_EXPLORE = 1
 private const val TAB_RADIO = 2
 private const val TAB_LIBRARY = 3
 private const val TAB_SEARCH = 4
+
+/** Bar-only slot for Listen Together: it opens a route, not a page. */
+private const val TAB_TOGETHER = -1

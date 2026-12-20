@@ -1592,7 +1592,9 @@
     <string name="clear_image_cache_title">Bersihkan cache gambar?</string>
     <string name="clear_image_cache_warning">Semua sampul album yang tersimpan akan dihapus. Sampul akan diunduh lagi saat dibutuhkan.</string>
     <string name="show_listen_together_tab">Tampilkan tab Dengar bersama</string>
-    <string name="show_listen_together_tab_subtitle">Menambahkan tab Bersama di bilah navigasi, di kanan Explore</string>
+    <string name="show_listen_together_tab_subtitle">Menambahkan tab Bersama di bilah navigasi, di kanan Explore. Hanya satu dari tab Radio atau Bersama yang bisa aktif</string>
+    <string name="show_radio_tab">Tampilkan tab Radio</string>
+    <string name="show_radio_tab_subtitle">Menambahkan tab Radio di bilah navigasi. Hanya satu dari tab Radio atau Bersama yang bisa aktif</string>
     <string name="search_tab_separate">Pisahkan tab Search</string>
     <string name="search_tab_separate_subtitle">Aktif, Search jadi lingkaran terpisah di samping bilah tab. Nonaktif, Search jadi salah satu dari empat tab di dalam bilah, seperti iOS</string>
     <string name="show_listen_together_button_subtitle">Jika nonaktif, pemutar hanya menampilkan tombol output audio di antara lirik dan antrean</string>
