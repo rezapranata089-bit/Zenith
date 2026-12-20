@@ -5506,6 +5506,8 @@ private fun ZenithApp(
                     songSortMenuOpen ||
                     librarySortMenuOpen ||
                     folderMenuOpen ||
+                    showAccountSelector ||
+                    addSongsPlaylist != null ||
                     searchSourceMenu != null
             // The still re-draws the page into its own layer, which also re-records
             // the Haze source the non-glass bars sample. With the bar on Haze, no
@@ -6518,7 +6520,7 @@ private fun ZenithApp(
             filter = filter,
             onFilterChange = viewModel::onFilterChange,
             onLiveSearch = viewModel::searchQuiet,
-            backdrop = null,
+            backdrop = pageBackdrop,
             hazeState = hazeState,
             onAdd = { song ->
                 addSongsPlaylist?.let { pl ->
@@ -7162,6 +7164,7 @@ private fun ZenithApp(
                 activeAccountId = activeAccountId,
                 activeProfileId = activeProfileId,
                 hazeState = hazeState,
+                backdrop = pageBackdrop,
                 onSelect = { selected, profile -> viewModel.selectProfile(selected.accountId, profile.profileId) },
                 onAddAccount = {
                     showAccountSelector = false

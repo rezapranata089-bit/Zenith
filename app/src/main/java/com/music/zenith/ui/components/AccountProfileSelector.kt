@@ -99,6 +99,8 @@ fun AccountProfileSelector(
     /** Called the moment the exit starts, so what the card covered can come back with it. */
     onClosing: () -> Unit = {},
     modifier: Modifier = Modifier,
+    /** Snapshot halaman untuk kaca refraksi; null memakai haze. */
+    backdrop: com.music.zenith.ui.components.backdrop.Backdrop? = null,
 ) {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val reduceMotion by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
@@ -234,6 +236,7 @@ fun AccountProfileSelector(
                 .clip(shape)
                 .iosMenuPanel(
                     translucent = true,
+                    backdrop = backdrop,
                     hazeState = hazeState,
                     neutralTint = true,
                     darkNeutral = dark,
