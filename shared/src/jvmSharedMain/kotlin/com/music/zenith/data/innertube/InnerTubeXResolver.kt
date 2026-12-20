@@ -326,17 +326,21 @@ object InnerTubeXResolver {
         maxHeight: Int,
         skipClients: Set<String> = emptySet(),
         ageRestricted: Boolean = false,
+        client: String? = null,
     ): VideoStream? {
         innerTube.cookie = Innertube.cookie
         innerTube.visitorData = Innertube.ensureVisitorData()
         innerTube.locale = YouTubeLocale(gl = Innertube.currentRegion, hl = Innertube.currentLanguage)
+        // visionOS is asked without the account, so it needs an anonymous id of its own.
+        if (client != null) withTimeoutOrNull(1_000L) { Innertube.ensureAnonymousVisitorData() }
+        val baseHints = ContentHints(
+            isAgeRestricted = true.takeIf { ageRestricted },
+            wantVideo = true,
+            maxVideoHeight = maxHeight,
+        ).withStreamCapabilities(allowHls = false, allowSabr = false, allowBoundedRange = true)
         val stream = extractor.extract(
             videoId = videoId,
-            hints = ContentHints(
-                isAgeRestricted = true.takeIf { ageRestricted },
-                wantVideo = true,
-                maxVideoHeight = maxHeight,
-            ).withStreamCapabilities(allowHls = false, allowSabr = false, allowBoundedRange = true),
+            hints = if (client != null) baseHints.copy(playbackClientOverrideId = client) else baseHints,
             excludedClients = excludedFor(videoId) + skipClients,
             audioQuality = AudioQuality.LOW,
             clientPlaybackNonce = generateClientPlaybackNonce(),
