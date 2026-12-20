@@ -104,7 +104,23 @@ object CanvasRepository {
                     }
                 },
             ) { it.matches(title, artist, album) }
+                // Hanya bila semua provider gagal per lagu: pakai klip community
+                // milik lagu lain di album yang sama.
+                ?: communityAlbumFallback(order, artist, album)
         }
+    }
+
+    /** Klip community album sebagai cadangan terakhir; hanya bila provider Zenith aktif. */
+    private fun communityAlbumFallback(
+        order: List<CanvasProvider>,
+        artist: String,
+        album: String?,
+    ): CanvasArtwork? {
+        if (album.isNullOrBlank() || CanvasProvider.ZENITH !in order) return null
+        return runCatching { CommunityCanvas.searchAlbumFallback(album, artist) }
+            .onFailure { Log.d(TAG, "album fallback failed: ${it.message}") }
+            .getOrNull()
+            ?.copy(provider = CanvasProvider.ZENITH)
     }
 
     /**
