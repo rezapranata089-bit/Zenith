@@ -951,10 +951,11 @@ internal fun Modifier.alertGlass(shape: RoundedCornerShape): Modifier {
     val colors = iosMenuColors()
     val backdrop = LocalMenuBackdrop.current ?: LocalAppBackdrop.current
     return if (isGlassSupported() && !reduceDynamicBlur) {
-        menuBackdropFrost(
+        // Kaca refraksi tetap ala Apple Music, tidak mengikuti slider glass app.
+        refractiveMenuGlass(
             backdrop = backdrop,
             shape = shape,
-            fill = colors.fill.copy(alpha = if (colors.dark) ALERT_FROST_ALPHA_DARK else ALERT_FROST_ALPHA_LIGHT),
+            dark = colors.dark,
         )
     } else {
         background(colors.fill, shape)
@@ -986,7 +987,9 @@ internal fun Modifier.alertSurface(
             ),
         )
     }
-    return surface.liquidGlassRim(shape).touchGlow()
+    // Alert di jendela sendiri sudah membawa rimnya; jangan tambah rim yang mengikuti slider.
+    val ownGlass = !reduceDynamicBlur && (!frosted || hazeState == null)
+    return if (ownGlass) surface.touchGlow() else surface.liquidGlassRim(shape).touchGlow()
 }
 
 /**

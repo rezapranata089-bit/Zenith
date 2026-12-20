@@ -7,6 +7,10 @@ import com.music.zenith.ui.components.backdrop.Backdrop
 import com.music.zenith.ui.components.backdrop.drawBackdrop
 import com.music.zenith.ui.components.backdrop.effects.blur
 import com.music.zenith.ui.components.backdrop.effects.colorControls
+import com.music.zenith.ui.components.backdrop.effects.lens
+import com.music.zenith.ui.components.backdrop.highlight.Highlight
+import com.music.zenith.ui.components.backdrop.highlight.HighlightStyle
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -267,6 +271,51 @@ private val NeutralDarkGlassFill = Color(0xFF5C5C61)
 /** Saturasi frost untuk tint netral: warna sampul tidak lagi menjadikan menu cokelat atau biru. */
 private const val NEUTRAL_GLASS_SATURATION = 0.4f
 private const val MENU_BACKDROP_SCALE = 0.25f
+
+/** Resolusi sampling kaca refraksi: lebih tajam dari frost menu supaya tepi lensa terbaca. */
+private const val REFRACT_BACKDROP_SCALE = 0.5f
+
+/**
+ * Kaca refraksi bernilai tetap ala popup Apple Music: abu netral, blur sedang,
+ * tepi membias latar, dan rim terang di atas. Sengaja TIDAK membaca pengaturan
+ * glass app (glassCustom, glassClarity, frostedGlass), jadi tampilannya sama
+ * berapa pun slider-nya. Lensa hanya aktif di API 33+; di bawah itu tinggal frost.
+ */
+fun Modifier.refractiveMenuGlass(
+    backdrop: Backdrop,
+    shape: CornerBasedShape,
+    dark: Boolean,
+): Modifier {
+    val fill = (if (dark) NeutralDarkGlassFill else NeutralGlassFill)
+        .copy(alpha = if (dark) 0.50f else 0.42f)
+    val lensOk = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU
+    val rim = Highlight.Default.copy(
+        width = 0.6.dp,
+        blurRadius = 0.3.dp,
+        alpha = 0.7f,
+        style = HighlightStyle.Default(angle = 90f),
+    )
+    return drawBackdrop(
+        backdrop = backdrop,
+        shape = { shape },
+        effects = {
+            colorControls(saturation = 0.6f)
+            blur(16.dp.toPx() * REFRACT_BACKDROP_SCALE)
+            if (lensOk) {
+                lens(
+                    refractionHeight = 16.dp.toPx() * REFRACT_BACKDROP_SCALE,
+                    refractionAmount = 24.dp.toPx() * REFRACT_BACKDROP_SCALE,
+                    depthEffect = true,
+                    chromaticAberration = false,
+                )
+            }
+        },
+        highlight = { if (lensOk) rim else null },
+        shadow = null,
+        onDrawSurface = { drawRect(fill) },
+        backdropScale = REFRACT_BACKDROP_SCALE,
+    )
+}
 
 /** The longest a menu waits for its frost's still before growing without it. */
 private const val STILL_WAIT_MS = 150L
