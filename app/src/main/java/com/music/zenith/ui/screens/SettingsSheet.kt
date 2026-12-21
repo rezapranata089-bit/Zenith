@@ -3684,6 +3684,9 @@ private fun LiquidGlassSettingsContent() {
     val progressiveBlur by AppSettings.progressiveBlur.collectAsStateWithLifecycle()
     val custom by AppSettings.glassCustom.collectAsStateWithLifecycle()
     val indicator by AppSettings.glassIndicator.collectAsStateWithLifecycle()
+    val popupClarity by AppSettings.popupGlassClarityLevel.collectAsStateWithLifecycle()
+    val popupBlur by AppSettings.popupGlassBlur.collectAsStateWithLifecycle()
+    val popupTint by AppSettings.popupGlassTint.collectAsStateWithLifecycle()
     val supported = isGlassSupported()
     val glassOutsideNavBar by AppSettings.glassOutsideNavBar.collectAsStateWithLifecycle()
     val active = (liquidGlass || glassOutsideNavBar) && supported
@@ -3769,6 +3772,44 @@ private fun LiquidGlassSettingsContent() {
                 )
             }
         }
+    }
+
+    SettingsGroup(
+        header = stringResource(R.string.glass_section_popup),
+        footer = stringResource(R.string.glass_footer_popup),
+    ) {
+        GlassSliderRow(
+            title = stringResource(R.string.glass_popup_clarity),
+            valueText = percent(popupClarity),
+            value = popupClarity,
+            range = 0f..1f,
+            enabled = active,
+            onValueChange = { AppSettings.setPopupGlassClarity(it) },
+        )
+        RowDivider()
+        GlassSliderRow(
+            title = stringResource(R.string.glass_popup_blur),
+            valueText = percent(popupBlur),
+            value = popupBlur,
+            range = 0f..2f,
+            enabled = active,
+            onValueChange = { AppSettings.setPopupGlassBlur(it) },
+        )
+        RowDivider()
+        GlassSliderRow(
+            title = stringResource(R.string.glass_popup_tint),
+            valueText = percent(popupTint),
+            value = popupTint,
+            range = 0f..2f,
+            enabled = active,
+            onValueChange = { AppSettings.setPopupGlassTint(it) },
+        )
+        RowDivider()
+        SettingsRow(
+            title = stringResource(R.string.glass_popup_reset),
+            enabled = active,
+            onClick = { AppSettings.resetPopupGlass() },
+        )
     }
 
     SettingsGroup(

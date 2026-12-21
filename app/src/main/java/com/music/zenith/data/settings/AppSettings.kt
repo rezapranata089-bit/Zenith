@@ -984,6 +984,11 @@ object AppSettings {
     /** Kejernihan Liquid Glass sebagai slider (Clear ... Balanced ... Frosted). Hanya berlaku saat [liquidGlass] aktif. */
     val glassClarity = MutableStateFlow(GlassClarity(GlassPreset.DEFAULT.level))
 
+    /** Kejernihan, blur, dan tint khusus popup; terpisah dari nav bar. */
+    val popupGlassClarityLevel = MutableStateFlow(POPUP_CLARITY_DEFAULT)
+    val popupGlassBlur = MutableStateFlow(1f)
+    val popupGlassTint = MutableStateFlow(1f)
+
     /** Pengaturan manual tiap efek Liquid Glass (blur, refraksi, pelangi, tepi, bayangan, kualitas). */
     val glassCustom = MutableStateFlow(GlassPreset.DEFAULT.custom)
 
@@ -1772,6 +1777,9 @@ object AppSettings {
         liquidGlass.value = prefs.getBoolean(KEY_LIQUID_GLASS, false)
         glassOutsideNavBar.value = prefs.getBoolean(KEY_GLASS_OUTSIDE_NAV_BAR, false)
         frostedGlass.value = prefs.getBoolean(KEY_FROSTED_GLASS, false)
+        popupGlassClarityLevel.value = prefs.getFloat(KEY_POPUP_GLASS_CLARITY, POPUP_CLARITY_DEFAULT)
+        popupGlassBlur.value = prefs.getFloat(KEY_POPUP_GLASS_BLUR, 1f)
+        popupGlassTint.value = prefs.getFloat(KEY_POPUP_GLASS_TINT, 1f)
         val glassDefault = GlassPreset.DEFAULT
         glassClarity.value = GlassClarity(
             if (prefs.contains(KEY_GLASS_CLARITY_LEVEL)) {
@@ -2810,6 +2818,30 @@ object AppSettings {
         val clamped = level.coerceIn(0f, 1f)
         glassClarity.value = GlassClarity(clamped)
         prefs.edit().putFloat(KEY_GLASS_CLARITY_LEVEL, clamped).apply()
+    }
+
+    fun setPopupGlassClarity(level: Float) {
+        val clamped = level.coerceIn(0f, 1f)
+        popupGlassClarityLevel.value = clamped
+        prefs.edit().putFloat(KEY_POPUP_GLASS_CLARITY, clamped).apply()
+    }
+
+    fun setPopupGlassBlur(value: Float) {
+        val clamped = value.coerceIn(0f, 2f)
+        popupGlassBlur.value = clamped
+        prefs.edit().putFloat(KEY_POPUP_GLASS_BLUR, clamped).apply()
+    }
+
+    fun setPopupGlassTint(value: Float) {
+        val clamped = value.coerceIn(0f, 2f)
+        popupGlassTint.value = clamped
+        prefs.edit().putFloat(KEY_POPUP_GLASS_TINT, clamped).apply()
+    }
+
+    fun resetPopupGlass() {
+        setPopupGlassClarity(POPUP_CLARITY_DEFAULT)
+        setPopupGlassBlur(1f)
+        setPopupGlassTint(1f)
     }
 
     fun setGlassCustom(value: GlassCustom) {
@@ -4194,6 +4226,10 @@ object AppSettings {
     private const val KEY_FROSTED_GLASS = "frosted_glass"
     private const val KEY_GLASS_CLARITY = "glass_clarity"
     private const val KEY_GLASS_CLARITY_LEVEL = "glass_clarity_level"
+    private const val KEY_POPUP_GLASS_CLARITY = "popup_glass_clarity"
+    private const val KEY_POPUP_GLASS_BLUR = "popup_glass_blur"
+    private const val KEY_POPUP_GLASS_TINT = "popup_glass_tint"
+    const val POPUP_CLARITY_DEFAULT = 0.7f
     private const val KEY_GLASS_BLUR = "glass_custom_blur"
     private const val KEY_GLASS_SATURATION = "glass_custom_saturation"
     private const val KEY_GLASS_TINT = "glass_custom_tint"

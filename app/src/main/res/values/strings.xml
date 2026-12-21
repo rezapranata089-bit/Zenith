@@ -496,6 +496,12 @@
     <string name="glass_clarity_clear">Clear</string>
     <string name="glass_clarity_balanced">Balanced</string>
     <string name="glass_clarity_frosted">Frosted</string>
+    <string name="glass_section_popup">Popup glass</string>
+    <string name="glass_footer_popup">Applies to menus and popups only. The navigation bar is not affected.</string>
+    <string name="glass_popup_clarity">Popup clarity</string>
+    <string name="glass_popup_blur">Popup blur</string>
+    <string name="glass_popup_tint">Popup tint</string>
+    <string name="glass_popup_reset">Reset popup glass</string>
     <string name="glass_settings">Liquid Glass settings</string>
     <string name="glass_settings_subtitle">Blur, refraction, rainbow edge, tint, shadow and more</string>
     <string name="glass_enable_hint">Turn on Liquid Glass to use these settings.</string>
