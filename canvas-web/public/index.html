@@ -3673,6 +3673,8 @@ else {
   var defaultMsg = msg.textContent;
   var shown = false;
   var loginRun = 0;
+  var seenAdmin = null;
+  var lastCheck = 0;
 
   function token() {
     try {
@@ -3698,6 +3700,7 @@ else {
   }
 
   async function check() {
+    lastCheck = Date.now();
     try {
       var headers = {};
       var t = token();
@@ -3706,6 +3709,15 @@ else {
       if (res.ok) {
         var data = await res.json();
         apply(data);
+        var admin = !!data.admin;
+        if (admin) {
+          try { localStorage.setItem("zc_fast", "1"); } catch (e) {}
+        }
+        if (seenAdmin !== null && seenAdmin !== admin) {
+          try { localStorage.setItem("zc_admin_hint", admin ? "1" : "0"); } catch (e) {}
+          location.reload();
+        }
+        seenAdmin = admin;
         return data;
       }
     } catch (e) {}
@@ -3762,7 +3774,12 @@ else {
   };
 
   check();
-  setInterval(function () { if (!document.hidden) check(); }, 15000);
+  setInterval(function () {
+    if (document.hidden) return;
+    var fast = false;
+    try { fast = localStorage.getItem("zc_fast") === "1"; } catch (e) {}
+    if (fast || Date.now() - lastCheck >= 60000) check();
+  }, 5000);
   document.addEventListener("visibilitychange", function () { if (!document.hidden) check(); });
 })();
 </script>

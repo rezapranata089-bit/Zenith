@@ -13,10 +13,7 @@ module.exports = async (req, res) => {
     return;
   }
   const state = await getMaintenance(false);
-  let admin = false;
-  if (state.on) {
-    const session = readSession(req);
-    admin = !!(session && (await isAdminUid(session.uid)));
-  }
+  const session = readSession(req);
+  const admin = !!(session && (await isAdminUid(session.uid)));
   res.status(200).json({ maintenance: !!state.on, message: state.message || "", admin });
 };
