@@ -220,7 +220,7 @@ fun Modifier.iosMenuPanel(
         liquidGlass(
             shape = RoundedCornerShape(30.dp),
             source = backdrop,
-            clarityOverride = POPUP_GLASS_CLARITY,
+            clarityOverride = popupGlassClarity(),
             customOverride = popupGlassCustom(),
             edgeDepth = GlassBarMetrics.layout.edgeDepth,
         )

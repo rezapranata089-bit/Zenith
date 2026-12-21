@@ -113,11 +113,23 @@ private fun Color.scaleAlpha(factor: Float): Color =
 /** Kejernihan khusus popup; nav bar tetap mengikuti slider app. */
 val POPUP_GLASS_CLARITY = GlassClarity(0.7f)
 
-/** Pengaturan glass app dengan blur dan tint opacity popup dikunci di 100%. */
+/** Clarity popup: 70% selama slider masih bawaan, setelah diubah ikut slider. */
+@Composable
+fun popupGlassClarity(): GlassClarity {
+    val clarity by AppSettings.glassClarity.collectAsStateWithLifecycle()
+    val isDefault = clarity.level == com.music.zenith.data.settings.GlassPreset.DEFAULT.level
+    return if (isDefault) POPUP_GLASS_CLARITY else clarity
+}
+
+/** Blur dan tint popup: 100% selama slider masih bawaan, setelah diubah ikut slider. */
 @Composable
 fun popupGlassCustom(): GlassCustom {
     val custom by AppSettings.glassCustom.collectAsStateWithLifecycle()
-    return custom.copy(blur = 1f, tint = 1f)
+    val default = com.music.zenith.data.settings.GlassPreset.DEFAULT.custom
+    return custom.copy(
+        blur = if (custom.blur == default.blur) 1f else custom.blur,
+        tint = if (custom.tint == default.tint) 1f else custom.tint,
+    )
 }
 
 /** Tint yang sama dengan permukaan [liquidGlass] milik nav bar, dilebur jadi satu warna. */
@@ -125,7 +137,7 @@ fun popupGlassCustom(): GlassCustom {
 fun navGlassTint(
     dark: Boolean = MaterialTheme.colorScheme.surface.luminance() <= 0.5f,
 ): Color {
-    val factor = POPUP_GLASS_CLARITY.tintAlpha * popupGlassCustom().tint / SURFACE_OPACITY
+    val factor = popupGlassClarity().tintAlpha * popupGlassCustom().tint / SURFACE_OPACITY
     return if (dark) {
         GLASS_DARK_BODY.scaleAlpha(factor).compositeOver(
             Color.Black.copy(alpha = (GLASS_DARK_BODY_SHADE * factor).coerceIn(0f, 1f)),

@@ -39,7 +39,7 @@ import com.music.zenith.ui.components.liquidGlassRim
 import com.music.zenith.ui.components.liquidGlass
 import com.music.zenith.ui.components.navGlassTint
 import com.music.zenith.ui.components.popupGlassCustom
-import com.music.zenith.ui.components.POPUP_GLASS_CLARITY
+import com.music.zenith.ui.components.popupGlassClarity
 import com.music.zenith.data.settings.GlassBarMetrics
 import com.music.zenith.ui.components.menuBackdropFrost
 import com.music.zenith.ui.components.refractiveMenuGlass
@@ -437,7 +437,7 @@ private class BackdropPlayerFrost(private val backdrop: LayerBackdrop) : PlayerF
             shape = shape,
             surfaceTint = navGlassTint(dark = true),
             source = backdrop,
-            clarityOverride = POPUP_GLASS_CLARITY,
+            clarityOverride = popupGlassClarity(),
             customOverride = popupGlassCustom(),
             edgeDepth = GlassBarMetrics.layout.edgeDepth,
         )
