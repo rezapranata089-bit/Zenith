@@ -1096,6 +1096,13 @@ private val PILL_OUTPUT_BUDS_SIZE = 28.dp
 /** Membatalkan pembesaran BOTTOM_ICON_SIZE / PILL_OUTPUT_SIZE (26/23) saat glyph berdiri sendiri. */
 private const val PILL_OUTPUT_EXACT_STANDALONE_SCALE = 23f / 26f
 
+/**
+ * Glyph earbuds hanya mengisi sekitar separuh tinggi kotaknya, jadi saat berdiri
+ * sendiri ia tampak lebih kecil dari ikon lirik dan antrean. Skala ini
+ * membesarkannya (kotak sekitar 34dp) supaya massa visualnya setara.
+ */
+private const val PILL_OUTPUT_BUDS_STANDALONE_SCALE = 1.07f
+
 /** What a segment's glyph is drawn at when it has no optical quirk to correct. */
 private val PILL_ICON_SIZE = 24.dp
 
@@ -1236,7 +1243,7 @@ private fun rememberOutputGlyph(): OutputGlyph {
                 standaloneScale = PILL_OUTPUT_AIRPLAY_STANDALONE_SCALE,
             )
             AudioOutputKind.BLUETOOTH -> when (active.form) {
-                BluetoothForm.BUDS -> OutputGlyph(vectorResource(Res.drawable.ic_output_buds), PILL_OUTPUT_BUDS_SIZE, PILL_OUTPUT_EXACT_STANDALONE_SCALE)
+                BluetoothForm.BUDS -> OutputGlyph(vectorResource(Res.drawable.ic_output_buds), PILL_OUTPUT_BUDS_SIZE, PILL_OUTPUT_BUDS_STANDALONE_SCALE)
                 BluetoothForm.SPEAKER -> OutputGlyph(vectorResource(Res.drawable.ic_output_speaker))
                 BluetoothForm.CAR -> OutputGlyph(Icons.Rounded.DirectionsCar)
                 // Headphones doubles as the neutral "some audio device" glyph:
