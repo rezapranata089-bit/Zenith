@@ -283,18 +283,23 @@ module.exports = async (req, res) => {
         res.status(403).json({ error: "forbidden" });
         return;
       }
-      const gone = await fetch(
-        FS + "/" + coll + "/" + id + "?currentDocument.updateTime=" + encodeURIComponent(doc.updateTime),
-        { method: "DELETE", headers: dh, signal: AbortSignal.timeout(8000) }
-      );
+      const root = "projects/" + PROJECT_ID + "/databases/(default)/documents/";
+      const gone = await fetch(FS + ":commit", {
+        method: "POST",
+        headers: dh,
+        body: JSON.stringify({
+          writes: [
+            { delete: root + coll + "/" + id, currentDocument: { updateTime: doc.updateTime } },
+            {
+              update: { name: root + "meta/" + coll, fields: { v: { stringValue: String(Date.now()) } } },
+              updateMask: { fieldPaths: ["v"] }
+            }
+          ]
+        }),
+        signal: AbortSignal.timeout(8000)
+      });
       if (!gone.ok) throw new Error("firestore delete " + gone.status);
       findCache.clear();
-      await fetch(FS + "/meta/" + coll + "?updateMask.fieldPaths=v", {
-        method: "PATCH",
-        headers: dh,
-        body: JSON.stringify({ fields: { v: { stringValue: String(Date.now()) } } }),
-        signal: AbortSignal.timeout(8000)
-      }).catch(() => {});
       const fileName = str(df.url).split("/").pop();
       if (/^\d+-[0-9a-f-]{36}\.(mp4|png|gif|webp)$/.test(fileName)) {
         await fetch(SUPABASE_URL + "/storage/v1/object/" + (coll === "artworks" ? "artwork" : "canvas") + "/" + fileName, {

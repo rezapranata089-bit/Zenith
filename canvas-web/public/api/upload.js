@@ -217,108 +217,131 @@ async function hasDuplicate(uid, key) {
 
 const REJECTED_TTL_MS = 3 * 60 * 60 * 1000;
 const STALE_TTL_MS = 3 * 24 * 60 * 60 * 1000;
-let lastPurge = 0;
+const PURGE_BATCH = 50;
 
-async function purgeStale() {
-  if (Date.now() - lastPurge < 60 * 60 * 1000) return;
-  lastPurge = Date.now();
+function docIdFor(name) {
+  return crypto.createHash("sha256").update(name).digest("hex").slice(0, 32);
+}
+
+// Undoes a reservation. Returns true when the document was in fact created.
+async function releaseUpload(token, coll, docId, uid, paidCredit) {
+  const headers = { Authorization: "Bearer " + token };
   try {
-    const token = await googleToken();
-    const headers = { Authorization: "Bearer " + token, "Content-Type": "application/json" };
+    const found = await fetch(FS + "/" + coll + "/" + docId, { headers, signal: AbortSignal.timeout(8000) });
+    if (found.status !== 404) return found.ok;
+    await fetch(FS + "/uploadLog/" + docId, { method: "DELETE", headers, signal: AbortSignal.timeout(8000) });
+    if (paidCredit) await adjustCredits(uid, 1);
+  } catch (error) {
+    console.error("release upload", error);
+  }
+  return false;
+}
+
+async function staleRows(headers, coll) {
+  const out = [];
+  for (const status of ["rejected", "pending"]) {
     const res = await fetch(FS + ":runQuery", {
       method: "POST",
       headers,
       body: JSON.stringify({
         structuredQuery: {
-          from: [{ collectionId: "canvases" }],
-          where: { fieldFilter: { field: { fieldPath: "status" }, op: "NOT_EQUAL", value: { stringValue: "approved" } } },
-          limit: 100
+          from: [{ collectionId: coll }],
+          where: { fieldFilter: { field: { fieldPath: "status" }, op: "EQUAL", value: { stringValue: status } } },
+          limit: 300
         }
       }),
       signal: AbortSignal.timeout(8000)
     });
-    if (!res.ok) return;
-    const rows = await res.json();
-    const cutoff = Date.now() - STALE_TTL_MS;
-    let removed = 0;
-    for (const row of rows) {
-      if (removed >= 5) break;
-      const doc = row.document;
-      if (!doc) continue;
-      const f = doc.fields || {};
-      if (f.status && f.status.stringValue === "approved") continue;
-      const created = f.createdAt && f.createdAt.timestampValue ? Date.parse(f.createdAt.timestampValue) : 0;
-      const isRejected = f.status && f.status.stringValue === "rejected";
-      const limit = isRejected ? Date.now() - REJECTED_TTL_MS : cutoff;
-      if (!created || created > limit) continue;
-      const url = f.url && f.url.stringValue ? f.url.stringValue : "";
-      const name = url.split("/").pop();
-      if (!/^\d+-[0-9a-f-]{36}\.mp4$/.test(name)) continue;
-      const gone = await fetch(
-        "https://firestore.googleapis.com/v1/" + doc.name + "?currentDocument.updateTime=" + encodeURIComponent(doc.updateTime),
-        { method: "DELETE", headers, signal: AbortSignal.timeout(8000) }
-      );
-      if (!gone.ok) continue;
-      await fetch(SUPABASE_URL + "/storage/v1/object/canvas/" + name, {
-        method: "DELETE",
-        headers: { apikey: process.env.SUPABASE_SECRET_KEY },
-        signal: AbortSignal.timeout(8000)
-      });
-      removed += 1;
-    }
-    await purgeOrphans(headers, cutoff);
-    await purgeArtworks(headers);
-    await purgeArtworkOrphans(headers, cutoff);
-  } catch (error) {}
+    if (!res.ok) throw new Error("firestore query " + res.status);
+    out.push(...(await res.json()));
+  }
+  return out;
 }
 
-async function purgeOrphans(headers, cutoff) {
+async function purgeStale() {
+  const token = await googleToken();
+  const headers = { Authorization: "Bearer " + token, "Content-Type": "application/json" };
+  const rows = await staleRows(headers, "canvases");
+  const cutoff = Date.now() - STALE_TTL_MS;
+  let removed = 0;
+  for (const row of rows) {
+    if (removed >= PURGE_BATCH) break;
+    const doc = row.document;
+    if (!doc) continue;
+    const f = doc.fields || {};
+    const created = f.createdAt && f.createdAt.timestampValue ? Date.parse(f.createdAt.timestampValue) : 0;
+    const isRejected = f.status && f.status.stringValue === "rejected";
+    const limit = isRejected ? Date.now() - REJECTED_TTL_MS : cutoff;
+    if (!created || created > limit) continue;
+    const url = f.url && f.url.stringValue ? f.url.stringValue : "";
+    const name = url.split("/").pop();
+    if (!/^\d+-[0-9a-f-]{36}\.mp4$/.test(name)) continue;
+    const gone = await fetch(
+      "https://firestore.googleapis.com/v1/" + doc.name + "?currentDocument.updateTime=" + encodeURIComponent(doc.updateTime),
+      { method: "DELETE", headers, signal: AbortSignal.timeout(8000) }
+    );
+    if (!gone.ok) continue;
+    await fetch(SUPABASE_URL + "/storage/v1/object/canvas/" + name, {
+      method: "DELETE",
+      headers: { apikey: process.env.SUPABASE_SECRET_KEY },
+      signal: AbortSignal.timeout(8000)
+    });
+    removed += 1;
+  }
+  await purgeOrphans(headers, cutoff, "canvases", "canvas", /^\d+-[0-9a-f-]{36}\.mp4$/);
+  await purgeArtworks(headers);
+  await purgeOrphans(headers, cutoff, "artworks", ART_BUCKET, /^\d+-[0-9a-f-]{36}\.(png|gif|webp)$/);
+}
+
+async function purgeOrphans(headers, cutoff, coll, bucket, pattern) {
   const res = await fetch(FS + ":runQuery", {
     method: "POST",
     headers,
     body: JSON.stringify({
       structuredQuery: {
-        from: [{ collectionId: "canvases" }],
+        from: [{ collectionId: coll }],
         select: { fields: [{ fieldPath: "url" }] },
         limit: 5000
       }
     }),
     signal: AbortSignal.timeout(8000)
   });
-  if (!res.ok) return;
+  if (!res.ok) throw new Error("firestore query " + res.status);
   const rows = await res.json();
-  if (!Array.isArray(rows) || rows.length >= 5000) return;
+  if (!Array.isArray(rows) || rows.length >= 5000) {
+    console.error("orphan purge skipped", coll);
+    return;
+  }
   const known = new Set();
   for (const row of rows) {
     const field = row.document && row.document.fields && row.document.fields.url;
     if (field && field.stringValue) known.add(field.stringValue.split("/").pop());
   }
-  const storageHeaders = { apikey: process.env.SUPABASE_SECRET_KEY, "Content-Type": "application/json" };
-  let removed = 0;
-  for (let offset = 0; offset < 500 && removed < 5; offset += 100) {
-    const list = await fetch(SUPABASE_URL + "/storage/v1/object/list/canvas", {
+  const orphans = [];
+  for (let offset = 0; offset < 20000 && orphans.length < PURGE_BATCH; offset += 100) {
+    const list = await fetch(SUPABASE_URL + "/storage/v1/object/list/" + bucket, {
       method: "POST",
-      headers: storageHeaders,
+      headers: { apikey: process.env.SUPABASE_SECRET_KEY, "Content-Type": "application/json" },
       body: JSON.stringify({ prefix: "", limit: 100, offset, sortBy: { column: "created_at", order: "asc" } }),
       signal: AbortSignal.timeout(8000)
     });
-    if (!list.ok) return;
+    if (!list.ok) throw new Error("storage list " + list.status);
     const files = await list.json();
-    if (!Array.isArray(files) || !files.length) return;
+    if (!Array.isArray(files) || !files.length) break;
     for (const file of files) {
-      if (removed >= 5) break;
       const name = String(file.name || "");
-      if (!/^\d+-[0-9a-f-]{36}\.mp4$/.test(name) || known.has(name)) continue;
+      if (!pattern.test(name) || known.has(name)) continue;
       const made = Date.parse(file.created_at || "");
-      if (!made || made > cutoff) continue;
-      const gone = await fetch(SUPABASE_URL + "/storage/v1/object/canvas/" + name, {
-        method: "DELETE",
-        headers: { apikey: process.env.SUPABASE_SECRET_KEY },
-        signal: AbortSignal.timeout(8000)
-      });
-      if (gone.ok) removed += 1;
+      if (made && made <= cutoff) orphans.push(name);
     }
-    if (files.length < 100) return;
+    if (files.length < 100) break;
+  }
+  for (const name of orphans.slice(0, PURGE_BATCH)) {
+    await fetch(SUPABASE_URL + "/storage/v1/object/" + bucket + "/" + name, {
+      method: "DELETE",
+      headers: { apikey: process.env.SUPABASE_SECRET_KEY },
+      signal: AbortSignal.timeout(8000)
+    });
   }
 }
 
@@ -435,23 +458,10 @@ async function webpSize(url) {
 
 // Rejected and never-approved artworks go away like canvases do.
 async function purgeArtworks(headers) {
-  const res = await fetch(FS + ":runQuery", {
-    method: "POST",
-    headers,
-    body: JSON.stringify({
-      structuredQuery: {
-        from: [{ collectionId: "artworks" }],
-        where: { fieldFilter: { field: { fieldPath: "status" }, op: "NOT_EQUAL", value: { stringValue: "approved" } } },
-        limit: 100
-      }
-    }),
-    signal: AbortSignal.timeout(8000)
-  });
-  if (!res.ok) return;
-  const rows = await res.json();
+  const rows = await staleRows(headers, "artworks");
   let removed = 0;
   for (const row of rows) {
-    if (removed >= 5) break;
+    if (removed >= PURGE_BATCH) break;
     const doc = row.document;
     if (!doc) continue;
     const f = doc.fields || {};
@@ -471,56 +481,6 @@ async function purgeArtworks(headers) {
       signal: AbortSignal.timeout(8000)
     });
     removed += 1;
-  }
-}
-
-async function purgeArtworkOrphans(headers, cutoff) {
-  const res = await fetch(FS + ":runQuery", {
-    method: "POST",
-    headers,
-    body: JSON.stringify({
-      structuredQuery: {
-        from: [{ collectionId: "artworks" }],
-        select: { fields: [{ fieldPath: "url" }] },
-        limit: 5000
-      }
-    }),
-    signal: AbortSignal.timeout(8000)
-  });
-  if (!res.ok) return;
-  const rows = await res.json();
-  if (!Array.isArray(rows) || rows.length >= 5000) return;
-  const known = new Set();
-  for (const row of rows) {
-    const field = row.document && row.document.fields && row.document.fields.url;
-    if (field && field.stringValue) known.add(field.stringValue.split("/").pop());
-  }
-  const storageHeaders = { apikey: process.env.SUPABASE_SECRET_KEY, "Content-Type": "application/json" };
-  let removed = 0;
-  for (let offset = 0; offset < 500 && removed < 5; offset += 100) {
-    const list = await fetch(SUPABASE_URL + "/storage/v1/object/list/" + ART_BUCKET, {
-      method: "POST",
-      headers: storageHeaders,
-      body: JSON.stringify({ prefix: "", limit: 100, offset, sortBy: { column: "created_at", order: "asc" } }),
-      signal: AbortSignal.timeout(8000)
-    });
-    if (!list.ok) return;
-    const files = await list.json();
-    if (!Array.isArray(files) || !files.length) return;
-    for (const file of files) {
-      if (removed >= 5) break;
-      const name = String(file.name || "");
-      if (!/^\d+-[0-9a-f-]{36}\.(png|gif|webp)$/.test(name) || known.has(name)) continue;
-      const made = Date.parse(file.created_at || "");
-      if (!made || made > cutoff) continue;
-      const gone = await fetch(SUPABASE_URL + "/storage/v1/object/" + ART_BUCKET + "/" + name, {
-        method: "DELETE",
-        headers: { apikey: process.env.SUPABASE_SECRET_KEY },
-        signal: AbortSignal.timeout(8000)
-      });
-      if (gone.ok) removed += 1;
-    }
-    if (files.length < 100) return;
   }
 }
 
@@ -692,7 +652,6 @@ async function artworkAction(body, session, used, res, role, limit, credits) {
   const kind = body.kind;
 
   if (body.action === "ticket") {
-    await purgeStale();
     if (body.ext === "gif" && role !== "admin") {
       res.status(403).json({ error: "gif_admin_only" });
       return;
@@ -763,7 +722,8 @@ async function artworkAction(body, session, used, res, role, limit, credits) {
       return;
     }
     const token = await googleToken();
-    const logged = await fetch(FS + "/uploadLog", {
+    const docId = docIdFor(name);
+    const logged = await fetch(FS + "/uploadLog?documentId=" + docId, {
       method: "POST",
       headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -775,81 +735,65 @@ async function artworkAction(body, session, used, res, role, limit, credits) {
       }),
       signal: AbortSignal.timeout(8000)
     });
+    if (logged.status === 409) {
+      res.status(409).json({ error: "duplicate" });
+      return;
+    }
     if (!logged.ok) throw new Error("firestore log " + logged.status);
     let paidCredit = false;
-    if (role !== "admin") {
-      const loggedDoc = await logged.json();
-      const over = (await recentUploads(session.uid, "art")) > limit;
-      paidCredit = over ? await takeCredit(session.uid) : false;
-      if (over && !paidCredit) {
-        try {
-          await fetch("https://firestore.googleapis.com/v1/" + loggedDoc.name, {
-            method: "DELETE",
-            headers: { Authorization: "Bearer " + token },
+    try {
+      if (role !== "admin") {
+        const over = (await recentUploads(session.uid, "art")) > limit;
+        paidCredit = over ? await takeCredit(session.uid) : false;
+        if (over && !paidCredit) {
+          await releaseUpload(token, "artworks", docId, session.uid, false);
+          res.status(429).json({ error: "limit_reached", limit });
+          return;
+        }
+        if (paidCredit) {
+          const mark = await fetch(FS + "/uploadLog/" + docId + "?updateMask.fieldPaths=paid", {
+            method: "PATCH",
+            headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+            body: JSON.stringify({ fields: { paid: { booleanValue: true } } }),
             signal: AbortSignal.timeout(8000)
           });
-        } catch (error) {}
-        res.status(429).json({ error: "limit_reached", limit });
-        return;
-      }
-      if (paidCredit) {
-        const mark = await fetch("https://firestore.googleapis.com/v1/" + loggedDoc.name + "?updateMask.fieldPaths=paid", {
-          method: "PATCH",
-          headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-          body: JSON.stringify({ fields: { paid: { booleanValue: true } } }),
-          signal: AbortSignal.timeout(8000)
-        });
-        if (!mark.ok) {
-          await adjustCredits(session.uid, 1);
-          try {
-            await fetch("https://firestore.googleapis.com/v1/" + loggedDoc.name, {
-              method: "DELETE",
-              headers: { Authorization: "Bearer " + token },
-              signal: AbortSignal.timeout(8000)
-            });
-          } catch (error) {}
-          throw new Error("firestore mark " + mark.status);
+          if (!mark.ok) throw new Error("firestore mark " + mark.status);
         }
       }
+      const created = await fetch(FS + "/artworks?documentId=" + docId, {
+        method: "POST",
+        headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fields: {
+            kind: { stringValue: kind },
+            artist: { stringValue: artist },
+            album: { stringValue: album },
+            key: { stringValue: key },
+            url: { stringValue: url },
+            format: { stringValue: isGif ? "gif" : "png" },
+            ...(logoStyle ? { style: { stringValue: "logo" } } : {}),
+            status: { stringValue: "pending" },
+            likes: { integerValue: "0" },
+            createdAt: { timestampValue: new Date().toISOString() },
+            size: { integerValue: String(size) },
+            width: { integerValue: String(dims.width) },
+            height: { integerValue: String(dims.height) },
+            specVersion: { integerValue: "1" },
+            uid: { stringValue: session.uid },
+            uname: { stringValue: String(session.name || "") },
+            ...(accent ? { accent: { stringValue: accent } } : {}),
+            ...(pageColor ? { pageColor: { stringValue: pageColor } } : {}),
+            ...(Number.isSafeInteger(body.appleId) && body.appleId > 0 ? { appleId: { integerValue: String(body.appleId) } } : {}),
+            ...(kind === "album" ? albumFallback(body) : {})
+          }
+        }),
+        signal: AbortSignal.timeout(8000)
+      });
+      if (!created.ok) throw new Error("firestore create " + created.status);
+    } catch (error) {
+      if (!(await releaseUpload(token, "artworks", docId, session.uid, paidCredit))) throw error;
     }
-    const created = await fetch(FS + "/artworks", {
-      method: "POST",
-      headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        fields: {
-          kind: { stringValue: kind },
-          artist: { stringValue: artist },
-          album: { stringValue: album },
-          key: { stringValue: key },
-          url: { stringValue: url },
-          format: { stringValue: isGif ? "gif" : "png" },
-          ...(logoStyle ? { style: { stringValue: "logo" } } : {}),
-          status: { stringValue: "pending" },
-          likes: { integerValue: "0" },
-          createdAt: { timestampValue: new Date().toISOString() },
-          size: { integerValue: String(size) },
-          width: { integerValue: String(dims.width) },
-          height: { integerValue: String(dims.height) },
-          specVersion: { integerValue: "1" },
-          uid: { stringValue: session.uid },
-          uname: { stringValue: String(session.name || "") },
-          ...(accent ? { accent: { stringValue: accent } } : {}),
-          ...(pageColor ? { pageColor: { stringValue: pageColor } } : {}),
-          ...(Number.isSafeInteger(body.appleId) && body.appleId > 0 ? { appleId: { integerValue: String(body.appleId) } } : {}),
-          ...(kind === "album" ? albumFallback(body) : {})
-        }
-      }),
-      signal: AbortSignal.timeout(8000)
-    });
-    if (!created.ok) {
-      if (paidCredit) await adjustCredits(session.uid, 1).catch(() => {});
-      throw new Error("firestore create " + created.status);
-    }
-    const createdDoc = await created.json();
-    const docId = String(createdDoc.name || "").split("/").pop();
-    if (docId) {
-      await notifyArtwork(docId, { kind, artist, album, url, accent, pageColor, style: logoStyle ? "logo" : "", width: dims.width, height: dims.height, uname: session.name });
-    }
+    await notifyArtwork(docId, { kind, artist, album, url, accent, pageColor, style: logoStyle ? "logo" : "", width: dims.width, height: dims.height, uname: session.name });
     res.status(200).json({ ok: true });
     return;
   }
@@ -900,7 +844,6 @@ module.exports = async (req, res) => {
     }
 
     if (body.action === "ticket") {
-      await purgeStale();
       const name = session.uid + "-" + crypto.randomUUID() + ".mp4";
       const r = await fetch(SUPABASE_URL + "/storage/v1/object/upload/sign/canvas/" + name, {
         method: "POST",
@@ -951,7 +894,8 @@ module.exports = async (req, res) => {
         return;
       }
       const token = await googleToken();
-      const logged = await fetch(FS + "/uploadLog", {
+      const docId = docIdFor(name);
+      const logged = await fetch(FS + "/uploadLog?documentId=" + docId, {
         method: "POST",
         headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -963,55 +907,55 @@ module.exports = async (req, res) => {
         }),
         signal: AbortSignal.timeout(8000)
       });
+      if (logged.status === 409) {
+        res.status(409).json({ error: "duplicate" });
+        return;
+      }
       if (!logged.ok) throw new Error("firestore log " + logged.status);
-      if (role !== "admin") {
-        const loggedDoc = await logged.json();
-        if ((await recentUploads(session.uid)) > DAILY_LIMIT) {
-          try {
-            await fetch("https://firestore.googleapis.com/v1/" + loggedDoc.name, {
-              method: "DELETE",
-              headers: { Authorization: "Bearer " + token },
-              signal: AbortSignal.timeout(8000)
-            });
-          } catch (error) {}
+      try {
+        if (role !== "admin" && (await recentUploads(session.uid)) > DAILY_LIMIT) {
+          await releaseUpload(token, "canvases", docId, session.uid, false);
           res.status(429).json({ error: "limit_reached", limit: DAILY_LIMIT });
           return;
         }
+        const created = await fetch(FS + "/canvases?documentId=" + docId, {
+          method: "POST",
+          headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            fields: {
+              song: { stringValue: song },
+              artist: { stringValue: artist },
+              album: { stringValue: album },
+              key: { stringValue: norm(song) + "|" + norm(artist) },
+              url: { stringValue: url },
+              status: { stringValue: "pending" },
+              likes: { integerValue: "0" },
+              createdAt: { timestampValue: new Date().toISOString() },
+              size: { integerValue: String(size) },
+              duration: { doubleValue: duration },
+              width: { integerValue: String(width) },
+              height: { integerValue: String(height) },
+              specVersion: { integerValue: "1" },
+              uid: { stringValue: session.uid },
+              uname: { stringValue: String(session.name || "") }
+            }
+          }),
+          signal: AbortSignal.timeout(8000)
+        });
+        if (!created.ok) throw new Error("firestore create " + created.status);
+      } catch (error) {
+        if (!(await releaseUpload(token, "canvases", docId, session.uid, false))) throw error;
       }
-      const created = await fetch(FS + "/canvases", {
-        method: "POST",
-        headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          fields: {
-            song: { stringValue: song },
-            artist: { stringValue: artist },
-            album: { stringValue: album },
-            key: { stringValue: norm(song) + "|" + norm(artist) },
-            url: { stringValue: url },
-            status: { stringValue: "pending" },
-            likes: { integerValue: "0" },
-            createdAt: { timestampValue: new Date().toISOString() },
-            size: { integerValue: String(size) },
-            duration: { doubleValue: duration },
-            width: { integerValue: String(width) },
-            height: { integerValue: String(height) },
-            specVersion: { integerValue: "1" },
-            uid: { stringValue: session.uid },
-            uname: { stringValue: String(session.name || "") }
-          }
-        }),
-        signal: AbortSignal.timeout(8000)
-      });
-      if (!created.ok) throw new Error("firestore create " + created.status);
-      const createdDoc = await created.json();
-      const docId = String(createdDoc.name || "").split("/").pop();
-      if (docId) await notifyGroup(docId, { song, artist, album, url, duration, uname: session.name });
+      await notifyGroup(docId, { song, artist, album, url, duration, uname: session.name });
       res.status(200).json({ ok: true });
       return;
     }
 
     res.status(400).json({ error: "bad_action" });
   } catch (error) {
+    console.error("upload", error);
     res.status(502).json({ error: "server_error" });
   }
 };
+
+module.exports.purgeStale = purgeStale;

@@ -211,27 +211,39 @@ async function handle(cb) {
     await edit("Status: " + current, current === "approved" && coll === "artworks" ? bestKeyboard : []);
     return;
   }
-  const patch = await fetch(
-    FS + "/" + coll + "/" + id + "?updateMask.fieldPaths=status&updateMask.fieldPaths=reviewedBy&currentDocument.exists=true",
-    {
-      method: "PATCH",
-      headers,
-      body: JSON.stringify({
-        fields: {
-          status: { stringValue: approve ? "approved" : "rejected" },
-          reviewedBy: { stringValue: by.slice(0, 100) }
-        }
-      }),
-      signal: AbortSignal.timeout(8000)
-    }
-  );
-  if (!patch.ok) throw new Error("firestore patch " + patch.status);
-  await fetch(FS + "/meta/" + coll + "?updateMask.fieldPaths=v", {
-    method: "PATCH",
+  const root = "projects/" + PROJECT_ID + "/databases/(default)/documents/";
+  const commit = await fetch(FS + ":commit", {
+    method: "POST",
     headers,
-    body: JSON.stringify({ fields: { v: { stringValue: String(Date.now()) } } }),
+    body: JSON.stringify({
+      writes: [
+        {
+          update: {
+            name: root + coll + "/" + id,
+            fields: {
+              status: { stringValue: approve ? "approved" : "rejected" },
+              reviewedBy: { stringValue: by.slice(0, 100) }
+            }
+          },
+          updateMask: { fieldPaths: ["status", "reviewedBy"] },
+          currentDocument: { updateTime: doc.updateTime }
+        },
+        {
+          update: { name: root + "meta/" + coll, fields: { v: { stringValue: String(Date.now()) } } },
+          updateMask: { fieldPaths: ["v"] }
+        }
+      ]
+    }),
     signal: AbortSignal.timeout(8000)
-  }).catch(() => {});
+  });
+  if (!commit.ok) {
+    const detail = await commit.text();
+    if (detail.includes("FAILED_PRECONDITION")) {
+      await answer("Already processed by someone else.");
+      return;
+    }
+    throw new Error("firestore commit " + commit.status);
+  }
   await answer(approve ? "Canvas approved." : "Canvas rejected.");
   await edit((approve ? "\u2705 Approved by " : "\u274C Rejected by ") + by, approve && coll === "artworks" ? bestKeyboard : []);
 }
