@@ -988,6 +988,9 @@ object AppSettings {
     val popupGlassClarityLevel = MutableStateFlow(POPUP_CLARITY_DEFAULT)
     val popupGlassBlur = MutableStateFlow(1f)
     val popupGlassTint = MutableStateFlow(1f)
+    val popupGlassClarityLevelDark = MutableStateFlow(POPUP_CLARITY_DEFAULT)
+    val popupGlassBlurDark = MutableStateFlow(1f)
+    val popupGlassTintDark = MutableStateFlow(1f)
 
     /** Pengaturan manual tiap efek Liquid Glass (blur, refraksi, pelangi, tepi, bayangan, kualitas). */
     val glassCustom = MutableStateFlow(GlassPreset.DEFAULT.custom)
@@ -1780,6 +1783,12 @@ object AppSettings {
         popupGlassClarityLevel.value = prefs.getFloat(KEY_POPUP_GLASS_CLARITY, POPUP_CLARITY_DEFAULT)
         popupGlassBlur.value = prefs.getFloat(KEY_POPUP_GLASS_BLUR, 1f)
         popupGlassTint.value = prefs.getFloat(KEY_POPUP_GLASS_TINT, 1f)
+        popupGlassClarityLevelDark.value =
+            prefs.getFloat(KEY_POPUP_GLASS_CLARITY + KEY_DARK_SUFFIX, popupGlassClarityLevel.value)
+        popupGlassBlurDark.value =
+            prefs.getFloat(KEY_POPUP_GLASS_BLUR + KEY_DARK_SUFFIX, popupGlassBlur.value)
+        popupGlassTintDark.value =
+            prefs.getFloat(KEY_POPUP_GLASS_TINT + KEY_DARK_SUFFIX, popupGlassTint.value)
         val glassDefault = GlassPreset.DEFAULT
         glassClarity.value = GlassClarity(
             if (prefs.contains(KEY_GLASS_CLARITY_LEVEL)) {
@@ -2820,28 +2829,31 @@ object AppSettings {
         prefs.edit().putFloat(KEY_GLASS_CLARITY_LEVEL, clamped).apply()
     }
 
-    fun setPopupGlassClarity(level: Float) {
+    fun setPopupGlassClarity(dark: Boolean, level: Float) {
         val clamped = level.coerceIn(0f, 1f)
-        popupGlassClarityLevel.value = clamped
-        prefs.edit().putFloat(KEY_POPUP_GLASS_CLARITY, clamped).apply()
+        (if (dark) popupGlassClarityLevelDark else popupGlassClarityLevel).value = clamped
+        val key = if (dark) KEY_POPUP_GLASS_CLARITY + KEY_DARK_SUFFIX else KEY_POPUP_GLASS_CLARITY
+        prefs.edit().putFloat(key, clamped).apply()
     }
 
-    fun setPopupGlassBlur(value: Float) {
+    fun setPopupGlassBlur(dark: Boolean, value: Float) {
         val clamped = value.coerceIn(0f, 2f)
-        popupGlassBlur.value = clamped
-        prefs.edit().putFloat(KEY_POPUP_GLASS_BLUR, clamped).apply()
+        (if (dark) popupGlassBlurDark else popupGlassBlur).value = clamped
+        val key = if (dark) KEY_POPUP_GLASS_BLUR + KEY_DARK_SUFFIX else KEY_POPUP_GLASS_BLUR
+        prefs.edit().putFloat(key, clamped).apply()
     }
 
-    fun setPopupGlassTint(value: Float) {
+    fun setPopupGlassTint(dark: Boolean, value: Float) {
         val clamped = value.coerceIn(0f, 2f)
-        popupGlassTint.value = clamped
-        prefs.edit().putFloat(KEY_POPUP_GLASS_TINT, clamped).apply()
+        (if (dark) popupGlassTintDark else popupGlassTint).value = clamped
+        val key = if (dark) KEY_POPUP_GLASS_TINT + KEY_DARK_SUFFIX else KEY_POPUP_GLASS_TINT
+        prefs.edit().putFloat(key, clamped).apply()
     }
 
-    fun resetPopupGlass() {
-        setPopupGlassClarity(POPUP_CLARITY_DEFAULT)
-        setPopupGlassBlur(1f)
-        setPopupGlassTint(1f)
+    fun resetPopupGlass(dark: Boolean) {
+        setPopupGlassClarity(dark, POPUP_CLARITY_DEFAULT)
+        setPopupGlassBlur(dark, 1f)
+        setPopupGlassTint(dark, 1f)
     }
 
     fun setGlassCustom(value: GlassCustom) {
@@ -4229,6 +4241,7 @@ object AppSettings {
     private const val KEY_POPUP_GLASS_CLARITY = "popup_glass_clarity"
     private const val KEY_POPUP_GLASS_BLUR = "popup_glass_blur"
     private const val KEY_POPUP_GLASS_TINT = "popup_glass_tint"
+    private const val KEY_DARK_SUFFIX = "_dark"
     const val POPUP_CLARITY_DEFAULT = 0.7f
     private const val KEY_GLASS_BLUR = "glass_custom_blur"
     private const val KEY_GLASS_SATURATION = "glass_custom_saturation"

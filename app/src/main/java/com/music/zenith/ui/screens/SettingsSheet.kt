@@ -3684,9 +3684,7 @@ private fun LiquidGlassSettingsContent() {
     val progressiveBlur by AppSettings.progressiveBlur.collectAsStateWithLifecycle()
     val custom by AppSettings.glassCustom.collectAsStateWithLifecycle()
     val indicator by AppSettings.glassIndicator.collectAsStateWithLifecycle()
-    val popupClarity by AppSettings.popupGlassClarityLevel.collectAsStateWithLifecycle()
-    val popupBlur by AppSettings.popupGlassBlur.collectAsStateWithLifecycle()
-    val popupTint by AppSettings.popupGlassTint.collectAsStateWithLifecycle()
+
     val supported = isGlassSupported()
     val glassOutsideNavBar by AppSettings.glassOutsideNavBar.collectAsStateWithLifecycle()
     val active = (liquidGlass || glassOutsideNavBar) && supported
@@ -3774,43 +3772,8 @@ private fun LiquidGlassSettingsContent() {
         }
     }
 
-    SettingsGroup(
-        header = stringResource(R.string.glass_section_popup),
-        footer = stringResource(R.string.glass_footer_popup),
-    ) {
-        GlassSliderRow(
-            title = stringResource(R.string.glass_popup_clarity),
-            valueText = percent(popupClarity),
-            value = popupClarity,
-            range = 0f..1f,
-            enabled = active,
-            onValueChange = { AppSettings.setPopupGlassClarity(it) },
-        )
-        RowDivider()
-        GlassSliderRow(
-            title = stringResource(R.string.glass_popup_blur),
-            valueText = percent(popupBlur),
-            value = popupBlur,
-            range = 0f..2f,
-            enabled = active,
-            onValueChange = { AppSettings.setPopupGlassBlur(it) },
-        )
-        RowDivider()
-        GlassSliderRow(
-            title = stringResource(R.string.glass_popup_tint),
-            valueText = percent(popupTint),
-            value = popupTint,
-            range = 0f..2f,
-            enabled = active,
-            onValueChange = { AppSettings.setPopupGlassTint(it) },
-        )
-        RowDivider()
-        SettingsRow(
-            title = stringResource(R.string.glass_popup_reset),
-            enabled = active,
-            onClick = { AppSettings.resetPopupGlass() },
-        )
-    }
+    PopupGlassGroup(dark = false, active = active)
+    PopupGlassGroup(dark = true, active = active)
 
     SettingsGroup(
         header = stringResource(R.string.glass_section_ready_presets),
@@ -4531,6 +4494,58 @@ private fun GlassPreset.titleRes(): Int = when (this) {
 
 private fun GlassPreset.subtitleRes(): Int = when (this) {
     GlassPreset.DEFAULT -> R.string.glass_preset_default_subtitle
+}
+
+/** Grup setelan kaca popup untuk satu tema. */
+@Composable
+private fun PopupGlassGroup(dark: Boolean, active: Boolean) {
+    val clarityFlow = if (dark) AppSettings.popupGlassClarityLevelDark else AppSettings.popupGlassClarityLevel
+    val blurFlow = if (dark) AppSettings.popupGlassBlurDark else AppSettings.popupGlassBlur
+    val tintFlow = if (dark) AppSettings.popupGlassTintDark else AppSettings.popupGlassTint
+    val clarity by clarityFlow.collectAsStateWithLifecycle()
+    val blur by blurFlow.collectAsStateWithLifecycle()
+    val tint by tintFlow.collectAsStateWithLifecycle()
+    fun percent(v: Float) = "${(v * 100f).roundToInt()}%"
+
+    SettingsGroup(
+        header = stringResource(
+            if (dark) R.string.glass_section_popup_dark else R.string.glass_section_popup_light,
+        ),
+        footer = stringResource(R.string.glass_footer_popup),
+    ) {
+        GlassSliderRow(
+            title = stringResource(R.string.glass_popup_clarity),
+            valueText = percent(clarity),
+            value = clarity,
+            range = 0f..1f,
+            enabled = active,
+            onValueChange = { AppSettings.setPopupGlassClarity(dark, it) },
+        )
+        RowDivider()
+        GlassSliderRow(
+            title = stringResource(R.string.glass_popup_blur),
+            valueText = percent(blur),
+            value = blur,
+            range = 0f..2f,
+            enabled = active,
+            onValueChange = { AppSettings.setPopupGlassBlur(dark, it) },
+        )
+        RowDivider()
+        GlassSliderRow(
+            title = stringResource(R.string.glass_popup_tint),
+            valueText = percent(tint),
+            value = tint,
+            range = 0f..2f,
+            enabled = active,
+            onValueChange = { AppSettings.setPopupGlassTint(dark, it) },
+        )
+        RowDivider()
+        SettingsRow(
+            title = stringResource(R.string.glass_popup_reset),
+            enabled = active,
+            onClick = { AppSettings.resetPopupGlass(dark) },
+        )
+    }
 }
 
 /** Satu baris slider: judul dan nilai di atas, slider di bawah, [below] opsional di bawah slider. */

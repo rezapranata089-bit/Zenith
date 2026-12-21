@@ -110,10 +110,12 @@ private val GLASS_RING_INSET = 0.8.dp
 private fun Color.scaleAlpha(factor: Float): Color =
     copy(alpha = (alpha * factor).coerceIn(0f, 1f))
 
-/** Kejernihan khusus popup, diatur terpisah dari nav bar. */
+/** Kejernihan khusus popup, dipisah per tema terang dan gelap. */
 @Composable
 fun popupGlassClarity(): GlassClarity {
-    val level by AppSettings.popupGlassClarityLevel.collectAsStateWithLifecycle()
+    val dark = MaterialTheme.colorScheme.surface.luminance() <= 0.5f
+    val flow = if (dark) AppSettings.popupGlassClarityLevelDark else AppSettings.popupGlassClarityLevel
+    val level by flow.collectAsStateWithLifecycle()
     return GlassClarity(level)
 }
 
@@ -121,8 +123,11 @@ fun popupGlassClarity(): GlassClarity {
 @Composable
 fun popupGlassCustom(): GlassCustom {
     val custom by AppSettings.glassCustom.collectAsStateWithLifecycle()
-    val blur by AppSettings.popupGlassBlur.collectAsStateWithLifecycle()
-    val tint by AppSettings.popupGlassTint.collectAsStateWithLifecycle()
+    val dark = MaterialTheme.colorScheme.surface.luminance() <= 0.5f
+    val blurFlow = if (dark) AppSettings.popupGlassBlurDark else AppSettings.popupGlassBlur
+    val tintFlow = if (dark) AppSettings.popupGlassTintDark else AppSettings.popupGlassTint
+    val blur by blurFlow.collectAsStateWithLifecycle()
+    val tint by tintFlow.collectAsStateWithLifecycle()
     return custom.copy(blur = blur, tint = tint)
 }
 

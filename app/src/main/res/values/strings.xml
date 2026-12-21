@@ -496,7 +496,8 @@
     <string name="glass_clarity_clear">Clear</string>
     <string name="glass_clarity_balanced">Balanced</string>
     <string name="glass_clarity_frosted">Frosted</string>
-    <string name="glass_section_popup">Popup glass</string>
+    <string name="glass_section_popup_light">Popup glass (light mode)</string>
+    <string name="glass_section_popup_dark">Popup glass (dark mode)</string>
     <string name="glass_footer_popup">Applies to menus and popups only. The navigation bar is not affected.</string>
     <string name="glass_popup_clarity">Popup clarity</string>
     <string name="glass_popup_blur">Popup blur</string>
