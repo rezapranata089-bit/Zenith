@@ -969,6 +969,7 @@ internal fun Modifier.alertGlass(shape: RoundedCornerShape): Modifier {
             backdrop = backdrop,
             shape = shape,
             dark = colors.dark,
+            fillOverride = navGlassTint(colors.dark),
         )
     } else {
         background(colors.fill, shape)
@@ -992,13 +993,14 @@ internal fun Modifier.alertSurface(
     val surface = when {
         reduceDynamicBlur -> background(colors.fill)
         !frosted || hazeState == null -> alertGlass(shape)
-        else -> optimizedHazeEffect(
-            state = hazeState,
-            style = menuFrost(
-                colors.fill,
-                alpha = if (colors.dark) ALERT_FROST_ALPHA_DARK else ALERT_FROST_ALPHA_LIGHT,
-            ),
-        )
+        else -> {
+            val tint = if (LocalLiquidGlassEnabled.current && isGlassSupported()) {
+                navGlassTint(colors.dark)
+            } else {
+                colors.fill.copy(alpha = if (colors.dark) ALERT_FROST_ALPHA_DARK else ALERT_FROST_ALPHA_LIGHT)
+            }
+            optimizedHazeEffect(state = hazeState, style = menuFrost(tint, alpha = tint.alpha))
+        }
     }
     // Alert di jendela sendiri sudah membawa rimnya; jangan tambah rim yang mengikuti slider.
     val ownGlass = LocalLiquidGlassEnabled.current && isGlassSupported() &&

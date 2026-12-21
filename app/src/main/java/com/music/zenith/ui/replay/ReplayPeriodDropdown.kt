@@ -275,7 +275,7 @@ internal fun ReplayPeriodDropdown(
     )
     var listHeight by remember { mutableStateOf(ESTIMATED_LIST_HEIGHT) }
     val shape = remember { RoundedCornerShape(24.dp) }
-    val slab = if (frost) colors.fill.copy(alpha = 0.55f) else colors.fill
+    val slab = if (frost) com.music.zenith.ui.components.navGlassTint(colors.dark) else colors.fill
     // Netral, bukan ungu: warna latar di belakang pill yang menentukan rona tombol.
     val glassFill = Color.White.copy(alpha = if (dark) 0.12f else 0.26f)
     // Tertutup memakai tint tipis, menebal menjadi slab saat popup terbuka.

@@ -192,7 +192,10 @@ fun Modifier.iosMenuPanel(
     } else {
         colors.fill
     }
-    val fill = fillOverride ?: if (backdropFrost || hazeFrost) {
+    val navTint = navGlassTint(colors.dark)
+    val fill = fillOverride ?: if (glassOn && (backdropFrost || hazeFrost)) {
+        navTint
+    } else if (backdropFrost || hazeFrost) {
         frostFill.copy(
             alpha = if (!glassOn) FLAT_MENU_FROST_ALPHA else frostAlpha ?: if (grayTint) {
                 if (darkNeutral) 0.55f else 0.50f
@@ -207,7 +210,9 @@ fun Modifier.iosMenuPanel(
     }
     val shadowed = if (castsShadow) iosMenuShadow() else this
     val surface = if (hazeFrost) {
-        val style = remember(colors, fill) { menuFrost(frostFill, alpha = fill.alpha) }
+        val style = remember(colors, fill) {
+            menuFrost(if (glassOn && fillOverride == null) fill else frostFill, alpha = fill.alpha)
+        }
         shadowed.clip(IosMenuShape).optimizedHazeEffect(state = hazeState, style = style)
     } else if (backdropFrost) {
         // Kaca refraksi tetap ala Apple Music; tidak mengikuti slider glass app.

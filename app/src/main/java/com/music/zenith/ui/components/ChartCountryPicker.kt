@@ -126,7 +126,7 @@ fun ChartCountryDropdown(
     var collapsedWidth by remember(label) { mutableStateOf(0.dp) }
     // Radius 26dp is clamped to a full capsule while the box is one button tall.
     val shape = remember { RoundedCornerShape(26.dp) }
-    val slab = if (frost) colors.fill.copy(alpha = 0.55f) else colors.fill
+    val slab = if (frost) navGlassTint(colors.dark) else colors.fill
     val fill = lerpColor(content.copy(alpha = 0.08f), slab, p)
     val widthModifier = if (collapsedWidth > 0.dp) {
         Modifier.width(lerpDp(collapsedWidth, maxOf(collapsedWidth, COUNTRY_DROPDOWN_WIDTH), p))

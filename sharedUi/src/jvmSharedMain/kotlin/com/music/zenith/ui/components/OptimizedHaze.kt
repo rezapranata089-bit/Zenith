@@ -2,6 +2,9 @@ package com.music.zenith.ui.components
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -96,9 +99,14 @@ const val PLAYER_GLASS_ALPHA_DARK = 0.55f
 /** Tint kaca player: abu-abu netral di tema terang, charcoal pekat di tema gelap. */
 @Composable
 fun playerGlassTint(): Color =
-    if (MaterialTheme.colorScheme.background.luminance() < 0.5f) PlayerGlassTintDark else PlayerGlassTint
+    navBarGlassTintDark?.copy(alpha = 1f)
+        ?: if (MaterialTheme.colorScheme.background.luminance() < 0.5f) PlayerGlassTintDark else PlayerGlassTint
+
+/** Tint kaca nav bar versi gelap, diisi modul app; null saat Liquid Glass mati. */
+var navBarGlassTintDark: Color? by mutableStateOf(null)
 
 /** Alpha tint kaca player sesuai tema aplikasi. */
 @Composable
 fun playerGlassAlpha(): Float =
-    if (MaterialTheme.colorScheme.background.luminance() < 0.5f) PLAYER_GLASS_ALPHA_DARK else PLAYER_GLASS_ALPHA
+    navBarGlassTintDark?.alpha
+        ?: if (MaterialTheme.colorScheme.background.luminance() < 0.5f) PLAYER_GLASS_ALPHA_DARK else PLAYER_GLASS_ALPHA

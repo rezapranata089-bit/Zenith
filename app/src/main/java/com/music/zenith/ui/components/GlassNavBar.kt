@@ -135,6 +135,12 @@ fun GlassNavBar(
     // lambda, which the tab bar sees as a changed argument and recomposes on.
     val pillShape = remember { RoundedCornerShape(percent = 50) }
     val bar = GlassBarMetrics.layout
+    // Popup di atas player (modul sharedUi) memakai tint nav bar versi gelap.
+    val playerTint = navGlassTint(dark = true)
+    val publishTint = glass && isGlassSupported()
+    androidx.compose.runtime.SideEffect {
+        navBarGlassTintDark = if (publishTint) playerTint else null
+    }
     val contentColor = glassContentColor()
 // Tema gelap: aksen dicerahkan supaya tetap terbaca di atas glass yang memantulkan
 // cover cerah. Tema terang tidak berubah.
