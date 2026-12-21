@@ -1600,6 +1600,9 @@ private fun Modifier.fluidPress(source: MutableInteractionSource): Modifier {
         }
 }
 
+/** True selama popup "Open artist / Open album" tampil; canvas ditahan selama itu. */
+var artistPopupOpen by mutableStateOf(false)
+
 /** The song title: opens the same popup as tapping the lead artist's name. */
 @Composable
 internal fun Modifier.opensArtistPopup(

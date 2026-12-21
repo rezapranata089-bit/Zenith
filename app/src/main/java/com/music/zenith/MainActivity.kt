@@ -6018,6 +6018,9 @@ private fun ZenithApp(
             val playerMenuUp = (songActions != null && songMenuOrigin == null && (menuFromPlayer || menuFromQueue)) ||
                 addSongsOpen || songInfoTarget != null || addonLeftOutOfDownload != null ||
                 artistPopup != null
+            androidx.compose.runtime.SideEffect {
+                com.music.zenith.ui.player.artistPopupOpen = artistPopup != null
+            }
             LaunchedEffect(playerMenuUp, reduceDynamicBlur) {
                 if (!playerMenuUp || reduceDynamicBlur) {
                     delay(SNAPSHOT_RELEASE_DELAY_MS)

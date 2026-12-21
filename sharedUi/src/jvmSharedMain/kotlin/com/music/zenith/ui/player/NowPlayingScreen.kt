@@ -3433,7 +3433,7 @@ fun NowPlayingScreen(
                             frameGrab = canvasFrameGrab,
                             // A clip decoding behind a player on its way to the
                             // bar is work nobody sees — see [dockMoving].
-                            pausedForTransition = videoHeld || overlayOpen.value,
+                            pausedForTransition = videoHeld || overlayOpen.value || artistPopupOpen,
                             // Sama seperti sleeve portrait: klip dipadamkan halus saat
                             // mix/crossfade supaya dissolve cover di bawahnya terlihat,
                             // lalu klip lagu baru menyala kembali.
@@ -4348,7 +4348,7 @@ fun NowPlayingScreen(
                                 queueDragging ||
                                 (collapseStarted && !(liveCanvasPanels && (lyricsOpen || queueOpen))) ||
                                 (liveCanvasPanels && !clipFullscreen && (lyricsOpen || queueOpen) && !collapseDone) ||
-                                (overlayOpen.value && !clipFullscreen),
+                                (overlayOpen.value && !clipFullscreen) || artistPopupOpen,
                             // Spotify's 9:16 Canvas is the phone background, so it
                             // covers every edge. Other providers retain the contained
                             // portrait treatment introduced for motion cover art.
@@ -6417,7 +6417,7 @@ fun NowPlayingScreen(
                                         // for is paused from the tap, and then never
                                         // asks after its first frame of movement.
                                         pausedForTransition = lyricsOpen || queueOpen || queueDragging ||
-                                            collapseStarted || videoHeld || overlayOpen.value,
+                                            collapseStarted || videoHeld || overlayOpen.value || artistPopupOpen,
                                         // The same stand-in as the banner's clip; here
                                         // the still is drawn by the sleeve around it.
                                         presentationAlpha = { if (stillTakesOver()) 0f else clipMixFade.value },
