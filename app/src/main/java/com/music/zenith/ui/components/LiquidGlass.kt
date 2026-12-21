@@ -113,11 +113,11 @@ private fun Color.scaleAlpha(factor: Float): Color =
 /** Kejernihan khusus popup; nav bar tetap mengikuti slider app. */
 val POPUP_GLASS_CLARITY = GlassClarity(0.7f)
 
-/** Pengaturan glass app dengan blur popup dikunci di 100%. */
+/** Pengaturan glass app dengan blur dan tint opacity popup dikunci di 100%. */
 @Composable
 fun popupGlassCustom(): GlassCustom {
     val custom by AppSettings.glassCustom.collectAsStateWithLifecycle()
-    return custom.copy(blur = 1f)
+    return custom.copy(blur = 1f, tint = 1f)
 }
 
 /** Tint yang sama dengan permukaan [liquidGlass] milik nav bar, dilebur jadi satu warna. */
@@ -125,8 +125,7 @@ fun popupGlassCustom(): GlassCustom {
 fun navGlassTint(
     dark: Boolean = MaterialTheme.colorScheme.surface.luminance() <= 0.5f,
 ): Color {
-    val custom by AppSettings.glassCustom.collectAsStateWithLifecycle()
-    val factor = POPUP_GLASS_CLARITY.tintAlpha * custom.tint / SURFACE_OPACITY
+    val factor = POPUP_GLASS_CLARITY.tintAlpha * popupGlassCustom().tint / SURFACE_OPACITY
     return if (dark) {
         GLASS_DARK_BODY.scaleAlpha(factor).compositeOver(
             Color.Black.copy(alpha = (GLASS_DARK_BODY_SHADE * factor).coerceIn(0f, 1f)),
