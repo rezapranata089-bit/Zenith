@@ -226,14 +226,12 @@ async function handle(cb) {
     }
   );
   if (!patch.ok) throw new Error("firestore patch " + patch.status);
-  if (coll === "artworks") {
-    await fetch(FS + "/meta/artworks?updateMask.fieldPaths=v", {
-      method: "PATCH",
-      headers,
-      body: JSON.stringify({ fields: { v: { stringValue: String(Date.now()) } } }),
-      signal: AbortSignal.timeout(8000)
-    }).catch(() => {});
-  }
+  await fetch(FS + "/meta/" + coll + "?updateMask.fieldPaths=v", {
+    method: "PATCH",
+    headers,
+    body: JSON.stringify({ fields: { v: { stringValue: String(Date.now()) } } }),
+    signal: AbortSignal.timeout(8000)
+  }).catch(() => {});
   await answer(approve ? "Canvas approved." : "Canvas rejected.");
   await edit((approve ? "\u2705 Approved by " : "\u274C Rejected by ") + by, approve && coll === "artworks" ? bestKeyboard : []);
 }
