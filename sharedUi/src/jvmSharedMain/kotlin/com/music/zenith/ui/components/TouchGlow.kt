@@ -32,9 +32,11 @@ fun Modifier.glassGlow(
     shape: Shape,
     tint: Color = Color.White,
     strength: Float = 1f,
-): Modifier = this
-    .touchGlow(radius = 170.dp, strength = 2f * strength, color = tint)
-    .drawWithContent {
+): Modifier {
+    val glowing = touchGlow(radius = 170.dp, strength = 2f * strength, color = tint)
+    // Kaca frost sudah membawa rim nav bar; rim tambahan membuatnya beda dari menu.
+    if (com.music.zenith.ui.player.LocalPlayerFrost.current != null) return glowing
+    return glowing.drawWithContent {
         drawContent()
         drawRect(
             brush = Brush.verticalGradient(
@@ -52,6 +54,7 @@ fun Modifier.glassGlow(
             style = Stroke(width = 3.dp.toPx()),
         )
     }
+}
 
 /**
  * A soft light that follows a finger across a surface. One modifier for every
