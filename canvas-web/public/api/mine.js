@@ -130,6 +130,44 @@ module.exports = async (req, res) => {
       res.status(200).json({ admin: await isAdmin(session.uid) });
       return;
     }
+    if (body.action === "browse") {
+      if (!(await isAdmin(session.uid))) {
+        res.status(403).json({ error: "forbidden" });
+        return;
+      }
+      const feed = await fetch(FS + ":runQuery", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          structuredQuery: {
+            from: [{ collectionId: "canvases" }],
+            where: { fieldFilter: { field: { fieldPath: "status" }, op: "EQUAL", value: { stringValue: "approved" } } },
+            limit: 50
+          }
+        }),
+        signal: AbortSignal.timeout(8000)
+      });
+      if (!feed.ok) throw new Error("firestore query " + feed.status);
+      const items = [];
+      for (const row of await feed.json()) {
+        if (!row.document) continue;
+        const f = row.document.fields || {};
+        items.push({
+          id: row.document.name.split("/").pop(),
+          data: {
+            song: str(f.song),
+            artist: str(f.artist),
+            album: str(f.album),
+            url: str(f.url),
+            uid: str(f.uid),
+            uname: str(f.uname),
+            likes: Number((f.likes && f.likes.integerValue) || 0)
+          }
+        });
+      }
+      res.status(200).json({ items });
+      return;
+    }
     if (body.action === "quota") {
       const me = String(session.uid);
       const admin = await isAdmin(me);
