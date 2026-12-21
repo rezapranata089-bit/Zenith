@@ -78,7 +78,7 @@ const findCache = new Map();
 
 async function loadAll(token, coll) {
   const hit = findCache.get(coll);
-  if (hit && Date.now() - hit.at < 60000) return hit.rows;
+  if (hit && Date.now() - hit.at < 10 * 60 * 1000) return hit.rows;
   const rows = [];
   let last = "";
   for (let page = 0; page < 10; page++) {
