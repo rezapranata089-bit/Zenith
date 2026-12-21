@@ -37,6 +37,8 @@ import com.music.zenith.ui.components.IosSwitch
 import com.music.zenith.ui.components.LocalLiquidGlassEnabled
 import com.music.zenith.ui.components.isGlassSupported
 import com.music.zenith.ui.components.liquidGlass
+import com.music.zenith.ui.components.popupGlassClarity
+import com.music.zenith.ui.components.popupGlassCustom
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -1219,7 +1221,12 @@ internal fun AlbumCustomizerHost(browseId: String, title: String = "") {
                 }
                 .then(
                     if (glassOn()) {
-                        Modifier.liquidGlass(shape, surfaceTint = Color.Black.copy(alpha = 0.45f))
+                        Modifier.liquidGlass(
+                            shape,
+                            surfaceTint = Color.Black.copy(alpha = 0.45f),
+                            clarityOverride = popupGlassClarity(),
+                            customOverride = popupGlassCustom(),
+                        )
                     } else {
                         Modifier
                             .background(Color(0xE61C1C1E), shape)

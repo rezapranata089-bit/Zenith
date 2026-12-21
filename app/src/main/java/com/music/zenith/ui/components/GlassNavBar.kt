@@ -138,8 +138,14 @@ fun GlassNavBar(
     // Popup di atas player (modul sharedUi) memakai tint nav bar versi gelap.
     val playerTint = navGlassTint(dark = true)
     val publishTint = glass && isGlassSupported()
+    // Dibagi nilai bawaan supaya tampilan awal popup player tidak berubah.
+    val defaultBlurScale = com.music.zenith.data.settings.GlassClarity(
+        com.music.zenith.data.settings.AppSettings.POPUP_CLARITY_DEFAULT,
+    ).blurScale
+    val playerBlur = popupGlassCustom().blur * popupGlassClarity().blurScale / defaultBlurScale
     androidx.compose.runtime.SideEffect {
         navBarGlassTintDark = if (publishTint) playerTint else null
+        popupBlurScale = if (publishTint) playerBlur else 1f
     }
     val contentColor = glassContentColor()
 // Tema gelap: aksen dicerahkan supaya tetap terbaca di atas glass yang memantulkan

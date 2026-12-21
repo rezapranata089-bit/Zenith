@@ -49,10 +49,14 @@ fun Modifier.optimizedHazeEffect(
  *
  * [fill] alone stands in where the blur can't be drawn.
  */
-fun menuFrost(fill: Color, alpha: Float = MENU_FROST_ALPHA): HazeStyle = HazeStyle(
+fun menuFrost(
+    fill: Color,
+    alpha: Float = MENU_FROST_ALPHA,
+    blurScale: Float = 1f,
+): HazeStyle = HazeStyle(
     backgroundColor = fill,
     tints = listOf(HazeTint(fill.copy(alpha = alpha))),
-    blurRadius = 24.dp,
+    blurRadius = 24.dp * blurScale,
     noiseFactor = 0f,
     fallbackTint = HazeTint(fill),
 )
@@ -69,7 +73,7 @@ fun Modifier.liveMenuFrost(
     fill: Color,
     alpha: Float = MENU_FROST_ALPHA,
 ): Modifier =
-    optimizedHazeEffect(state = state, style = menuFrost(fill, alpha)) {
+    optimizedHazeEffect(state = state, style = menuFrost(fill, alpha, popupBlurScale)) {
         inputScale = HazeInputScale.Fixed(LIVE_FROST_INPUT_SCALE)
     }
 
@@ -104,6 +108,9 @@ fun playerGlassTint(): Color =
 
 /** Tint kaca nav bar versi gelap, diisi modul app; null saat Liquid Glass mati. */
 var navBarGlassTintDark: Color? by mutableStateOf(null)
+
+/** Pengali blur popup player, diisi modul app; 1f = bawaan. */
+var popupBlurScale: Float by mutableStateOf(1f)
 
 /** Alpha tint kaca player sesuai tema aplikasi. */
 @Composable
