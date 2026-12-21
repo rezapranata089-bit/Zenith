@@ -2,7 +2,7 @@ const PROJECT_ID = "zenith-canvas-17133";
 const OLD_MANIFEST = "https://vivimusicanvas.mkmdevilmi.workers.dev/canvas.json";
 const crypto = require("crypto");
 const { googleToken } = require("./_maintenance");
-const CACHE_MS = 60 * 1000;
+const CACHE_MS = 10 * 60 * 1000;
 const MAX_SKEW_SECONDS = 12 * 60 * 60;
 const cache = { items: null, at: 0 };
 
