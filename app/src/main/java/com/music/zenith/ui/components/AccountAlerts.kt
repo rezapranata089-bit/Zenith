@@ -969,6 +969,8 @@ internal fun Modifier.alertGlass(shape: RoundedCornerShape): Modifier {
         liquidGlass(
             shape = shape,
             source = backdrop,
+            clarityOverride = POPUP_GLASS_CLARITY,
+            customOverride = popupGlassCustom(),
             edgeDepth = GlassBarMetrics.layout.edgeDepth,
         )
     } else {
