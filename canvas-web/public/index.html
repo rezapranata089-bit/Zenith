@@ -3774,7 +3774,7 @@ else {
   };
 
   check();
-  setInterval(check, 15000);
+  setInterval(function () { if (!document.hidden) check(); }, 15000);
   document.addEventListener("visibilitychange", function () { if (!document.hidden) check(); });
 })();
 </script>

@@ -5,7 +5,7 @@ const { googleToken } = require("./_maintenance");
 const CACHE_MS = 60 * 60 * 1000;
 const CHECK_MS = 60 * 1000;
 const MAX_SKEW_SECONDS = 12 * 60 * 60;
-const cache = { items: null, at: 0, version: null, checkedAt: 0 };
+const cache = { items: null, at: 0, version: null, checkedAt: 0, old: [] };
 
 // One read that changes whenever a canvas is approved, rejected or deleted.
 async function loadVersion() {
@@ -69,7 +69,8 @@ async function loadOwn() {
         },
         limit: 1000
       }
-    })
+    }),
+    signal: AbortSignal.timeout(8000)
   });
   if (!res.ok) throw new Error("Firestore " + res.status);
   const rows = await res.json();
@@ -97,11 +98,11 @@ async function loadOwn() {
 async function loadOld() {
   try {
     const res = await fetch(OLD_MANIFEST, { signal: AbortSignal.timeout(5000) });
-    if (!res.ok) return [];
+    if (!res.ok) return null;
     const data = await res.json();
-    return Array.isArray(data.items) ? data.items : [];
+    return Array.isArray(data.items) ? data.items : null;
   } catch (error) {
-    return [];
+    return null;
   }
 }
 
@@ -113,14 +114,20 @@ module.exports = async (req, res) => {
   }
   try {
     if (!cache.items || Date.now() - cache.checkedAt > CHECK_MS) {
-      const version = await loadVersion();
-      const changed = version !== null && version !== cache.version;
-      if (!cache.items || changed || Date.now() - cache.at > CACHE_MS) {
-        const [own, old] = await Promise.all([loadOwn(), loadOld()]);
-        const seen = new Set(own.map((item) => item.url));
-        cache.items = own.concat(old.filter((item) => item && item.url && !seen.has(item.url)));
-        cache.at = Date.now();
-        cache.version = version;
+      try {
+        const version = await loadVersion();
+        const changed = version !== null && version !== cache.version;
+        if (!cache.items || changed || Date.now() - cache.at > CACHE_MS) {
+          const [own, fetched] = await Promise.all([loadOwn(), loadOld()]);
+          if (fetched) cache.old = fetched;
+          const seen = new Set(own.map((item) => item.url));
+          cache.items = own.concat(cache.old.filter((item) => item && item.url && !seen.has(item.url)));
+          cache.at = Date.now();
+          cache.version = version;
+        }
+      } catch (error) {
+        if (!cache.items) throw error;
+        console.error("canvas refresh", error);
       }
       cache.checkedAt = Date.now();
     }

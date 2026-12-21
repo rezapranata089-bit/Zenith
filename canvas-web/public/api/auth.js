@@ -1,46 +1,12 @@
 const crypto = require("crypto");
 const { guard } = require("./_guard");
+const { googleToken } = require("./_maintenance");
 
 const MAX_AUTH_AGE_SECONDS = 24 * 60 * 60;
 const SESSION_SECONDS = 7 * 24 * 60 * 60;
 const BOT_USERNAME = "Kakenawu_bot";
 const LOGIN_TTL_MS = 5 * 60 * 1000;
 const FS = "https://firestore.googleapis.com/v1/projects/zenith-canvas-17133/databases/(default)/documents";
-const tokenCache = { value: "", exp: 0 };
-
-function b64u(obj) {
-  return Buffer.from(JSON.stringify(obj)).toString("base64url");
-}
-
-async function googleToken() {
-  const now = Math.floor(Date.now() / 1000);
-  if (tokenCache.value && tokenCache.exp - 60 > now) return tokenCache.value;
-  const sa = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
-  const head = b64u({ alg: "RS256", typ: "JWT" });
-  const claim = b64u({
-    iss: sa.client_email,
-    scope: "https://www.googleapis.com/auth/datastore",
-    aud: "https://oauth2.googleapis.com/token",
-    iat: now,
-    exp: now + 3600
-  });
-  const sig = crypto.createSign("RSA-SHA256").update(head + "." + claim).sign(sa.private_key).toString("base64url");
-  const res = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
-      assertion: head + "." + claim + "." + sig
-    }),
-    signal: AbortSignal.timeout(8000)
-  });
-  const json = await res.json();
-  if (!res.ok || !json.access_token) throw new Error("google token " + res.status);
-  tokenCache.value = json.access_token;
-  tokenCache.exp = now + (json.expires_in || 3600);
-  return tokenCache.value;
-}
-
 function verifyTelegram(data, botToken) {
   const hash = String(data.hash || "");
   const lines = Object.keys(data)

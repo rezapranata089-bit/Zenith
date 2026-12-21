@@ -4,6 +4,7 @@ const PROJECT_ID = "zenith-canvas-17133";
 const FS = "https://firestore.googleapis.com/v1/projects/" + PROJECT_ID + "/databases/(default)/documents";
 const DOC_URL = FS + "/config/maintenance";
 const CACHE_MS = 5000;
+const STATE_CACHE_MS = 60000;
 const TEST_URL = FS + "/config/testuser_";
 const testCache = new Map();
 const tokenCache = { value: "", exp: 0 };
@@ -64,7 +65,7 @@ async function getMaintenance(fresh) {
     if (res.status === 404) value = { on: false, message: "", by: "" };
     else if (res.ok) value = parse(await res.json());
     if (value) {
-      stateCache = { value, exp: now + CACHE_MS };
+      stateCache = { value, exp: now + STATE_CACHE_MS };
       return value;
     }
   } catch (error) {}
@@ -129,7 +130,7 @@ async function setMaintenance(on, message, by) {
   );
   if (!res.ok) throw new Error("firestore patch " + res.status);
   const value = { on: !!on, message: cleanMessage, by: cleanBy };
-  stateCache = { value, exp: Date.now() + CACHE_MS };
+  stateCache = { value, exp: Date.now() + STATE_CACHE_MS };
   if (previous.on !== value.on || (value.on && previous.message !== value.message)) {
     await notifyDiscord(value);
   }

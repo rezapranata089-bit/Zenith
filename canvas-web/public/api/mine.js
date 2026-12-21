@@ -1,62 +1,10 @@
 const crypto = require("crypto");
 const { guard } = require("./_guard");
-const { isMaintenance, isTestUser } = require("./_maintenance");
+const { isMaintenance, isTestUser, googleToken, readSession } = require("./_maintenance");
 
 const PROJECT_ID = "zenith-canvas-17133";
 const FS = "https://firestore.googleapis.com/v1/projects/" + PROJECT_ID + "/databases/(default)/documents";
 const SUPABASE_URL = "https://ljckgisqhlypvszlckvf.supabase.co";
-const tokenCache = { value: "", exp: 0 };
-
-function b64u(obj) {
-  return Buffer.from(JSON.stringify(obj)).toString("base64url");
-}
-
-async function googleToken() {
-  const now = Math.floor(Date.now() / 1000);
-  if (tokenCache.value && tokenCache.exp - 60 > now) return tokenCache.value;
-  const sa = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
-  const head = b64u({ alg: "RS256", typ: "JWT" });
-  const claim = b64u({
-    iss: sa.client_email,
-    scope: "https://www.googleapis.com/auth/datastore",
-    aud: "https://oauth2.googleapis.com/token",
-    iat: now,
-    exp: now + 3600
-  });
-  const sig = crypto.createSign("RSA-SHA256").update(head + "." + claim).sign(sa.private_key).toString("base64url");
-  const res = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
-      assertion: head + "." + claim + "." + sig
-    }),
-    signal: AbortSignal.timeout(8000)
-  });
-  const json = await res.json();
-  if (!res.ok || !json.access_token) throw new Error("google token " + res.status);
-  tokenCache.value = json.access_token;
-  tokenCache.exp = now + (json.expires_in || 3600);
-  return tokenCache.value;
-}
-
-function readSession(req) {
-  const header = String(req.headers.authorization || "");
-  const token = header.startsWith("Bearer ") ? header.slice(7) : "";
-  const parts = token.split(".");
-  if (parts.length !== 2) return null;
-  const want = crypto.createHmac("sha256", process.env.SESSION_SECRET).update(parts[0]).digest("base64url");
-  const a = Buffer.from(parts[1]);
-  const b = Buffer.from(want);
-  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
-  try {
-    const payload = JSON.parse(Buffer.from(parts[0], "base64url").toString());
-    return payload.uid && payload.exp > Date.now() / 1000 ? payload : null;
-  } catch (error) {
-    return null;
-  }
-}
-
 async function isAdmin(userId) {
   if (!process.env.TELEGRAM_BOT_TOKEN || !process.env.TELEGRAM_CHAT_ID) return false;
   const url = "https://api.telegram.org/bot" + process.env.TELEGRAM_BOT_TOKEN + "/getChatMember?chat_id=" +
@@ -130,18 +78,25 @@ const findCache = new Map();
 
 async function loadAll(token, coll) {
   const hit = findCache.get(coll);
-  if (hit && Date.now() - hit.at < 30000) return hit.rows;
-  const r = await fetch(FS + ":runQuery", {
-    method: "POST",
-    headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-    body: JSON.stringify({ structuredQuery: { from: [{ collectionId: coll }], limit: 1000 } }),
-    signal: AbortSignal.timeout(8000)
-  });
-  if (!r.ok) throw new Error("firestore query " + r.status);
+  if (hit && Date.now() - hit.at < 60000) return hit.rows;
   const rows = [];
-  for (const row of await r.json()) {
-    if (!row.document) continue;
-    rows.push({ id: row.document.name.split("/").pop(), f: row.document.fields || {} });
+  let last = "";
+  for (let page = 0; page < 10; page++) {
+    const query = { from: [{ collectionId: coll }], orderBy: [{ field: { fieldPath: "__name__" } }], limit: 1000 };
+    if (last) query.startAt = { values: [{ referenceValue: last }], before: false };
+    const r = await fetch(FS + ":runQuery", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+      body: JSON.stringify({ structuredQuery: query }),
+      signal: AbortSignal.timeout(8000)
+    });
+    if (!r.ok) throw new Error("firestore query " + r.status);
+    const found = (await r.json()).filter((row) => row.document);
+    for (const row of found) {
+      rows.push({ id: row.document.name.split("/").pop(), f: row.document.fields || {} });
+    }
+    if (found.length < 1000) break;
+    last = found[found.length - 1].document.name;
   }
   findCache.set(coll, { at: Date.now(), rows });
   return rows;

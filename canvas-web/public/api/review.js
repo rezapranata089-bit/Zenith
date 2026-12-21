@@ -1,39 +1,9 @@
 const crypto = require("crypto");
 const { guard } = require("./_guard");
-const { readSession, isAdminUid } = require("./_maintenance");
+const { googleToken, readSession, isAdminUid } = require("./_maintenance");
 
 const PROJECT_ID = "zenith-canvas-17133";
 const FS = "https://firestore.googleapis.com/v1/projects/" + PROJECT_ID + "/databases/(default)/documents";
-
-function b64u(obj) {
-  return Buffer.from(JSON.stringify(obj)).toString("base64url");
-}
-
-async function googleToken() {
-  const now = Math.floor(Date.now() / 1000);
-  const sa = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
-  const head = b64u({ alg: "RS256", typ: "JWT" });
-  const claim = b64u({
-    iss: sa.client_email,
-    scope: "https://www.googleapis.com/auth/datastore",
-    aud: "https://oauth2.googleapis.com/token",
-    iat: now,
-    exp: now + 3600
-  });
-  const sig = crypto.createSign("RSA-SHA256").update(head + "." + claim).sign(sa.private_key).toString("base64url");
-  const res = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
-      assertion: head + "." + claim + "." + sig
-    }),
-    signal: AbortSignal.timeout(8000)
-  });
-  const json = await res.json();
-  if (!res.ok || !json.access_token) throw new Error("google token " + res.status);
-  return json.access_token;
-}
 
 // The link in the Telegram notification is signed, so only that link opens a pending artwork.
 function signed(id, sig) {
