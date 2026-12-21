@@ -36,6 +36,11 @@ import com.music.zenith.ui.components.backdrop.backdrops.layerBackdrop
 import com.music.zenith.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.music.zenith.ui.components.isGlassSupported
 import com.music.zenith.ui.components.liquidGlassRim
+import com.music.zenith.ui.components.liquidGlass
+import com.music.zenith.ui.components.navGlassTint
+import com.music.zenith.ui.components.popupGlassCustom
+import com.music.zenith.ui.components.POPUP_GLASS_CLARITY
+import com.music.zenith.data.settings.GlassBarMetrics
 import com.music.zenith.ui.components.menuBackdropFrost
 import com.music.zenith.ui.components.refractiveMenuGlass
 import dev.chrisbanes.haze.HazeState
@@ -409,25 +414,31 @@ private class BackdropPlayerFrost(private val backdrop: LayerBackdrop) : PlayerF
         recording = false
     }
 
+    @Composable
     override fun Modifier.frostPanel(shape: Shape, fill: Color): Modifier =
         if (shape is androidx.compose.foundation.shape.CornerBasedShape) {
-            refractiveMenuGlass(backdrop, shape, dark = true, fillOverride = fill)
+            navStyleGlass(shape)
         } else {
             menuBackdropFrost(backdrop, shape, fill)
         }
 
+    @Composable
     override fun Modifier.frostPanel(shape: Shape, fill: Color, saturation: Float): Modifier =
         if (shape is androidx.compose.foundation.shape.CornerBasedShape) {
-            refractiveMenuGlass(backdrop, shape, dark = true, fillOverride = fill)
+            navStyleGlass(shape)
         } else {
             menuBackdropFrost(backdrop, shape, fill, saturation)
         }
 
+    /** Resep kaca nav bar, dengan clarity dan blur khusus popup. */
     @Composable
-    override fun Modifier.frostRim(shape: Shape): Modifier =
-        if (shape is androidx.compose.foundation.shape.CornerBasedShape) {
-            liquidGlassRim(shape, strength = com.music.zenith.ui.components.popupRimStrength())
-        } else {
-            this
-        }
+    private fun Modifier.navStyleGlass(shape: androidx.compose.foundation.shape.CornerBasedShape): Modifier =
+        liquidGlass(
+            shape = shape,
+            surfaceTint = navGlassTint(dark = true),
+            source = backdrop,
+            clarityOverride = POPUP_GLASS_CLARITY,
+            customOverride = popupGlassCustom(),
+            edgeDepth = GlassBarMetrics.layout.edgeDepth,
+        )
 }

@@ -104,7 +104,14 @@ internal fun AudioPopupCard(
                         else -> Modifier.liveMenuFrost(hazeState, glassTint, glassAlpha)
                     }
                 )
-                .liquidGlassRim(POPUP_CARD_SHAPE, strength = popupRimStrength())
+                // Kaca dari frost sudah membawa rim sendiri, sama seperti nav bar.
+                .then(
+                    if (frost == null || reduceDynamicBlur) {
+                        Modifier.liquidGlassRim(POPUP_CARD_SHAPE, strength = popupRimStrength())
+                    } else {
+                        Modifier
+                    },
+                )
                 .glassGlow(POPUP_CARD_SHAPE)
                 // Swallows the tap before it reaches the scrim behind, so
                 // touching the card itself never dismisses it.
