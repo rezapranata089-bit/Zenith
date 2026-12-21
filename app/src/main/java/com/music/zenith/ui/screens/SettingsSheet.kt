@@ -3772,8 +3772,7 @@ private fun LiquidGlassSettingsContent() {
         }
     }
 
-    PopupGlassGroup(dark = false, active = active)
-    PopupGlassGroup(dark = true, active = active)
+    PopupGlassGroup(active = active)
 
     SettingsGroup(
         header = stringResource(R.string.glass_section_ready_presets),
@@ -4496,9 +4495,11 @@ private fun GlassPreset.subtitleRes(): Int = when (this) {
     GlassPreset.DEFAULT -> R.string.glass_preset_default_subtitle
 }
 
-/** Grup setelan kaca popup untuk satu tema. */
+/** Grup setelan kaca popup; saklar memilih preset terang atau gelap yang diedit. */
 @Composable
-private fun PopupGlassGroup(dark: Boolean, active: Boolean) {
+private fun PopupGlassGroup(active: Boolean) {
+    val appIsDark = MaterialTheme.colorScheme.surface.luminance() <= 0.5f
+    var dark by rememberSaveable(appIsDark) { mutableStateOf(appIsDark) }
     val clarityFlow = if (dark) AppSettings.popupGlassClarityLevelDark else AppSettings.popupGlassClarityLevel
     val blurFlow = if (dark) AppSettings.popupGlassBlurDark else AppSettings.popupGlassBlur
     val tintFlow = if (dark) AppSettings.popupGlassTintDark else AppSettings.popupGlassTint
@@ -4508,11 +4509,25 @@ private fun PopupGlassGroup(dark: Boolean, active: Boolean) {
     fun percent(v: Float) = "${(v * 100f).roundToInt()}%"
 
     SettingsGroup(
-        header = stringResource(
-            if (dark) R.string.glass_section_popup_dark else R.string.glass_section_popup_light,
-        ),
+        header = stringResource(R.string.glass_section_popup),
         footer = stringResource(R.string.glass_footer_popup),
     ) {
+        SettingsRow(
+            title = stringResource(R.string.glass_popup_edit_dark),
+            subtitle = stringResource(
+                if (dark) R.string.glass_popup_editing_dark else R.string.glass_popup_editing_light,
+            ),
+            enabled = active,
+            trailing = {
+                IosSwitch(
+                    checked = dark,
+                    onCheckedChange = { dark = it },
+                    enabled = active,
+                )
+            },
+            onClick = { dark = !dark },
+        )
+        RowDivider()
         GlassSliderRow(
             title = stringResource(R.string.glass_popup_clarity),
             valueText = percent(clarity),
