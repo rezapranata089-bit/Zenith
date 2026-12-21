@@ -1600,18 +1600,25 @@ private fun Modifier.fluidPress(source: MutableInteractionSource): Modifier {
         }
 }
 
-/** A credit that links somewhere, when [browseId] is known. */
-internal fun Modifier.opensPage(browseId: String?, onOpen: (String) -> Unit): Modifier =
-    if (browseId == null) {
+/** The song title: opens the same popup as tapping the lead artist's name. */
+@Composable
+internal fun Modifier.opensArtistPopup(
+    credit: ArtistCredit?,
+    onOpenArtist: (browseId: String?, name: String) -> Unit,
+): Modifier =
+    if (credit == null) {
         this
     } else {
-        clip(LinkPressShape).clickable { onOpen(browseId) }
+        clip(LinkPressShape)
+            // Mencatat posisi judul supaya popup tergantung di atasnya.
+            .menuAnchor(hideWhileOpen = false)
+            .clickable { onOpenArtist(credit.browseId, credit.name) }
     }
 
 /**
  * The press shape of anything in the player that links somewhere.
  *
- * Shared with [opensPage] so a credited name inside the artist line and a whole
+ * Shared with [opensArtistPopup] so a credited name inside the artist line and a whole
  * title row above it answer a finger the same way, rather than one drawing a
  * rounded ripple and the other a square one.
  */

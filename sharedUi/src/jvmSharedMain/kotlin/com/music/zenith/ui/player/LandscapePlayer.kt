@@ -698,7 +698,12 @@ internal fun LandscapeCredits(
                         null
                     },
                     badgeWidth = com.music.zenith.ui.components.explicitBadgeSide(),
-                    modifier = Modifier.opensPage(song.albumId, onOpenAlbum),
+                    modifier = Modifier.opensArtistPopup(
+                        credit = remember(song.artist, song.artists, song.artistId) {
+                            artistCredits(song.artist, song.artists, song.artistId).firstOrNull()
+                        },
+                        onOpenArtist = onOpenArtist,
+                    ),
                 )
                 Spacer(Modifier.height(2.dp))
                 ArtistCreditsMarquee(

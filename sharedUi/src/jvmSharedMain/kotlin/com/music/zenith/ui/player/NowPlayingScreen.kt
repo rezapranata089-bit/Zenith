@@ -6802,7 +6802,13 @@ fun NowPlayingScreen(
                                             badgeWidth = com.music.zenith.ui.components.explicitBadgeSide(),
                                             badgeLeading = queueOpen,
                                             onOverflowChange = { titleOverflowing = it },
-                                            modifier = Modifier.opensPage(shown.albumId, onOpenAlbum),
+                                            modifier = Modifier.opensArtistPopup(
+                                                credit = remember(shown.artist, shown.artists, shown.artistId) {
+                                                    artistCredits(shown.artist, shown.artists, shown.artistId)
+                                                        .firstOrNull()
+                                                },
+                                                onOpenArtist = onOpenArtist,
+                                            ),
                                         )
                                         ArtistCreditsMarquee(
                                             text = shown.artist,
