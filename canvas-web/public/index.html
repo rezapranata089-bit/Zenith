@@ -3778,7 +3778,8 @@ else {
     if (document.hidden) return;
     var fast = false;
     try { fast = localStorage.getItem("zc_fast") === "1"; } catch (e) {}
-    if (fast || Date.now() - lastCheck >= 300000) check();
+    var wait = shown ? 30000 : 300000;
+    if (fast || Date.now() - lastCheck >= wait) check();
   }, 5000);
   document.addEventListener("visibilitychange", function () { if (!document.hidden) check(); });
 })();
