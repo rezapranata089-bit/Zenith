@@ -964,12 +964,11 @@ internal fun Modifier.alertGlass(shape: RoundedCornerShape): Modifier {
     val glassOn = LocalLiquidGlassEnabled.current && isGlassSupported()
     val backdrop = LocalMenuBackdrop.current ?: LocalAppBackdrop.current
     return if (glassOn && !reduceDynamicBlur) {
-        // Kaca refraksi tetap ala Apple Music, tidak mengikuti slider glass app.
-        refractiveMenuGlass(
-            backdrop = backdrop,
+        // Resep kaca yang sama persis dengan nav bar.
+        liquidGlass(
             shape = shape,
-            dark = colors.dark,
-            fillOverride = navGlassTint(colors.dark),
+            source = backdrop,
+            edgeDepth = GlassBarMetrics.layout.edgeDepth,
         )
     } else {
         background(colors.fill, shape)

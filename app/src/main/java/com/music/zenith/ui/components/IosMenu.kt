@@ -215,17 +215,18 @@ fun Modifier.iosMenuPanel(
         }
         shadowed.clip(IosMenuShape).optimizedHazeEffect(state = hazeState, style = style)
     } else if (backdropFrost) {
-        // Kaca refraksi tetap ala Apple Music; tidak mengikuti slider glass app.
-        shadowed.refractiveMenuGlass(
-            backdrop = backdrop,
+        // Resep kaca yang sama persis dengan nav bar, termasuk slider glass app.
+        liquidGlass(
             shape = RoundedCornerShape(30.dp),
-            dark = colors.dark,
-            fillOverride = fill,
+            source = backdrop,
+            edgeDepth = GlassBarMetrics.layout.edgeDepth,
         )
     } else {
         shadowed.clip(IosMenuShape).background(fill)
     }
     val clipped = surface.clip(IosMenuShape)
+    // liquidGlass sudah membawa rim sendiri; rim dan border tambahan membuatnya beda.
+    if (backdropFrost) return clipped
     val rimmed = if (glassRim && glassOn) {
         clipped.liquidGlassRim(
             RoundedCornerShape(30.dp).continuous(),
