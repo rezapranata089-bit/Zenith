@@ -129,7 +129,7 @@ object SfIcons {
     val Animation: ImageVector by lazy { bold(SfSymbols.Monochrome.SFFigureWalkMotion) }
     val Appearance: ImageVector by lazy { bold(SfSymbols.Monochrome.SFPaintbrushPointed) }
     val Apps: ImageVector by lazy { bold(SfSymbols.Monochrome.SFSquareGrid2x2) }
-    val ArrowBack: ImageVector by lazy { bold(SfSymbols.Monochrome.SFChevronBackward) }
+    val ArrowBack: ImageVector by lazy { bold(SfSymbols.Monochrome.SFChevronBackward, BACK_STROKE) }
     val AutoAwesome: ImageVector by lazy { bold(SfSymbols.Monochrome.SFSparkles) }
     val BarChart: ImageVector by lazy { bold(SfSymbols.Monochrome.SFChartBar) }
     val Bluetooth: ImageVector by lazy { bold(SfSymbols.Monochrome.SFHeadphones) }
@@ -253,6 +253,9 @@ object SfIcons {
     /** Added to every line, in the symbols' own units: Regular's ~1.7 to Bold's ~2.6. */
     internal const val BOLD_STROKE = 0.9f
 
+    /** The back chevron is drawn heavier than the rest, as in Apple Music. */
+    private const val BACK_STROKE = 1.6f
+
     /**
      * The port cuts every symbol to its own bounds, so drawn as it comes each one
      * is stretched to fill whatever box it is given: a square gear fills it, a wide
@@ -292,8 +295,8 @@ object SfIcons {
     }
 
     /** Grown by half the stroke on every side, which the added line reaches into. */
-    private fun bold(regular: ImageVector): ImageVector {
-        val pad = BOLD_STROKE / 2f
+    private fun bold(regular: ImageVector, extraStroke: Float = BOLD_STROKE): ImageVector {
+        val pad = extraStroke / 2f
         return canvas(
             name = regular.name + ".bold",
             width = regular.viewportWidth + pad * 2f,
@@ -301,7 +304,7 @@ object SfIcons {
             autoMirror = regular.autoMirror,
         ) {
             addGroup(translationX = pad, translationY = pad)
-            copyInto(this, regular.root)
+            copyInto(this, regular.root, extraStroke)
             clearGroup()
         }
     }
