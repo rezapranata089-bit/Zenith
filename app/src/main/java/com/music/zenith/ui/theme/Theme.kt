@@ -239,7 +239,9 @@ fun ZenithTheme(
     // Kegelapan popup mengikuti tema aktif.
     val shadeLight by AppSettings.popupGlassShade.collectAsStateWithLifecycle()
     val shadeDark by AppSettings.popupGlassShadeDark.collectAsStateWithLifecycle()
-    SideEffect { popupShadeAlpha = if (darkTheme) shadeDark else shadeLight }
+    // Dibaca saat komposisi supaya perubahan slider memicu rekomposisi.
+    val popupShade = if (darkTheme) shadeDark else shadeLight
+    SideEffect { popupShadeAlpha = popupShade }
     MaterialTheme(
         colorScheme = scheme,
         typography = when (font) {
