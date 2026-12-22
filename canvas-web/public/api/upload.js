@@ -301,12 +301,11 @@ async function notifyGroup(docId, item) {
   try {
     const base = "https://api.telegram.org/bot" + process.env.TELEGRAM_BOT_TOKEN;
     const text = "\uD83C\uDFAC <b>New canvas awaiting approval</b>\n\n" +
-      "<b>Title:</b> " + esc(item.song) + "\n" +
+      "<b>Title:</b> <code>" + esc(item.song) + "</code>\n" +
       "<b>Artist:</b> <code>" + esc(item.artist) + "</code>\n" +
       "<b>Album:</b> <code>" + esc(item.album || "-") + "</code>\n" +
       "<b>Uploader:</b> <code>" + esc(item.uname || "-") + "</code>\n" +
-      "<b>Duration:</b> " + item.duration + " seconds\n\n" +
-      '<a href="' + esc(item.url) + '">Open video</a>';
+      "<b>Duration:</b> " + item.duration + " seconds";
     const common = {
       chat_id: process.env.TELEGRAM_CHAT_ID,
       parse_mode: "HTML",
@@ -328,7 +327,13 @@ async function notifyGroup(docId, item) {
       return r.json();
     };
     const sent = await send("sendVideo", { video: item.url, caption: text, supports_streaming: true });
-    if (!sent.ok) await send("sendMessage", { text, disable_web_page_preview: false });
+    // Without the video attached, the link is the only way to review it.
+    if (!sent.ok) {
+      await send("sendMessage", {
+        text: text + '\n\n<a href="' + esc(item.url) + '">Open video</a>',
+        disable_web_page_preview: false
+      });
+    }
   } catch (error) {}
 }
 
