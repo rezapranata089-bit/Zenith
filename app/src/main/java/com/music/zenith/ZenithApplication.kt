@@ -69,7 +69,7 @@ class ZenithApplication : Application(), SingletonImageLoader.Factory, Configura
         // The player is drawn by the shared UI module; this is what it reads
         // underneath — settings, the Canvas decoder, outputs, the party.
         AndroidStreamHooks.installEarly()
-        PlayerPlatform.install(AndroidPlayerHost(com.music.zenith.applemusicblur.AppleBlurCore.bind(this)))
+        PlayerPlatform.install(AndroidPlayerHost(this))
         com.music.zenith.ui.AppUi.install(com.music.zenith.ui.AndroidAppUiHost)
         // The shared data layer (lyrics, the YouTube Music client) logs to
         // logcat on debug builds only, as the app's own DebugLog always has.

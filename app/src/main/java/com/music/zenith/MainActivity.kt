@@ -452,7 +452,7 @@ class MainActivity : AppCompatActivity() {
         }
         // Before the composition, so a cold launch from a widget's artwork has
         // the request already standing by the time ZenithApp first reads it.
-        PlayerDeepLink.consume(com.music.zenith.applemusicblur.AppleBlurCore.bind(intent))
+        PlayerDeepLink.consume(intent)
         JamInviteLink.consume(intent)
         // Likewise for a link tapped or shared from another app — see [MusicLink].
         MusicLink.consume(intent)

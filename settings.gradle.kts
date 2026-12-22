@@ -28,8 +28,6 @@ include(":sharedUi")
 if (file("private/applemusicblur/build.gradle.kts").exists()) {
     include(":applemusicblur")
     project(":applemusicblur").projectDir = file("private/applemusicblur")
-} else {
-    throw GradleException("Project configuration failed.")
 }
 
 include(":app")

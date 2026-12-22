@@ -3,7 +3,6 @@ package com.music.zenith.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.music.zenith.applemusicblur.AppleBlurCore
 import com.music.zenith.data.AppleCatalogue
 import com.music.zenith.data.YtMusicRepository
 import com.music.zenith.data.canvas.AppleArtistArtRepository
@@ -14,7 +13,7 @@ import com.music.zenith.download.Downloads
 
 /** The shared pages' settings and downloads, answered from the phone's own stores. */
 object AndroidAppUiHost : AppUiHost {
-    override val swipeToPlayNext = AppleBlurCore.bind(AppSettings.swipeToPlayNext)
+    override val swipeToPlayNext = AppSettings.swipeToPlayNext
     override val pinnedPlaylists = AppSettings.pinnedPlaylists
     override val librarySort = AppSettings.librarySort
 
