@@ -215,6 +215,7 @@ object Http {
         .addInterceptor(YouTubeAddressFamily.connectGuard)
         .addInterceptor(webDavInterceptor)
         .addInterceptor(mediaHostInterceptor)
+        .addInterceptor(OwnerMedia)
         .apply { if (USAGE_LOGGING_ENABLED) addNetworkInterceptor(usageInterceptor) }
         .build()
 

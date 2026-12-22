@@ -1,6 +1,6 @@
 const crypto = require("crypto");
 const { guard } = require("./_guard");
-const { isMaintenance, isTestUser, googleToken, readSession, signForOwner } = require("./_maintenance");
+const { isMaintenance, isTestUser, googleToken, readSession, signForOwner, isOwnerUid, signUrl, makeAppToken, readAppToken } = require("./_maintenance");
 
 const PROJECT_ID = "zenith-canvas-17133";
 const FS = "https://firestore.googleapis.com/v1/projects/" + PROJECT_ID + "/databases/(default)/documents";
@@ -104,6 +104,24 @@ async function loadAll(token, coll) {
 
 module.exports = async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
+  if (req.method === "GET") {
+    if (!guard(req, res, "media", 300, 60 * 1000)) return;
+    const uid = readAppToken(req);
+    if (!uid || !(await isOwnerUid(uid))) {
+      res.status(403).json({ error: "forbidden" });
+      return;
+    }
+    const bucket = String((req.query && req.query.b) || "");
+    const file = String((req.query && req.query.f) || "");
+    if (!/^(canvas|artwork)$/.test(bucket) || !/^[A-Za-z0-9_-]+\.[A-Za-z0-9]+$/.test(file)) {
+      res.status(400).json({ error: "bad_file" });
+      return;
+    }
+    const url = SUPABASE_URL + "/storage/v1/object/public/" + bucket + "/" + file;
+    res.setHeader("Location", await signUrl(url, 7 * 24 * 60 * 60));
+    res.status(302).end();
+    return;
+  }
   if (!guard(req, res, "mine", 30, 60 * 1000)) return;
   if (await isMaintenance(req)) {
     res.status(503).json({ error: "maintenance" });
@@ -127,7 +145,15 @@ module.exports = async (req, res) => {
     const token = await googleToken();
     const body = req.body && typeof req.body === "object" ? req.body : {};
     if (body.action === "role") {
-      res.status(200).json({ admin: await isAdmin(session.uid) });
+      res.status(200).json({ admin: await isAdmin(session.uid), owner: await isOwnerUid(session.uid) });
+      return;
+    }
+    if (body.action === "appLink") {
+      if (!(await isOwnerUid(session.uid))) {
+        res.status(403).json({ error: "forbidden" });
+        return;
+      }
+      res.status(200).json({ token: makeAppToken(session.uid) });
       return;
     }
     if (body.action === "browse") {

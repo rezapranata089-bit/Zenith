@@ -180,6 +180,34 @@ function readSession(req) {
 
 const adminCache = new Map();
 
+const APP_TOKEN_SECONDS = 365 * 24 * 60 * 60;
+
+function appSignature(body) {
+  return crypto.createHmac("sha256", process.env.SESSION_SECRET).update("app:" + body).digest("base64url");
+}
+
+function makeAppToken(uid) {
+  const exp = Math.floor(Date.now() / 1000) + APP_TOKEN_SECONDS;
+  const body = Buffer.from(JSON.stringify({ uid: String(uid), exp })).toString("base64url");
+  return body + "." + appSignature(body);
+}
+
+function readAppToken(req) {
+  if (!process.env.SESSION_SECRET) return null;
+  const header = String(req.headers.authorization || "");
+  const parts = (header.startsWith("Bearer ") ? header.slice(7) : "").split(".");
+  if (parts.length !== 2) return null;
+  const want = Buffer.from(appSignature(parts[0]));
+  const got = Buffer.from(parts[1]);
+  if (got.length !== want.length || !crypto.timingSafeEqual(got, want)) return null;
+  try {
+    const payload = JSON.parse(Buffer.from(parts[0], "base64url").toString());
+    return payload.uid && payload.exp > Date.now() / 1000 ? payload.uid : null;
+  } catch (error) {
+    return null;
+  }
+}
+
 const SUPABASE_URL = "https://ljckgisqhlypvszlckvf.supabase.co";
 const SIGNED_URL_SECONDS = 60 * 60;
 let closedCache = { value: false, exp: 0 };
@@ -206,14 +234,14 @@ async function isBucketClosed() {
   return closedCache.value;
 }
 
-async function signUrl(url) {
+async function signUrl(url, seconds = SIGNED_URL_SECONDS) {
   const match = String(url || "").match(/\/storage\/v1\/object\/public\/(canvas|artwork)\/([^?#]+)$/);
   if (!match) return url;
   try {
     const res = await fetch(SUPABASE_URL + "/storage/v1/object/sign/" + match[1] + "/" + match[2], {
       method: "POST",
       headers: { apikey: process.env.SUPABASE_SECRET_KEY, "Content-Type": "application/json" },
-      body: JSON.stringify({ expiresIn: SIGNED_URL_SECONDS }),
+      body: JSON.stringify({ expiresIn: seconds }),
       signal: AbortSignal.timeout(8000)
     });
     if (!res.ok) return url;
@@ -320,4 +348,4 @@ async function isMaintenance(req) {
   return true;
 }
 
-module.exports = { googleToken, getMaintenance, setMaintenance, isMaintenance, readSession, isAdminUid, isTestUser, setTestUser, setCanvasPublic, notifyDiscord, isOwnerUid, isBucketClosed, signUrl, signForOwner };
+module.exports = { googleToken, getMaintenance, setMaintenance, isMaintenance, readSession, isAdminUid, isTestUser, setTestUser, setCanvasPublic, notifyDiscord, isOwnerUid, isBucketClosed, signUrl, signForOwner, makeAppToken, readAppToken };

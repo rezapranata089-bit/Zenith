@@ -591,6 +591,7 @@
           <div><b id="stOk">0</b><span>Approved</span></div>
         </div>
         <div id="quotaBox" class="quota" hidden></div>
+        <a id="appLink" class="chipBtn" style="text-decoration:none" hidden>Hubungkan APK</a>
         <button id="logout" class="chipBtn">Sign out</button>
       </div>
     </div>
@@ -767,6 +768,7 @@ function refreshRole() {
   syncAdminSearch();
   if (!session()) {
     isAdmin = false;
+    $("appLink").hidden = true;
     try { localStorage.removeItem(ADMIN_HINT); } catch (e) {}
     syncTabs();
     syncAdminSearch();
@@ -774,6 +776,14 @@ function refreshRole() {
   }
   api("mine", { action: "role" }).then((d) => {
     const next = !!(d && d.admin);
+    const appLink = $("appLink");
+    appLink.hidden = true;
+    if (d && d.owner) {
+      api("mine", { action: "appLink" }).then((r) => {
+        appLink.href = "zenithowner://link?token=" + encodeURIComponent(r.token);
+        appLink.hidden = false;
+      }).catch(() => {});
+    }
     try { localStorage.setItem(ADMIN_HINT, next ? "1" : "0"); } catch (e) {}
     const changed = next !== isAdmin;
     isAdmin = next;
