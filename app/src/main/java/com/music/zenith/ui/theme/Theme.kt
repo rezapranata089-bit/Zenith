@@ -20,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.zenith.data.settings.AppSettings
 import com.music.zenith.ui.components.popupShadeAlpha
+import com.music.zenith.ui.components.playerPopupShadeAlpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
@@ -241,7 +242,10 @@ fun ZenithTheme(
     val shadeDark by AppSettings.popupGlassShadeDark.collectAsStateWithLifecycle()
     // Dibaca saat komposisi supaya perubahan slider memicu rekomposisi.
     val popupShade = if (darkTheme) shadeDark else shadeLight
-    SideEffect { popupShadeAlpha = popupShade }
+    SideEffect {
+        popupShadeAlpha = popupShade
+        playerPopupShadeAlpha = shadeDark
+    }
     MaterialTheme(
         colorScheme = scheme,
         typography = when (font) {

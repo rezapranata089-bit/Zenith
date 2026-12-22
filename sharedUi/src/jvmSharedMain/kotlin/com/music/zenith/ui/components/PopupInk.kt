@@ -5,13 +5,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 
-/** True saat tema terang aktif. */
+/** Popup player selalu memakai tampilan gelap, apa pun temanya. */
 @Composable
-fun isLightPopup(): Boolean = MaterialTheme.colorScheme.surface.luminance() > 0.5f
+fun isLightPopup(): Boolean = false
 
-/** Warna teks dan ikon popup: hitam di tema terang, putih di tema gelap. */
+/** Warna teks dan ikon popup player. */
 @Composable
-fun popupInk(): Color = if (isLightPopup()) Color.Black else Color.White
+fun popupInk(): Color = Color.White
 
 /** Kaca popup di tema terang. */
 val POPUP_LIGHT_GLASS = Color(0xFFF2F2F7)

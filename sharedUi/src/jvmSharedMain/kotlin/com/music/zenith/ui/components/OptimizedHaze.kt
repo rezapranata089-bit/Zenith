@@ -88,6 +88,12 @@ const val POPUP_SHADE_DEFAULT = 0.55f
 /** How dark the wash over every popup's glass is; set by the app module. */
 var popupShadeAlpha: Float by mutableStateOf(POPUP_SHADE_DEFAULT)
 
+/** Kegelapan popup player: selalu mengikuti nilai mode gelap. */
+var playerPopupShadeAlpha: Float by mutableStateOf(POPUP_SHADE_DEFAULT)
+
+fun Modifier.playerPopupShade(): Modifier =
+    drawBehind { drawRect(POPUP_SHADE_COLOR, alpha = playerPopupShadeAlpha) }
+
 private val POPUP_SHADE_COLOR = Color(0xFF1F1A1C)
 
 /** Dark wash over a popup's glass, drawn under its content. [strength] softens it where the text is dark. */

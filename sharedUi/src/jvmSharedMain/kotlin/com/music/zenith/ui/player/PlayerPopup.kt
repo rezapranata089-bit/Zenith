@@ -63,6 +63,7 @@ import com.music.zenith.ui.components.popupShade
 import com.music.zenith.ui.components.POPUP_LIGHT_GLASS
 import com.music.zenith.ui.components.POPUP_LIGHT_GLASS_ALPHA
 import com.music.zenith.ui.components.isLightPopup
+import com.music.zenith.ui.components.playerPopupShade
 import com.music.zenith.ui.components.popupInk
 import com.music.zenith.ui.components.glassGlow
 import com.music.zenith.ui.utils.containSheetGestures
@@ -267,7 +268,7 @@ internal fun PlayerPopup(
                         else -> Modifier.liveMenuFrost(hazeState, glassFill.copy(alpha = 1f), glassFill.alpha)
                     },
                 )
-                .popupShade(if (light) 0.5f else 1f)
+                .playerPopupShade()
                 .then(frost?.let { with(it) { Modifier.frostRim(POPUP_SHAPE) } } ?: Modifier)
                 .border(0.5.dp, Color.White.copy(alpha = if (frost == null) 0.10f else 0f), POPUP_SHAPE)
                 .onSizeChanged { cardSize = it }

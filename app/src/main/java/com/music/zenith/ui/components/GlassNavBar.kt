@@ -142,7 +142,8 @@ fun GlassNavBar(
     val defaultBlurScale = com.music.zenith.data.settings.GlassClarity(
         com.music.zenith.data.settings.AppSettings.POPUP_CLARITY_DEFAULT,
     ).blurScale
-    val playerBlur = popupGlassCustom().blur * popupGlassClarity().blurScale / defaultBlurScale
+    val playerBlur =
+        popupGlassCustom(dark = true).blur * popupGlassClarity(dark = true).blurScale / defaultBlurScale
     androidx.compose.runtime.SideEffect {
         navBarGlassTintDark = if (publishTint) playerTint else null
         popupBlurScale = if (publishTint) playerBlur else 1f

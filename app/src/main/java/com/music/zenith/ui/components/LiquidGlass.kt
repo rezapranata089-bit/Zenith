@@ -112,8 +112,9 @@ private fun Color.scaleAlpha(factor: Float): Color =
 
 /** Kejernihan khusus popup, dipisah per tema terang dan gelap. */
 @Composable
-fun popupGlassClarity(): GlassClarity {
-    val dark = MaterialTheme.colorScheme.surface.luminance() <= 0.5f
+fun popupGlassClarity(
+    dark: Boolean = MaterialTheme.colorScheme.surface.luminance() <= 0.5f,
+): GlassClarity {
     val flow = if (dark) AppSettings.popupGlassClarityLevelDark else AppSettings.popupGlassClarityLevel
     val level by flow.collectAsStateWithLifecycle()
     return GlassClarity(level)
@@ -121,9 +122,10 @@ fun popupGlassClarity(): GlassClarity {
 
 /** Blur dan tint popup terpisah; efek lain tetap mengikuti pengaturan app. */
 @Composable
-fun popupGlassCustom(): GlassCustom {
+fun popupGlassCustom(
+    dark: Boolean = MaterialTheme.colorScheme.surface.luminance() <= 0.5f,
+): GlassCustom {
     val custom by AppSettings.glassCustom.collectAsStateWithLifecycle()
-    val dark = MaterialTheme.colorScheme.surface.luminance() <= 0.5f
     val blurFlow = if (dark) AppSettings.popupGlassBlurDark else AppSettings.popupGlassBlur
     val tintFlow = if (dark) AppSettings.popupGlassTintDark else AppSettings.popupGlassTint
     val blur by blurFlow.collectAsStateWithLifecycle()
@@ -136,7 +138,7 @@ fun popupGlassCustom(): GlassCustom {
 fun navGlassTint(
     dark: Boolean = MaterialTheme.colorScheme.surface.luminance() <= 0.5f,
 ): Color {
-    val factor = popupGlassClarity().tintAlpha * popupGlassCustom().tint / SURFACE_OPACITY
+    val factor = popupGlassClarity(dark).tintAlpha * popupGlassCustom(dark).tint / SURFACE_OPACITY
     return if (dark) {
         GLASS_DARK_BODY.scaleAlpha(factor).compositeOver(
             Color.Black.copy(alpha = (GLASS_DARK_BODY_SHADE * factor).coerceIn(0f, 1f)),
