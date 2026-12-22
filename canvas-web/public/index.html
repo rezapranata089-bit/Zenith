@@ -2885,7 +2885,51 @@ async function uploadVideo(file, kind, gif, style) {
   } finally {
     prog.hidden = true;
   }
+  if (ticket.thumbUrl) await sendThumb(file, ticket.thumbUrl);
   return ticket.name;
+}
+
+function makeThumb(file) {
+  return new Promise((resolve) => {
+    const video = document.createElement("video");
+    const objectUrl = URL.createObjectURL(file);
+    let timer = 0;
+    const done = (blob) => {
+      clearTimeout(timer);
+      URL.revokeObjectURL(objectUrl);
+      resolve(blob);
+    };
+    timer = setTimeout(() => done(null), 8000);
+    video.muted = true;
+    video.playsInline = true;
+    video.preload = "auto";
+    video.onloadeddata = () => { video.currentTime = 0.1; };
+    video.onseeked = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 240;
+      canvas.height = 240;
+      canvas.getContext("2d").drawImage(video, 0, 0, 240, 240);
+      canvas.toBlob(done, "image/jpeg", 0.7);
+    };
+    video.onerror = () => done(null);
+    video.src = objectUrl;
+  });
+}
+
+// A failed thumbnail must not fail the upload: the list falls back to the video.
+async function sendThumb(file, url) {
+  try {
+    const blob = await makeThumb(file);
+    if (!blob) return;
+    await fetch(url, {
+      method: "PUT",
+      headers: { "Content-Type": "image/jpeg", "cache-control": "max-age=31536000" },
+      body: blob,
+      signal: AbortSignal.timeout(8000)
+    });
+  } catch (error) {
+    console.warn("thumbnail upload", error);
+  }
 }
 
 let previewUrl = "";
@@ -3024,8 +3068,13 @@ const thumbObserver = new IntersectionObserver((entries) => {
     if (!e.isIntersecting) continue;
     const v = e.target;
     thumbObserver.unobserve(v);
-    v.preload = "metadata";
-    v.src = v.dataset.src;
+    const img = new Image();
+    img.onload = () => { v.poster = img.src; };
+    img.onerror = () => {
+      v.preload = "metadata";
+      v.src = v.dataset.src;
+    };
+    img.src = v.dataset.src.replace(/\.mp4#t=0\.1$/, ".jpg");
   }
 }, { rootMargin: "200px" });
 

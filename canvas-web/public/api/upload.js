@@ -236,7 +236,7 @@ async function purgeStale() {
     });
     removed += 1;
   }
-  await purgeOrphans(headers, cutoff, "canvases", "canvas", /^\d+-[0-9a-f-]{36}\.mp4$/);
+  await purgeOrphans(headers, cutoff, "canvases", "canvas", /^\d+-[0-9a-f-]{36}\.(mp4|jpg)$/);
   await purgeArtworks(headers);
   await purgeOrphans(headers, cutoff, "artworks", ART_BUCKET, /^\d+-[0-9a-f-]{36}\.(png|gif|webp)$/);
 }
@@ -278,7 +278,7 @@ async function purgeOrphans(headers, cutoff, coll, bucket, pattern) {
     if (!Array.isArray(files) || !files.length) break;
     for (const file of files) {
       const name = String(file.name || "");
-      if (!pattern.test(name) || known.has(name)) continue;
+      if (!pattern.test(name) || known.has(name.replace(/\.jpg$/, ".mp4"))) continue;
       const made = Date.parse(file.created_at || "");
       if (made && made <= cutoff) orphans.push(name);
     }
@@ -806,7 +806,19 @@ module.exports = async (req, res) => {
       });
       if (!r.ok) throw new Error("supabase sign " + r.status);
       const data = await r.json();
-      res.status(200).json({ name, uploadUrl: SUPABASE_URL + "/storage/v1" + data.url, remaining: DAILY_LIMIT - used });
+      let thumbUrl = "";
+      try {
+        const t = await fetch(SUPABASE_URL + "/storage/v1/object/upload/sign/canvas/" + name.replace(/\.mp4$/, ".jpg"), {
+          method: "POST",
+          headers: { apikey: process.env.SUPABASE_SECRET_KEY, "Content-Type": "application/json" },
+          body: "{}",
+          signal: AbortSignal.timeout(8000)
+        });
+        if (t.ok) thumbUrl = SUPABASE_URL + "/storage/v1" + (await t.json()).url;
+      } catch (error) {
+        console.error("thumb sign", error);
+      }
+      res.status(200).json({ name, uploadUrl: SUPABASE_URL + "/storage/v1" + data.url, thumbUrl, remaining: DAILY_LIMIT - used });
       return;
     }
 
