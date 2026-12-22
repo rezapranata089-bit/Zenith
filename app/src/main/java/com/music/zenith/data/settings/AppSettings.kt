@@ -987,10 +987,10 @@ object AppSettings {
     /** Kejernihan, blur, dan tint khusus popup; terpisah dari nav bar. */
     val popupGlassClarityLevel = MutableStateFlow(POPUP_CLARITY_DEFAULT)
     val popupGlassBlur = MutableStateFlow(1f)
-    val popupGlassTint = MutableStateFlow(1f)
+    val popupGlassTint = MutableStateFlow(POPUP_TINT_DEFAULT_LIGHT)
     val popupGlassClarityLevelDark = MutableStateFlow(POPUP_CLARITY_DEFAULT)
     val popupGlassBlurDark = MutableStateFlow(1f)
-    val popupGlassTintDark = MutableStateFlow(1f)
+    val popupGlassTintDark = MutableStateFlow(POPUP_TINT_DEFAULT_DARK)
 
     /** Pengaturan manual tiap efek Liquid Glass (blur, refraksi, pelangi, tepi, bayangan, kualitas). */
     val glassCustom = MutableStateFlow(GlassPreset.DEFAULT.custom)
@@ -1782,13 +1782,13 @@ object AppSettings {
         frostedGlass.value = prefs.getBoolean(KEY_FROSTED_GLASS, false)
         popupGlassClarityLevel.value = prefs.getFloat(KEY_POPUP_GLASS_CLARITY, POPUP_CLARITY_DEFAULT)
         popupGlassBlur.value = prefs.getFloat(KEY_POPUP_GLASS_BLUR, 1f)
-        popupGlassTint.value = prefs.getFloat(KEY_POPUP_GLASS_TINT, 1f)
+        popupGlassTint.value = prefs.getFloat(KEY_POPUP_GLASS_TINT, POPUP_TINT_DEFAULT_LIGHT)
         popupGlassClarityLevelDark.value =
-            prefs.getFloat(KEY_POPUP_GLASS_CLARITY + KEY_DARK_SUFFIX, popupGlassClarityLevel.value)
+            prefs.getFloat(KEY_POPUP_GLASS_CLARITY + KEY_DARK_SUFFIX, POPUP_CLARITY_DEFAULT)
         popupGlassBlurDark.value =
-            prefs.getFloat(KEY_POPUP_GLASS_BLUR + KEY_DARK_SUFFIX, popupGlassBlur.value)
+            prefs.getFloat(KEY_POPUP_GLASS_BLUR + KEY_DARK_SUFFIX, 1f)
         popupGlassTintDark.value =
-            prefs.getFloat(KEY_POPUP_GLASS_TINT + KEY_DARK_SUFFIX, popupGlassTint.value)
+            prefs.getFloat(KEY_POPUP_GLASS_TINT + KEY_DARK_SUFFIX, POPUP_TINT_DEFAULT_DARK)
         val glassDefault = GlassPreset.DEFAULT
         glassClarity.value = GlassClarity(
             if (prefs.contains(KEY_GLASS_CLARITY_LEVEL)) {
@@ -2853,7 +2853,7 @@ object AppSettings {
     fun resetPopupGlass(dark: Boolean) {
         setPopupGlassClarity(dark, POPUP_CLARITY_DEFAULT)
         setPopupGlassBlur(dark, 1f)
-        setPopupGlassTint(dark, 1f)
+        setPopupGlassTint(dark, if (dark) POPUP_TINT_DEFAULT_DARK else POPUP_TINT_DEFAULT_LIGHT)
     }
 
     fun setGlassCustom(value: GlassCustom) {
@@ -4242,7 +4242,9 @@ object AppSettings {
     private const val KEY_POPUP_GLASS_BLUR = "popup_glass_blur"
     private const val KEY_POPUP_GLASS_TINT = "popup_glass_tint"
     private const val KEY_DARK_SUFFIX = "_dark"
-    const val POPUP_CLARITY_DEFAULT = 0.7f
+    const val POPUP_CLARITY_DEFAULT = 1f
+    const val POPUP_TINT_DEFAULT_LIGHT = 0.93f
+    const val POPUP_TINT_DEFAULT_DARK = 1.37f
     private const val KEY_GLASS_BLUR = "glass_custom_blur"
     private const val KEY_GLASS_SATURATION = "glass_custom_saturation"
     private const val KEY_GLASS_TINT = "glass_custom_tint"
