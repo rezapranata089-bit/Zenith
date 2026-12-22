@@ -78,7 +78,7 @@ async function notifyDiscord(state) {
     console.error("DISCORD_STATUS_WEBHOOK_URL is not set");
     return;
   }
-  const embed = state.on
+  const embed = state.embed || (state.on
     ? {
         title: "\uD83D\uDEE0 Server maintenance",
         description: state.message || "Zenith Canvas is under maintenance. We will be back soon.",
@@ -88,7 +88,7 @@ async function notifyDiscord(state) {
         title: "\u2705 Server is back online",
         description: "Zenith Canvas is up and running again. Thanks for your patience!",
         color: 0x22c55e
-      };
+      });
   embed.timestamp = new Date().toISOString();
   try {
     const res = await fetch(url, {
@@ -96,9 +96,9 @@ async function notifyDiscord(state) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         username: process.env.DISCORD_STATUS_USERNAME || "Zenith Canvas",
-        content: "@everyone",
+        content: state.embed ? undefined : "@everyone",
         embeds: [embed],
-        allowed_mentions: { parse: ["everyone"] }
+        allowed_mentions: { parse: state.embed ? [] : ["everyone"] }
       }),
       signal: AbortSignal.timeout(5000)
     });
@@ -263,4 +263,4 @@ async function isMaintenance(req) {
   return true;
 }
 
-module.exports = { googleToken, getMaintenance, setMaintenance, isMaintenance, readSession, isAdminUid, isTestUser, setTestUser, setCanvasPublic };
+module.exports = { googleToken, getMaintenance, setMaintenance, isMaintenance, readSession, isAdminUid, isTestUser, setTestUser, setCanvasPublic, notifyDiscord };
