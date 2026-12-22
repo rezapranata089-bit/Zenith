@@ -2421,6 +2421,15 @@ fun SettingsScreen(
                             context.openLink("https://t.me/+8ECIhA8_kdkwZWU1")
                         },
                     )
+                    Text(
+                        text = "Discord",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) Color.Black else Color.White,
+                        textDecoration = TextDecoration.Underline,
+                        modifier = Modifier.clickable {
+                            context.openLink("https://discord.gg/H8kVA2jQg")
+                        },
+                    )
                 }
                 Text(
                     text = "Made by Zeuxxi",
