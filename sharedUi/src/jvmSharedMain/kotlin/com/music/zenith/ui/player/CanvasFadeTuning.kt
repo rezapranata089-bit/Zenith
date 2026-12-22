@@ -456,7 +456,7 @@ internal object ControlLayoutTuning {
      */
     private val DEFAULTS = arrayOf(
         ControlProfile(scrubTop = 0.00f, transportTop = 24.10f, transportBottom = 0.00f, volumeTop = 8.00f, volumeBottom = 12.00f, volumeSlot = 28.00f, actionsTop = 0.00f, bottomPad = 32.87f, titleSeparate = true, artExtra = 8.33f, titleExtra = 12.22f),
-        ControlProfile(scrubTop = 0.00f, transportTop = 16.53f, transportBottom = 5.00f, volumeTop = 11.67f, volumeBottom = 11.25f, volumeSlot = 28.00f, actionsTop = 0.00f, bottomPad = 32.87f, titleSeparate = true, artExtra = 20.89f, titleExtra = 31.94f),
+        ControlProfile(scrubTop = 0.00f, transportTop = 27.03f, transportBottom = 5.00f, volumeTop = 11.67f, volumeBottom = 11.25f, volumeSlot = 28.00f, actionsTop = 0.00f, bottomPad = 32.87f, titleSeparate = true, artExtra = 20.89f, titleExtra = 24.94f),
         ControlProfile(scrubTop = 0.00f, transportTop = 28.00f, transportBottom = 0.00f, volumeTop = 8.00f, volumeBottom = 12.00f, volumeSlot = 19.41f, actionsTop = 0.00f, bottomPad = 32.00f, titleSeparate = true, artExtra = -4.69f, titleExtra = 12.89f),
         ControlProfile(scrubTop = 0.00f, transportTop = 28.00f, transportBottom = 0.00f, volumeTop = 8.00f, volumeBottom = 12.00f, volumeSlot = 28.00f, actionsTop = 0.00f, bottomPad = 32.78f, titleSeparate = true, artExtra = 20.89f, titleExtra = 33.06f),
     )
