@@ -660,9 +660,9 @@ internal fun VolumeRow(
             SpeakerMutedEndIcon,
             contentDescription = null,
             tint = Color.White.copy(alpha = 0.33f),
-            modifier = Modifier.size(24.dp).plusLighter(),
+            modifier = Modifier.size(18.dp).plusLighter(),
         )
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(8.dp))
         ThinSlider(
             value = value(),
             onValueChange = onValueChange,
@@ -679,12 +679,12 @@ internal fun VolumeRow(
             pressedActiveColor = Color.White.copy(alpha = 0.94f),
             modifier = Modifier.weight(1f),
         )
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(8.dp))
         Icon(
             SpeakerLoudEndIcon,
             contentDescription = null,
             tint = Color.White.copy(alpha = 0.33f),
-            modifier = Modifier.size(24.dp).plusLighter(),
+            modifier = Modifier.size(18.dp).plusLighter(),
         )
     }
 }
