@@ -96,8 +96,9 @@ async function notifyDiscord(state) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         username: process.env.DISCORD_STATUS_USERNAME || "Zenith Canvas",
+        content: "@everyone",
         embeds: [embed],
-        allowed_mentions: { parse: [] }
+        allowed_mentions: { parse: ["everyone"] }
       }),
       signal: AbortSignal.timeout(5000)
     });
