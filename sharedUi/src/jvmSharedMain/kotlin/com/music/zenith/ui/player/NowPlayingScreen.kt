@@ -4283,11 +4283,16 @@ fun NowPlayingScreen(
                                     )
                                 }
 
+                                // Landai dibuat melengkung (bukan linear) supaya ujung busur tidak bergaris.
+                                val maskStops = Array(13) { index ->
+                                    val t = index / 12f
+                                    (innerStop + (1f - innerStop) * t) to
+                                        Color.Black.copy(alpha = smootherStep(t))
+                                }
                                 drawRect(
                                     brush = Brush.radialGradient(
                                         0f to Color.Transparent,
-                                        innerStop to Color.Transparent,
-                                        1f to Color.Black,
+                                        *maskStops,
                                         center = Offset(left + width * 0.5f, arcCenterY),
                                         radius = r1,
                                     ),
@@ -4299,6 +4304,13 @@ fun NowPlayingScreen(
 
                                 // Akhir layer blur: masker busur sudah diterapkan, legibility tetap utuh.
                                 drawContext.canvas.restore()
+
+                                drawRect(
+                                    brush = DITHER_BRUSH,
+                                    topLeft = Offset(left, start),
+                                    size = Size(width, bottom - start),
+                                    alpha = detail,
+                                )
                             },
                     )
                 }
