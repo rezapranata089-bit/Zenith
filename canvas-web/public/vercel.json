@@ -4,6 +4,8 @@
   ],
   "crons": [
     { "path": "/api/ping", "schedule": "0 3 * * *" },
-    { "path": "/api/purge", "schedule": "30 3 * * *" }
+    { "path": "/api/purge", "schedule": "30 3 * * *" },
+    { "path": "/api/visibility", "schedule": "0 16 * * *" },
+    { "path": "/api/visibility", "schedule": "0 22 * * *" }
   ]
 }
