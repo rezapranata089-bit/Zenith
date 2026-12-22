@@ -1,7 +1,7 @@
 const { setCanvasPublic, notifyDiscord, getMaintenance } = require("./_maintenance");
 
 const UTC_OFFSET_HOURS = 8;
-const PRIVATE_FROM_MINUTE = 21 * 60 + 53;
+const PRIVATE_FROM_MINUTE = 23 * 60;
 const PUBLIC_FROM_HOUR = 5;
 
 module.exports = async (req, res) => {
@@ -32,16 +32,17 @@ function pausedEmbed() {
   const now = Math.floor(Date.now() / 1000);
   const back = Math.floor(reopen.getTime() / 1000);
   return {
-    title: "\u23F8 Canvas paused for the night",
-    description: "Zenith Canvas was paused at <t:" + now + ":t> and will be back at around <t:" + back + ":t> (<t:" + back + ":R>).",
+    title: "\uD83C\uDF19 Zenith Canvas is taking a nightly break",
+    description: "Canvas and community artwork are paused as of <t:" + now + ":t>, so they may not load for now.\n\n" +
+      "\u23F0 **Back around <t:" + back + ":t>** (<t:" + back + ":R>)\n\nThanks for your patience!",
     color: 0xf59e0b
   };
 }
 
 function reopenedEmbed() {
   return {
-    title: "\u25B6 Canvas is back",
-    description: "Zenith Canvas is available again. Enjoy!",
+    title: "\u2600\uFE0F Zenith Canvas is back",
+    description: "Canvas and community artwork are available again. Enjoy your music! \uD83C\uDFB6",
     color: 0x22c55e
   };
 }
