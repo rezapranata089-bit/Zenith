@@ -4530,8 +4530,8 @@ private fun GlassPreset.subtitleRes(): Int = when (this) {
 /** Grup setelan kaca popup; saklar memilih preset terang atau gelap yang diedit. */
 @Composable
 private fun PopupGlassGroup(active: Boolean) {
-    val appIsDark = MaterialTheme.colorScheme.surface.luminance() <= 0.5f
-    var dark by rememberSaveable(appIsDark) { mutableStateOf(appIsDark) }
+    val dark = MaterialTheme.colorScheme.surface.luminance() <= 0.5f
+    val setDark: (Boolean) -> Unit = { AppSettings.setThemeMode(if (it) ThemeMode.DARK else ThemeMode.LIGHT) }
     val clarityFlow = if (dark) AppSettings.popupGlassClarityLevelDark else AppSettings.popupGlassClarityLevel
     val blurFlow = if (dark) AppSettings.popupGlassBlurDark else AppSettings.popupGlassBlur
     val tintFlow = if (dark) AppSettings.popupGlassTintDark else AppSettings.popupGlassTint
@@ -4555,11 +4555,11 @@ private fun PopupGlassGroup(active: Boolean) {
             trailing = {
                 IosSwitch(
                     checked = dark,
-                    onCheckedChange = { dark = it },
+                    onCheckedChange = setDark,
                     enabled = active,
                 )
             },
-            onClick = { dark = !dark },
+            onClick = { setDark(!dark) },
         )
         RowDivider()
         GlassSliderRow(
