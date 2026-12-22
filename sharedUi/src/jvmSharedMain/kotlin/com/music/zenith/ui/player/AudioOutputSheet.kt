@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.zenith.sharedui.resources.*
+import com.music.zenith.ui.components.popupInk
 import com.music.zenith.ui.haptics.Haptic
 import com.music.zenith.ui.haptics.rememberHaptics
 import dev.chrisbanes.haze.HazeState
@@ -220,7 +221,7 @@ private fun AudioPipelineRow(onClick: () -> Unit) {
             .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        OutputIconTile(icon = Icons.Rounded.GraphicEq, ink = Color.White)
+        OutputIconTile(icon = Icons.Rounded.GraphicEq, ink = popupInk())
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(
@@ -229,14 +230,14 @@ private fun AudioPipelineRow(onClick: () -> Unit) {
                     fontSize = 16.sp,
                     letterSpacing = (-0.2).sp,
                 ),
-                color = Color.White,
+                color = popupInk(),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.labelMedium,
-                color = Color.White.copy(alpha = 0.5f),
+                color = popupInk().copy(alpha = 0.5f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -244,7 +245,7 @@ private fun AudioPipelineRow(onClick: () -> Unit) {
         Icon(
             imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
             contentDescription = null,
-            tint = Color.White.copy(alpha = 0.35f),
+            tint = popupInk().copy(alpha = 0.35f),
             modifier = Modifier.size(20.dp),
         )
     }
@@ -257,7 +258,8 @@ private val OUTPUT_INK = Color(0xFF1C1C1E)
 private val OUTPUT_CARD_SHAPE = RoundedCornerShape(24.dp)
 
 /** Isi kartu kaca tipis di atas frost popup. */
-private val OUTPUT_CARD_FILL = Color.White.copy(alpha = 0.10f)
+private val OUTPUT_CARD_FILL: Color
+    @Composable get() = popupInk().copy(alpha = 0.10f)
 
 /** Ikon di dalam lingkaran kaca kecil, seperti baris Settings iOS 26. */
 @Composable
@@ -266,7 +268,7 @@ private fun OutputIconTile(icon: ImageVector, ink: Color, active: Boolean = fals
         modifier = Modifier
             .size(34.dp)
             .clip(CircleShape)
-            .background(if (active) ink.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.12f)),
+            .background(if (active) ink.copy(alpha = 0.10f) else popupInk().copy(alpha = 0.12f)),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
@@ -291,7 +293,7 @@ private fun NowPlayingInfo(song: Song, artworkUrl: String?) {
             Modifier
                 .size(56.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .background(Color.White.copy(alpha = 0.12f)),
+                .background(popupInk().copy(alpha = 0.12f)),
         ) {
             AsyncImage(
                 model = artworkUrl,
@@ -304,7 +306,7 @@ private fun NowPlayingInfo(song: Song, artworkUrl: String?) {
         Column(Modifier.weight(1f)) {
             Text(
                 text = song.title,
-                color = Color.White,
+                color = popupInk(),
                 fontSize = 17.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
@@ -312,7 +314,7 @@ private fun NowPlayingInfo(song: Song, artworkUrl: String?) {
             )
             Text(
                 text = song.artist,
-                color = Color.White.copy(alpha = 0.60f),
+                color = popupInk().copy(alpha = 0.60f),
                 fontSize = 14.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -373,9 +375,9 @@ private fun ActiveVolumePill(
         Box(
             Modifier
                 .matchParentSize()
-                .background(Color.White.copy(alpha = 0.16f)),
+                .background(popupInk().copy(alpha = 0.16f)),
         ) {
-            VolumePillContent(icon = icon, title = title, level = level, ink = Color.White)
+            VolumePillContent(icon = icon, title = title, level = level, ink = popupInk())
         }
         Box(
             Modifier
@@ -482,13 +484,13 @@ private fun OutputItem(
     val fill by animateColorAsState(
         targetValue = when {
             active -> Color.White
-            pressed -> Color.White.copy(alpha = 0.18f)
+            pressed -> popupInk().copy(alpha = 0.18f)
             else -> OUTPUT_CARD_FILL
         },
         animationSpec = tween(160),
         label = "outputItemFill",
     )
-    val ink = if (active) OUTPUT_INK else Color.White
+    val ink = if (active) OUTPUT_INK else popupInk()
 
     Row(
         modifier = Modifier
@@ -592,7 +594,7 @@ private fun VolumeRow(routeKey: Any) {
         Icon(
             imageVector = if (level > 0f) Icons.AutoMirrored.Rounded.VolumeDown else Icons.AutoMirrored.Rounded.VolumeOff,
             contentDescription = null,
-            tint = Color.White.copy(alpha = 0.55f),
+            tint = popupInk().copy(alpha = 0.55f),
             modifier = Modifier.size(20.dp),
         )
         Spacer(Modifier.width(12.dp))
@@ -606,13 +608,16 @@ private fun VolumeRow(routeKey: Any) {
             onValueChangeFinished = { dragging = false },
             idleHeight = 6.dp,
             activeHeight = 10.dp,
+            activeColor = popupInk().copy(alpha = 0.33f),
+            inactiveColor = popupInk().copy(alpha = 0.18f),
+            pressedActiveColor = popupInk().copy(alpha = 0.94f),
             modifier = Modifier.weight(1f),
         )
         Spacer(Modifier.width(12.dp))
         Icon(
             imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
             contentDescription = null,
-            tint = Color.White.copy(alpha = 0.55f),
+            tint = popupInk().copy(alpha = 0.55f),
             modifier = Modifier.size(20.dp),
         )
     }

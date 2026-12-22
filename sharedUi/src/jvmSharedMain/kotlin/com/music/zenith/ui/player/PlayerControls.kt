@@ -118,6 +118,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.music.zenith.ui.components.LINE_FADE
+import com.music.zenith.ui.components.popupInk
 import com.music.zenith.ui.graphics.fadingEdges
 import com.music.zenith.ui.haptics.Haptic
 import com.music.zenith.ui.haptics.rememberHaptics
@@ -2409,7 +2410,7 @@ internal fun QualityDetailPopup(
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = (-0.2).sp,
                     ),
-                    color = Color.White,
+                    color = popupInk(),
                     maxLines = 1,
                 )
             }
@@ -2422,7 +2423,7 @@ internal fun QualityDetailPopup(
                     fontSize = 12.sp,
                     lineHeight = 16.sp,
                 ),
-                color = Color.White.copy(alpha = 0.7f),
+                color = popupInk().copy(alpha = 0.7f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
@@ -2439,7 +2440,7 @@ internal fun QualityDetailPopup(
                         .fillMaxWidth()
                         .padding(horizontal = 8.dp)
                         .height(0.5.dp)
-                        .background(Color.White.copy(alpha = 0.10f)),
+                        .background(popupInk().copy(alpha = 0.10f)),
                 )
             }
             Row(
@@ -2453,7 +2454,7 @@ internal fun QualityDetailPopup(
                 Text(
                     text = row.label,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.6f),
+                    color = popupInk().copy(alpha = 0.6f),
                     maxLines = 1,
                 )
                 Spacer(Modifier.width(12.dp))
@@ -2462,7 +2463,7 @@ internal fun QualityDetailPopup(
                 Text(
                     text = row.value,
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                    color = Color.White,
+                    color = popupInk(),
                     textAlign = TextAlign.End,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -2498,11 +2499,12 @@ private fun ShimmerIcon(
             label = "quality-icon-shimmer-progress",
         )
     }
-    val baseColor = Color.White.copy(alpha = 0.55f)
+    val ink = popupInk()
+    val baseColor = ink.copy(alpha = 0.55f)
     Icon(
         painter = painter,
         contentDescription = null,
-        tint = Color.White,
+        tint = ink,
         modifier = modifier
             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
             .drawWithContent {
@@ -2513,7 +2515,7 @@ private fun ShimmerIcon(
                 val center = -band + p * (width + 2 * band)
                 drawRect(
                     brush = Brush.linearGradient(
-                        colorStops = arrayOf(0f to baseColor, 0.5f to Color.White, 1f to baseColor),
+                        colorStops = arrayOf(0f to baseColor, 0.5f to ink, 1f to baseColor),
                         start = Offset(center - band, 0f),
                         end = Offset(center + band, 0f),
                     ),
