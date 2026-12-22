@@ -227,7 +227,8 @@ fun Modifier.iosMenuPanel(
     } else {
         shadowed.clip(IosMenuShape).background(fill)
     }
-    val clipped = surface.clip(IosMenuShape)
+    // Dark theme only: light menus keep their dark text on a light panel.
+    val clipped = surface.clip(IosMenuShape).then(if (colors.dark) Modifier.popupShade() else Modifier)
     // liquidGlass sudah membawa rim sendiri; rim dan border tambahan membuatnya beda.
     if (backdropFrost) return clipped
     val rimmed = if (glassRim && glassOn) {

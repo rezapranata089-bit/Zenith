@@ -1522,6 +1522,7 @@
     <string name="glass_popup_clarity">Kejernihan popup</string>
     <string name="glass_popup_blur">Blur popup</string>
     <string name="glass_popup_tint">Tint popup</string>
+    <string name="glass_popup_shade">Kegelapan popup</string>
     <string name="glass_popup_reset">Atur ulang kaca popup</string>
     <string name="glass_settings">Pengaturan Kaca Cair</string>
     <string name="glass_settings_subtitle">Blur, refraksi, tepi pelangi, warna, bayangan, dan lainnya</string>

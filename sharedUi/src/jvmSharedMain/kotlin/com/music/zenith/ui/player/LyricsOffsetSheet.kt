@@ -66,6 +66,7 @@ import com.music.zenith.ui.utils.containSheetGestures
 import com.music.zenith.ui.components.MENU_FROST_ALPHA
 import com.music.zenith.ui.components.MenuFrostDark
 import com.music.zenith.ui.components.liveMenuFrost
+import com.music.zenith.ui.components.popupShade
 import com.music.zenith.ui.haptics.Haptic
 import com.music.zenith.ui.haptics.rememberHaptics
 import dev.chrisbanes.haze.HazeState
@@ -156,6 +157,7 @@ internal fun LyricsOffsetSheet(
                             )
                         },
                     )
+                    .popupShade()
                     .clickable(
                         indication = null,
                         interactionSource = remember { MutableInteractionSource() },

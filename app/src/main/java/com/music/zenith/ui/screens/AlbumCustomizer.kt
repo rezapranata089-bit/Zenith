@@ -34,6 +34,7 @@ import com.music.zenith.data.settings.AppSettings
 import androidx.compose.foundation.gestures.detectTapGestures
 import com.music.zenith.ui.components.IosSlider
 import com.music.zenith.ui.components.IosSwitch
+import com.music.zenith.ui.components.popupShade
 import com.music.zenith.ui.components.LocalLiquidGlassEnabled
 import com.music.zenith.ui.components.isGlassSupported
 import com.music.zenith.ui.components.liquidGlass
@@ -1234,6 +1235,7 @@ internal fun AlbumCustomizerHost(browseId: String, title: String = "") {
                     },
                 )
                 .clip(shape)
+                .popupShade()
                 .pointerInput(Unit) { detectTapGestures { } }
                 .animateContentSize(
                     animationSpec = if (reduce) snap() else spring(dampingRatio = 0.85f, stiffness = 380f),

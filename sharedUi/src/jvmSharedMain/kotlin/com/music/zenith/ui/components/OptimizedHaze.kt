@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
@@ -81,6 +82,16 @@ private const val LIVE_FROST_INPUT_SCALE = 0.10f
 
 /** How much of the menu panel's slab covers its frost, dark. */
 const val MENU_FROST_ALPHA = 0.80f
+
+const val POPUP_SHADE_DEFAULT = 0.55f
+
+/** How dark the wash over every popup's glass is; set by the app module. */
+var popupShadeAlpha: Float by mutableStateOf(POPUP_SHADE_DEFAULT)
+
+private val POPUP_SHADE_COLOR = Color(0xFF1F1A1C)
+
+/** Dark wash over a popup's glass, drawn under its content. */
+fun Modifier.popupShade(): Modifier = drawBehind { drawRect(POPUP_SHADE_COLOR, alpha = popupShadeAlpha) }
 
 /** The menu panel's charcoal, and the player's — which is dark whatever the theme. */
 val MenuFrostDark = Color(0xFF1C1C1E)

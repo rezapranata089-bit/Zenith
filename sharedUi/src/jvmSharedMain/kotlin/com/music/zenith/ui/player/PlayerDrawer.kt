@@ -62,6 +62,7 @@ import com.music.zenith.ui.components.PlayerGlassTint
 import com.music.zenith.ui.components.playerGlassAlpha
 import com.music.zenith.ui.components.playerGlassTint
 import com.music.zenith.ui.components.liveMenuFrost
+import com.music.zenith.ui.components.popupShade
 import com.music.zenith.ui.components.glassGlow
 import com.music.zenith.ui.utils.containSheetGestures
 import dev.chrisbanes.haze.HazeState
@@ -254,6 +255,7 @@ fun PlayerDrawer(
                         else -> Modifier.liveMenuFrost(hazeState, playerGlassTint(), playerGlassAlpha())
                     }
                 )
+                .popupShade()
                 .glassGlow(DRAWER_SHAPE)
                 .clickable(
                     indication = null,

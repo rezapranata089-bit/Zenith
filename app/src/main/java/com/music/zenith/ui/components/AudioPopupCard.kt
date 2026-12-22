@@ -112,6 +112,7 @@ internal fun AudioPopupCard(
                         Modifier
                     },
                 )
+                .popupShade()
                 .glassGlow(POPUP_CARD_SHAPE)
                 // Swallows the tap before it reaches the scrim behind, so
                 // touching the card itself never dismisses it.

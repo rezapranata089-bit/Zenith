@@ -504,6 +504,7 @@
     <string name="glass_popup_clarity">Popup clarity</string>
     <string name="glass_popup_blur">Popup blur</string>
     <string name="glass_popup_tint">Popup tint</string>
+    <string name="glass_popup_shade">Popup darkness</string>
     <string name="glass_popup_reset">Reset popup glass</string>
     <string name="glass_settings">Liquid Glass settings</string>
     <string name="glass_settings_subtitle">Blur, refraction, rainbow edge, tint, shadow and more</string>
