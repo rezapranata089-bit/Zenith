@@ -1,7 +1,7 @@
 const crypto = require("crypto");
 const zlib = require("zlib");
 const { guard } = require("./_guard");
-const { isMaintenance, isTestUser, googleToken, readSession } = require("./_maintenance");
+const { isMaintenance, isTestUser, googleToken, readSession, isOwnerUid, isBucketClosed, signUrl } = require("./_maintenance");
 
 const PROJECT_ID = "zenith-canvas-17133";
 const SUPABASE_URL = "https://ljckgisqhlypvszlckvf.supabase.co";
@@ -592,7 +592,7 @@ async function notifyArtwork(docId, item) {
       });
       return r.json();
     };
-    const animated = /\.gif$/i.test(item.url);
+    const animated = /\.gif(\?|$)/i.test(item.url);
     const sent = animated
       ? await send("sendAnimation", { animation: item.url, caption: text })
       : (await sendPreview(base, common, text, item.url)) ||
@@ -658,7 +658,8 @@ async function artworkAction(body, session, used, res, role, limit, credits) {
       return;
     }
     const url = SUPABASE_URL + "/storage/v1/object/public/" + ART_BUCKET + "/" + name;
-    const head = await fetch(url, { method: "HEAD", signal: AbortSignal.timeout(8000) });
+    const readUrl = (await isBucketClosed()) ? await signUrl(url) : url;
+    const head = await fetch(readUrl, { method: "HEAD", signal: AbortSignal.timeout(8000) });
     const size = Number(head.headers.get("content-length") || 0);
     const type = head.headers.get("content-type") || "";
     const isGif = name.endsWith(".gif");
@@ -666,7 +667,7 @@ async function artworkAction(body, session, used, res, role, limit, credits) {
       res.status(400).json({ error: "file_invalid" });
       return;
     }
-    const dims = isGif ? await gifSize(url) : name.endsWith(".webp") ? await webpSize(url) : await pngSize(url);
+    const dims = isGif ? await gifSize(readUrl) : name.endsWith(".webp") ? await webpSize(readUrl) : await pngSize(readUrl);
     const spec = ART_SPEC[kind];
     const aspect = dims ? dims.width / dims.height : 0;
     if (!dims || dims.width < spec.minW || dims.width > spec.maxW || dims.height < spec.minH ||
@@ -746,7 +747,7 @@ async function artworkAction(body, session, used, res, role, limit, credits) {
     } catch (error) {
       if (!(await releaseUpload(token, "artworks", docId, session.uid, paidCredit))) throw error;
     }
-    await notifyArtwork(docId, { kind, artist, album, url, accent, pageColor, style: logoStyle ? "logo" : "", width: dims.width, height: dims.height, uname: session.name });
+    await notifyArtwork(docId, { kind, artist, album, url: readUrl, accent, pageColor, style: logoStyle ? "logo" : "", width: dims.width, height: dims.height, uname: session.name });
     res.status(200).json({ ok: true });
     return;
   }
@@ -780,6 +781,10 @@ module.exports = async (req, res) => {
     const role = await isMember(session.uid);
     if (!role) {
       res.status(403).json({ error: "not_member" });
+      return;
+    }
+    if ((await isBucketClosed()) && !(await isOwnerUid(session.uid))) {
+      res.status(503).json({ error: "maintenance" });
       return;
     }
     const isArt = body.kind === "signature" || body.kind === "album";
@@ -851,7 +856,8 @@ module.exports = async (req, res) => {
         return;
       }
       const url = SUPABASE_URL + "/storage/v1/object/public/canvas/" + name;
-      const head = await fetch(url, { method: "HEAD", signal: AbortSignal.timeout(8000) });
+      const readUrl = (await isBucketClosed()) ? await signUrl(url) : url;
+      const head = await fetch(readUrl, { method: "HEAD", signal: AbortSignal.timeout(8000) });
       const size = Number(head.headers.get("content-length") || 0);
       const type = head.headers.get("content-type") || "";
       if (!head.ok || !size || size > MAX_BYTES || !type.startsWith("video/mp4")) {
@@ -911,7 +917,7 @@ module.exports = async (req, res) => {
       } catch (error) {
         if (!(await releaseUpload(token, "canvases", docId, session.uid, false))) throw error;
       }
-      await notifyGroup(docId, { song, artist, album, url, duration, uname: session.name });
+      await notifyGroup(docId, { song, artist, album, url: readUrl, duration, uname: session.name });
       res.status(200).json({ ok: true });
       return;
     }

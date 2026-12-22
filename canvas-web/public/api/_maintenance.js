@@ -180,6 +180,58 @@ function readSession(req) {
 
 const adminCache = new Map();
 
+const SUPABASE_URL = "https://ljckgisqhlypvszlckvf.supabase.co";
+const SIGNED_URL_SECONDS = 60 * 60;
+let closedCache = { value: false, exp: 0 };
+
+async function isOwnerUid(uid) {
+  const owner = String(process.env.OWNER_UID || "").trim();
+  if (!owner || String(uid) !== owner) return false;
+  return !(await isTestUser(uid));
+}
+
+async function isBucketClosed() {
+  if (!process.env.SUPABASE_SECRET_KEY) return false;
+  const now = Date.now();
+  if (now < closedCache.exp) return closedCache.value;
+  try {
+    const res = await fetch(SUPABASE_URL + "/storage/v1/bucket/canvas", {
+      headers: { apikey: process.env.SUPABASE_SECRET_KEY },
+      signal: AbortSignal.timeout(5000)
+    });
+    if (res.ok) closedCache = { value: (await res.json()).public === false, exp: now + CACHE_MS };
+  } catch (error) {
+    console.error("bucket state", error);
+  }
+  return closedCache.value;
+}
+
+async function signUrl(url) {
+  const match = String(url || "").match(/\/storage\/v1\/object\/public\/(canvas|artwork)\/([^?#]+)$/);
+  if (!match) return url;
+  try {
+    const res = await fetch(SUPABASE_URL + "/storage/v1/object/sign/" + match[1] + "/" + match[2], {
+      method: "POST",
+      headers: { apikey: process.env.SUPABASE_SECRET_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ expiresIn: SIGNED_URL_SECONDS }),
+      signal: AbortSignal.timeout(8000)
+    });
+    if (!res.ok) return url;
+    const data = await res.json();
+    return data.signedURL ? SUPABASE_URL + "/storage/v1" + data.signedURL : url;
+  } catch (error) {
+    console.error("sign url", error);
+    return url;
+  }
+}
+
+async function signForOwner(uid, items) {
+  if (!(await isOwnerUid(uid)) || !(await isBucketClosed())) return;
+  await Promise.all(items.map(async (item) => {
+    item.url = await signUrl(item.url);
+  }));
+}
+
 async function isTestUser(uid) {
   const key = String(uid);
   const now = Date.now();
@@ -268,4 +320,4 @@ async function isMaintenance(req) {
   return true;
 }
 
-module.exports = { googleToken, getMaintenance, setMaintenance, isMaintenance, readSession, isAdminUid, isTestUser, setTestUser, setCanvasPublic, notifyDiscord };
+module.exports = { googleToken, getMaintenance, setMaintenance, isMaintenance, readSession, isAdminUid, isTestUser, setTestUser, setCanvasPublic, notifyDiscord, isOwnerUid, isBucketClosed, signUrl, signForOwner };

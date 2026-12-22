@@ -1,6 +1,6 @@
 const crypto = require("crypto");
 const { guard } = require("./_guard");
-const { googleToken, readSession, isAdminUid } = require("./_maintenance");
+const { googleToken, readSession, isAdminUid, signForOwner } = require("./_maintenance");
 
 const PROJECT_ID = "zenith-canvas-17133";
 const FS = "https://firestore.googleapis.com/v1/projects/" + PROJECT_ID + "/databases/(default)/documents";
@@ -46,12 +46,14 @@ module.exports = async (req, res) => {
     if (!found.ok) throw new Error("firestore get " + found.status);
     const f = (await found.json()).fields || {};
     const text = (key) => (f[key] && f[key].stringValue) || "";
+    const media = { url: text("url") };
+    await signForOwner(session.uid, [media]);
     res.status(200).json({
       kind: text("kind"),
       style: text("style"),
       artist: text("artist"),
       album: text("album"),
-      url: text("url"),
+      url: media.url,
       format: text("format"),
       accent: text("accent"),
       pageColor: text("pageColor"),

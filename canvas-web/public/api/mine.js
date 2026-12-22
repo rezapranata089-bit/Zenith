@@ -1,6 +1,6 @@
 const crypto = require("crypto");
 const { guard } = require("./_guard");
-const { isMaintenance, isTestUser, googleToken, readSession } = require("./_maintenance");
+const { isMaintenance, isTestUser, googleToken, readSession, signForOwner } = require("./_maintenance");
 
 const PROJECT_ID = "zenith-canvas-17133";
 const FS = "https://firestore.googleapis.com/v1/projects/" + PROJECT_ID + "/databases/(default)/documents";
@@ -165,6 +165,7 @@ module.exports = async (req, res) => {
           }
         });
       }
+      await signForOwner(session.uid, items.map((item) => item.data));
       res.status(200).json({ items });
       return;
     }
@@ -220,7 +221,9 @@ module.exports = async (req, res) => {
           });
         }
         out.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
-        res.status(200).json({ items: out.slice(0, 60) });
+        const top = out.slice(0, 60);
+        await signForOwner(session.uid, top);
+        res.status(200).json({ items: top });
         return;
       }
       if (type === "user") {
@@ -334,6 +337,7 @@ module.exports = async (req, res) => {
         });
       }
       mineArt.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+      await signForOwner(session.uid, mineArt);
       res.status(200).json({ items: mineArt });
       return;
     }
@@ -370,6 +374,7 @@ module.exports = async (req, res) => {
       });
     }
     items.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+    await signForOwner(session.uid, items);
     res.status(200).json({ items });
   } catch (error) {
     res.status(502).json({ error: "server_error" });
