@@ -123,6 +123,8 @@ import com.music.zenith.ui.graphics.fadingEdges
 import com.music.zenith.ui.haptics.Haptic
 import com.music.zenith.ui.haptics.rememberHaptics
 import com.music.zenith.ui.icons.ZenithIcons
+import com.music.zenith.ui.icons.SpeakerMutedEndIcon
+import com.music.zenith.ui.icons.SpeakerLoudEndIcon
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.zenith.data.NerdStats
 import com.music.zenith.data.listentogether.PartyMember
@@ -655,7 +657,7 @@ internal fun VolumeRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            Icons.AutoMirrored.Rounded.VolumeDown,
+            SpeakerMutedEndIcon,
             contentDescription = null,
             tint = Color.White.copy(alpha = 0.33f),
             modifier = Modifier.size(24.dp).plusLighter(),
@@ -679,7 +681,7 @@ internal fun VolumeRow(
         )
         Spacer(Modifier.width(12.dp))
         Icon(
-            Icons.AutoMirrored.Rounded.VolumeUp,
+            SpeakerLoudEndIcon,
             contentDescription = null,
             tint = Color.White.copy(alpha = 0.33f),
             modifier = Modifier.size(24.dp).plusLighter(),
