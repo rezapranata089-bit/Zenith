@@ -184,7 +184,7 @@ object CanvasFadeTuning {
         height = 0.40f,
         curve = 0.06f,
         power = 1.37f,
-        offset = 92.71f,
+        offset = -59.72f,
         heightFull = 0.52f,
         offsetFull = 75.69f,
         curveExp = 4f,
@@ -456,8 +456,8 @@ internal object ControlLayoutTuning {
      */
     private val DEFAULTS = arrayOf(
         ControlProfile(scrubTop = 0.00f, transportTop = 24.10f, transportBottom = 0.00f, volumeTop = 8.00f, volumeBottom = 12.00f, volumeSlot = 28.00f, actionsTop = 0.00f, bottomPad = 32.87f, titleSeparate = true, artExtra = 8.33f, titleExtra = 12.22f),
-        ControlProfile(scrubTop = 0.00f, transportTop = 21.25f, transportBottom = 0.00f, volumeTop = 8.00f, volumeBottom = 18.82f, volumeSlot = 28.00f, actionsTop = 0.00f, bottomPad = 32.87f, titleSeparate = true, artExtra = 20.89f, titleExtra = 31.94f),
-        ControlProfile(scrubTop = 0.00f, transportTop = 28.00f, transportBottom = 0.00f, volumeTop = 8.00f, volumeBottom = 12.00f, volumeSlot = 28.00f, actionsTop = 0.00f, bottomPad = 32.00f, titleSeparate = true, artExtra = -4.69f, titleExtra = 6.11f),
+        ControlProfile(scrubTop = 0.00f, transportTop = 16.53f, transportBottom = 5.00f, volumeTop = 11.67f, volumeBottom = 11.25f, volumeSlot = 28.00f, actionsTop = 0.00f, bottomPad = 32.87f, titleSeparate = true, artExtra = 20.89f, titleExtra = 31.94f),
+        ControlProfile(scrubTop = 0.00f, transportTop = 28.00f, transportBottom = 0.00f, volumeTop = 8.00f, volumeBottom = 12.00f, volumeSlot = 19.41f, actionsTop = 0.00f, bottomPad = 32.00f, titleSeparate = true, artExtra = -4.69f, titleExtra = 12.89f),
         ControlProfile(scrubTop = 0.00f, transportTop = 28.00f, transportBottom = 0.00f, volumeTop = 8.00f, volumeBottom = 12.00f, volumeSlot = 28.00f, actionsTop = 0.00f, bottomPad = 32.78f, titleSeparate = true, artExtra = 20.89f, titleExtra = 33.06f),
     )
 
@@ -466,7 +466,7 @@ internal object ControlLayoutTuning {
     /** Nilai awal khusus canvas Zenith, urutan sama dengan [DEFAULTS]. */
     private val ZENITH_DEFAULTS = arrayOf(
         ControlProfile(scrubTop = 0.00f, transportTop = 24.10f, transportBottom = 0.00f, volumeTop = 8.00f, volumeBottom = 12.00f, volumeSlot = 28.00f, actionsTop = 0.00f, bottomPad = 20.00f, titleSeparate = true, artExtra = 8.33f, titleExtra = 19.72f),
-        ControlProfile(scrubTop = 0.00f, transportTop = 21.25f, transportBottom = 0.00f, volumeTop = 8.00f, volumeBottom = 18.82f, volumeSlot = 28.00f, actionsTop = 0.00f, bottomPad = 20.00f, titleSeparate = true, artExtra = 20.89f, titleExtra = 41.11f),
+        ControlProfile(scrubTop = 0.00f, transportTop = 27.22f, transportBottom = 13.06f, volumeTop = 8.00f, volumeBottom = 18.82f, volumeSlot = 28.00f, actionsTop = 0.00f, bottomPad = 20.00f, titleSeparate = true, artExtra = 20.89f, titleExtra = 24.17f),
         ControlProfile(scrubTop = 0.00f, transportTop = 28.00f, transportBottom = 0.00f, volumeTop = 8.00f, volumeBottom = 12.00f, volumeSlot = 28.00f, actionsTop = 0.00f, bottomPad = 20.00f, titleSeparate = true, artExtra = -4.69f, titleExtra = 16.11f),
         ControlProfile(scrubTop = 0.00f, transportTop = 28.00f, transportBottom = 0.00f, volumeTop = 8.00f, volumeBottom = 12.00f, volumeSlot = 28.00f, actionsTop = 0.00f, bottomPad = 20.00f, titleSeparate = true, artExtra = 20.89f, titleExtra = 41.72f),
     )
