@@ -269,6 +269,8 @@ interface PlayerSettingsSource {
     val hideVolumeBar: StateFlow<Boolean>
     /** Hide the device status bar while the player is up. Always false where there is none. */
     val hideStatusBar: StateFlow<Boolean>
+    /** Keep the screen awake while the player is up. */
+    val keepScreenOn: StateFlow<Boolean>
     val lastPlayerScreen: StateFlow<LastPlayerScreen>
     /** Gaya LEGACY_MESH. Bila nyala, menang atas [appleMusicBlur]. */
     val legacyMeshGradient: StateFlow<Boolean>

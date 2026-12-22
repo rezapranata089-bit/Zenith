@@ -643,6 +643,10 @@
     <string name="pause_on_zero_volume_subtitle">Automatically pauses playback when the media volume is turned all the way down</string>
     <string name="hide_status_bar_in_player">Hide status bar in player</string>
     <string name="hide_status_bar_in_player_subtitle">Hides the clock, battery and notification icons while the main player is open</string>
+    <string name="keep_screen_on">Keep screen on</string>
+    <string name="keep_screen_on_subtitle">Keeps the screen awake while Now Playing is open; your device timeout stays unchanged</string>
+    <string name="auto_play_on_bluetooth_connection">Auto-play on Bluetooth connection</string>
+    <string name="auto_play_on_bluetooth_connection_subtitle">Resumes playback when Bluetooth headphones or a speaker connect, unless you paused it yourself</string>
     <string name="hide_song_status">Hide Song Status</string>
     <string name="show_queue_history">Show queue history</string>
     <string name="show_queue_history_subtitle">Show up to 25 previously played songs above Now playing in the queue</string>

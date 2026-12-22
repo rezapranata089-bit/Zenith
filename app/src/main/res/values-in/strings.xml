@@ -320,6 +320,10 @@
     <string name="pause_on_zero_volume_subtitle">Menjeda pemutaran otomatis saat volume media diturunkan sampai 0</string>
     <string name="hide_status_bar_in_player">Sembunyikan bilah status di pemutar</string>
     <string name="hide_status_bar_in_player_subtitle">Menyembunyikan jam, baterai, dan ikon notifikasi saat pemutar utama terbuka</string>
+    <string name="keep_screen_on">Biarkan layar menyala</string>
+    <string name="keep_screen_on_subtitle">Layar tetap menyala selama Sedang Diputar terbuka; batas waktu layar perangkat tidak berubah</string>
+    <string name="auto_play_on_bluetooth_connection">Putar otomatis saat Bluetooth tersambung</string>
+    <string name="auto_play_on_bluetooth_connection_subtitle">Melanjutkan pemutaran saat headphone atau speaker Bluetooth tersambung, kecuali Anda menjedanya sendiri</string>
     <string name="hide_song_status">Sembunyikan status lagu</string>
     <string name="hide_song_status_subtitle">Menyembunyikan teks “Diputar dari” atau “Diputar oleh” di pemutar utama</string>
     <string name="off">Nonaktif</string>

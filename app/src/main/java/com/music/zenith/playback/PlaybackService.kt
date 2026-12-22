@@ -530,6 +530,36 @@ class PlaybackService : MediaLibraryService() {
     private val audioManager by lazy { getSystemService(AudioManager::class.java) }
     private val bluetoothTracker by lazy { BluetoothAudioTracker(this) }
     private var currentAudioInputFormat: Format? = null
+
+    /**
+     * Set when the listener (or their sleep timer / volume-zero rule) paused,
+     * so a Bluetooth connection must not resume it. Disconnect pauses from
+     * ExoPlayer itself do not set this.
+     */
+    private var manuallyPaused = false
+
+    /**
+     * Bluetooth sinks already connected. Registering [outputDeviceCallback]
+     * reports every connected device as "added", which must not start playback.
+     */
+    private val connectedBluetoothSinks = HashSet<Int>()
+
+    private fun isBluetoothAudioOutput(info: AudioDeviceInfo): Boolean =
+        info.isSink && AudioRouting.kindOf(info.type) == AudioRouting.Kind.BLUETOOTH
+
+    private fun resumeAfterBluetoothAudioConnects(added: Array<out AudioDeviceInfo>) {
+        val fresh = added.filter { isBluetoothAudioOutput(it) && connectedBluetoothSinks.add(it.id) }
+        if (fresh.isEmpty()) return
+        if (!AppSettings.autoPlayOnBluetoothConnection.value || manuallyPaused) return
+        // Never start a party or a Cast receiver, and never play over a call.
+        if (ListenTogether.state.value.inParty || speakers.active) return
+        if (audioManager?.mode != AudioManager.MODE_NORMAL) return
+        val p = mediaSession?.player ?: return
+        if (p.currentMediaItem == null || p.playWhenReady || p.playbackState == Player.STATE_ENDED) return
+        if (p.playbackState == Player.STATE_IDLE) p.prepare()
+        p.play()
+    }
+
     private val outputDeviceCallback = object : AudioDeviceCallback() {
         override fun onAudioDevicesAdded(addedDevices: Array<AudioDeviceInfo>) {
             // Plugging something in moves the music to it. Always — a choice
@@ -538,6 +568,7 @@ class PlaybackService : MediaLibraryService() {
             // picker for "go back to following the system", so a stuck choice
             // would be a picker that had quietly broken the obvious behaviour.
             AudioRouting.forget()
+            resumeAfterBluetoothAudioConnects(addedDevices)
             requestOutputReconfiguration()
         }
         override fun onAudioDevicesRemoved(removedDevices: Array<AudioDeviceInfo>) {
@@ -545,6 +576,7 @@ class PlaybackService : MediaLibraryService() {
             // Left set, its id matches nothing — and ids are reused, so it
             // would eventually match whatever device the framework hands that
             // number to next. See [AudioRouting].
+            removedDevices.forEach { connectedBluetoothSinks.remove(it.id) }
             if (removedDevices.any { it.id == AudioRouting.selectedId.value }) {
                 AudioRouting.forget()
             }
@@ -1762,6 +1794,9 @@ class PlaybackService : MediaLibraryService() {
         // to be audible. Without it a crossfade would audibly change EQ halfway
         // through, and again at every handoff.
         sparePlayer.audioSessionId = exoPlayer.audioSessionId
+        audioManager?.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+            ?.filter(::isBluetoothAudioOutput)
+            ?.forEach { connectedBluetoothSinks.add(it.id) }
         audioManager?.registerAudioDeviceCallback(outputDeviceCallback, null)
         applyOutputRoute()
 
@@ -1877,6 +1912,7 @@ class PlaybackService : MediaLibraryService() {
         player,
         crossfade,
         onUserIntent = { partySync?.onLocalIntent() },
+        onManualPlaybackState = { playing -> manuallyPaused = !playing },
         deferPlayToParty = { partySync?.shouldDeferPlay() == true },
         lockedTransport = { playing -> partySync?.onLockedTransport(playing) == true },
         cast = speakers,
@@ -3868,6 +3904,7 @@ class PlaybackService : MediaLibraryService() {
         // moment the track the user meant has finished. REPEAT counts
         // too, or the timer would never fire with repeat-one on.
         if (ended && SleepTimer.afterTrack.value) {
+            manuallyPaused = true
             exoPlayer.pause()
             SleepTimer.cancel()
         }
@@ -7085,6 +7122,7 @@ class PlaybackService : MediaLibraryService() {
                 if (deadline == null) return@collectLatest
                 val remaining = deadline - SystemClock.elapsedRealtime()
                 if (remaining > 0) delay(remaining)
+                manuallyPaused = true
                 player?.pause()
                 SleepTimer.cancel()
             }
@@ -7112,7 +7150,10 @@ class PlaybackService : MediaLibraryService() {
                         !castPlayback.active &&
                         DacVolume.level.value == null
                     if (phoneOutput && last > 0 && now == 0) {
-                        player?.takeIf { it.playWhenReady }?.pause()
+                        player?.takeIf { it.playWhenReady }?.let {
+                            manuallyPaused = true
+                            it.pause()
+                        }
                     }
                     last = now
                 }
@@ -8469,6 +8510,8 @@ class PlaybackService : MediaLibraryService() {
          * a listener's action from its own corrections. See [PartySync].
          */
         private val onUserIntent: () -> Unit,
+        /** Reports whether the user just started (true) or paused (false) playback. */
+        private val onManualPlaybackState: (Boolean) -> Unit,
         /** @see PartySync.shouldDeferPlay */
         private val deferPlayToParty: () -> Boolean,
         /** @see PartySync.onLockedTransport */
@@ -8842,6 +8885,7 @@ class PlaybackService : MediaLibraryService() {
             // [PartySync.onLockedTransport], which owns that catch-up.
             if (lockedTransport(true)) return
             onUserIntent()
+            onManualPlaybackState(true)
             // Held back only when a party will schedule the start for everyone
             // at once — see [PartySync.shouldDeferPlay], which starts the player
             // itself on the party's instant, and starts it anyway if the party
@@ -8858,6 +8902,7 @@ class PlaybackService : MediaLibraryService() {
         override fun pause() {
             if (lockedTransport(false)) return
             onUserIntent()
+            onManualPlaybackState(false)
             if (cast.active) {
                 cast.pause()
                 return
@@ -8872,12 +8917,14 @@ class PlaybackService : MediaLibraryService() {
         override fun stop() {
             if (locked()) { super.stop(); return }
             onUserIntent()
+            onManualPlaybackState(false)
             super.stop()
         }
 
         override fun setPlayWhenReady(playWhenReady: Boolean) {
             if (lockedTransport(playWhenReady)) return
             onUserIntent()
+            onManualPlaybackState(playWhenReady)
             if (playWhenReady && deferPlayToParty()) return
             if (cast.active) {
                 if (playWhenReady) cast.play() else cast.pause()

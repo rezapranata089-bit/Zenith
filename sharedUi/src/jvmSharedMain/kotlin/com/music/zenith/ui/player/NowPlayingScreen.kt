@@ -1857,7 +1857,10 @@ fun NowPlayingScreen(
     // recomposition: this is a piece of state on the window, not a per-frame
     // value, and the panel now outlives a track change (see above), so there is
     // no longer a whole-player recomposition standing behind it as a backstop.
-    KeepScreenOn(enabled = lyricsOpen)
+    // One writer for the window flag: a second KeepScreenOn would let the
+    // lyrics closing clear what the setting turned on.
+    val keepScreenOn by PlayerSettings.keepScreenOn.collectAsStateWithLifecycle()
+    KeepScreenOn(enabled = lyricsOpen || keepScreenOn)
 
     // Back out of the lyrics panel to the player, and only from the player
     // itself out to the mini player.
