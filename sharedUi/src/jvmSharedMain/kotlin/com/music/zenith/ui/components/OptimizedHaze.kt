@@ -84,7 +84,7 @@ private const val LIVE_FROST_INPUT_SCALE = 0.10f
 const val MENU_FROST_ALPHA = 0.80f
 
 const val POPUP_SHADE_DEFAULT = 0.35f
-const val POPUP_SHADE_DEFAULT_DARK = 0.80f
+const val POPUP_SHADE_DEFAULT_DARK = 0.65f
 
 /** How dark the wash over every popup's glass is; set by the app module. */
 var popupShadeAlpha: Float by mutableStateOf(POPUP_SHADE_DEFAULT)

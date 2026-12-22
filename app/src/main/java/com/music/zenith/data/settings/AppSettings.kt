@@ -4347,7 +4347,7 @@ object AppSettings {
     private const val KEY_DARK_SUFFIX = "_dark"
     const val POPUP_CLARITY_DEFAULT = 1f
     const val POPUP_TINT_DEFAULT_LIGHT = 0.73f
-    const val POPUP_TINT_DEFAULT_DARK = 0.25f
+    const val POPUP_TINT_DEFAULT_DARK = 0.40f
     private const val KEY_GLASS_BLUR = "glass_custom_blur"
     private const val KEY_GLASS_SATURATION = "glass_custom_saturation"
     private const val KEY_GLASS_TINT = "glass_custom_tint"
