@@ -14,6 +14,10 @@ module.exports = async (req, res) => {
   const now = new Date();
   const minute = (now.getUTCHours() * 60 + now.getUTCMinutes() + UTC_OFFSET_HOURS * 60) % 1440;
   const isPublic = minute >= PUBLIC_FROM_HOUR * 60 && minute < PRIVATE_FROM_MINUTE;
+  await fetch("https://ljckgisqhlypvszlckvf.supabase.co/rest/v1/ping?select=id&limit=1", {
+    headers: { apikey: "sb_publishable_FYDrANBKImrFKNoYpQI0MQ_MqMA-Jhr" },
+    signal: AbortSignal.timeout(8000)
+  }).catch((error) => console.error("ping", error));
   const ok = await setCanvasPublic(isPublic);
   if (ok && !(await getMaintenance(true)).on) {
     await notifyDiscord({ embed: isPublic ? reopenedEmbed() : pausedEmbed() });
