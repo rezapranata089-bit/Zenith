@@ -544,12 +544,16 @@ class PlaybackService : MediaLibraryService() {
      */
     private val connectedBluetoothSinks = HashSet<Int>()
 
+    /** When the latest Bluetooth sink connected, in elapsed realtime; 0 if none has. */
+    private var lastBluetoothConnectAt = 0L
+
     private fun isBluetoothAudioOutput(info: AudioDeviceInfo): Boolean =
         info.isSink && AudioRouting.kindOf(info.type) == AudioRouting.Kind.BLUETOOTH
 
     private fun resumeAfterBluetoothAudioConnects(added: Array<out AudioDeviceInfo>) {
         val fresh = added.filter { isBluetoothAudioOutput(it) && connectedBluetoothSinks.add(it.id) }
         if (fresh.isEmpty()) return
+        lastBluetoothConnectAt = android.os.SystemClock.elapsedRealtime()
         if (!AppSettings.autoPlayOnBluetoothConnection.value || manuallyPaused) return
         // Never start a party or a Cast receiver, and never play over a call.
         if (ListenTogether.state.value.inParty || speakers.active) return
@@ -9143,6 +9147,24 @@ class PlaybackService : MediaLibraryService() {
      * Handles browsing and content resolution for Android Auto and other MediaBrowser clients.
      */
     private inner class MediaLibraryCallback : MediaLibrarySession.Callback {
+
+        /**
+         * Many speakers and car kits send PLAY on their own as they connect.
+         * With auto-play off, that one is swallowed.
+         */
+        override fun onMediaButtonEvent(
+            session: MediaSession,
+            controllerInfo: MediaSession.ControllerInfo,
+            intent: Intent,
+        ): Boolean {
+            if (AppSettings.autoPlayOnBluetoothConnection.value || lastBluetoothConnectAt == 0L) return false
+            if (android.os.SystemClock.elapsedRealtime() - lastBluetoothConnectAt > 5_000L) return false
+            if (session.player.playWhenReady) return false
+            @Suppress("DEPRECATION")
+            val key = intent.getParcelableExtra<android.view.KeyEvent>(Intent.EXTRA_KEY_EVENT) ?: return false
+            return key.keyCode == android.view.KeyEvent.KEYCODE_MEDIA_PLAY ||
+                key.keyCode == android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+        }
 
         override fun onConnect(
             session: MediaSession,
