@@ -1007,7 +1007,7 @@ internal fun Modifier.alertSurface(
     // Alert di jendela sendiri sudah membawa rimnya; jangan tambah rim yang mengikuti slider.
     val ownGlass = LocalLiquidGlassEnabled.current && isGlassSupported() &&
         !reduceDynamicBlur && (!frosted || hazeState == null)
-    val shaded = if (colors.dark) surface.popupShade() else surface
+    val shaded = surface.popupShade(if (colors.dark) 1f else 0.5f)
     return if (ownGlass) shaded.touchGlow() else shaded.alertRim(shape).touchGlow()
 }
 

@@ -90,8 +90,9 @@ var popupShadeAlpha: Float by mutableStateOf(POPUP_SHADE_DEFAULT)
 
 private val POPUP_SHADE_COLOR = Color(0xFF1F1A1C)
 
-/** Dark wash over a popup's glass, drawn under its content. */
-fun Modifier.popupShade(): Modifier = drawBehind { drawRect(POPUP_SHADE_COLOR, alpha = popupShadeAlpha) }
+/** Dark wash over a popup's glass, drawn under its content. [strength] softens it where the text is dark. */
+fun Modifier.popupShade(strength: Float = 1f): Modifier =
+    drawBehind { drawRect(POPUP_SHADE_COLOR, alpha = popupShadeAlpha * strength) }
 
 /** The menu panel's charcoal, and the player's — which is dark whatever the theme. */
 val MenuFrostDark = Color(0xFF1C1C1E)
