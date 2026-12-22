@@ -108,6 +108,22 @@ async function notifyDiscord(state) {
   }
 }
 
+// A failure here must not block the maintenance switch itself.
+async function setCanvasPublic(isPublic) {
+  if (!process.env.SUPABASE_SECRET_KEY) return;
+  try {
+    const res = await fetch("https://ljckgisqhlypvszlckvf.supabase.co/storage/v1/bucket/canvas", {
+      method: "PUT",
+      headers: { apikey: process.env.SUPABASE_SECRET_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ public: isPublic }),
+      signal: AbortSignal.timeout(8000)
+    });
+    if (!res.ok) console.error("canvas bucket visibility", res.status, await res.text());
+  } catch (error) {
+    console.error("canvas bucket visibility", error);
+  }
+}
+
 async function setMaintenance(on, message, by) {
   const token = await googleToken();
   const previous = await getMaintenance(true);
@@ -132,6 +148,7 @@ async function setMaintenance(on, message, by) {
   if (!res.ok) throw new Error("firestore patch " + res.status);
   const value = { on: !!on, message: cleanMessage, by: cleanBy };
   stateCache = { value, exp: Date.now() + STATE_CACHE_MS };
+  await setCanvasPublic(!value.on);
   if (previous.on !== value.on || (value.on && previous.message !== value.message)) {
     await notifyDiscord(value);
   }
