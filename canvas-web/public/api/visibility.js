@@ -1,7 +1,7 @@
 const { setCanvasPublic, notifyDiscord, getMaintenance } = require("./_maintenance");
 
-const UTC_OFFSET_HOURS = 7;
-const PRIVATE_FROM_HOUR = 23;
+const UTC_OFFSET_HOURS = 8;
+const PRIVATE_FROM_MINUTE = 21 * 60 + 53;
 const PUBLIC_FROM_HOUR = 5;
 
 module.exports = async (req, res) => {
@@ -11,8 +11,9 @@ module.exports = async (req, res) => {
     res.status(401).json({ error: "unauthorized" });
     return;
   }
-  const hour = (new Date().getUTCHours() + UTC_OFFSET_HOURS) % 24;
-  const isPublic = hour >= PUBLIC_FROM_HOUR && hour < PRIVATE_FROM_HOUR;
+  const now = new Date();
+  const minute = (now.getUTCHours() * 60 + now.getUTCMinutes() + UTC_OFFSET_HOURS * 60) % 1440;
+  const isPublic = minute >= PUBLIC_FROM_HOUR * 60 && minute < PRIVATE_FROM_MINUTE;
   const ok = await setCanvasPublic(isPublic);
   if (ok && !(await getMaintenance(true)).on) {
     await notifyDiscord({ embed: isPublic ? reopenedEmbed() : pausedEmbed() });
