@@ -2427,7 +2427,7 @@ fun SettingsScreen(
                         color = if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) Color.Black else Color.White,
                         textDecoration = TextDecoration.Underline,
                         modifier = Modifier.clickable {
-                            context.openLink("https://discord.gg/H8kVA2jQg")
+                            context.openLink("https://discord.gg/PMK9tSSsC6")
                         },
                     )
                 }
