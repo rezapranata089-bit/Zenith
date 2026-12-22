@@ -633,7 +633,7 @@
     <div class="popRow"><span>Resolution</span><b>720 to 1280 px, e.g. 720, 1024, 1080, 1280</b></div>
     <div class="popRow"><span>Duration</span><b>3 to 8 seconds</b></div>
     <div class="popRow"><span>Audio</span><b>No audio</b></div>
-    <div class="popRow"><span>File size</span><b>Max 3 MB</b></div>
+    <div class="popRow"><span>File size</span><b>Max 2 MB</b></div>
     <p class="popNote">Non-square videos (like 9:16) are rejected because they would be cropped in the app.</p>
     <button id="rulesClose" class="primary" type="button">Got it</button>
   </div>
@@ -702,7 +702,7 @@
 </div>
 
 <script type="module">
-const RULES = { minSide: 720, maxSide: 1280, minSec: 3, maxSec: 8, maxBytes: 3 * 1024 * 1024 };
+const RULES = { minSide: 720, maxSide: 1280, minSec: 3, maxSec: 8, maxBytes: 2 * 1024 * 1024 };
 
 const $ = (id) => document.getElementById(id);
 
@@ -2930,7 +2930,7 @@ $("file").onchange = async () => {
     ["Format MP4", file.type === "video/mp4"],
     ["Size " + meta.width + "x" + meta.height + " (must be square, 720 to 1280 px)", meta.width === meta.height && meta.width >= RULES.minSide && meta.width <= RULES.maxSide],
     ["Duration " + meta.duration + " seconds (3 to 8)", meta.duration >= RULES.minSec && meta.duration <= RULES.maxSec],
-    ["File " + sizeText(meta.size) + " (max 3 MB)", meta.size <= RULES.maxBytes]
+    ["File " + sizeText(meta.size) + " (max 2 MB)", meta.size <= RULES.maxBytes]
   ];
   let allOk = true;
   for (const [label, ok] of checks) {
