@@ -50,6 +50,7 @@ object RadioBrowser {
             fun add(title: String, kind: RadioShelfKind, raw: List<RadioStation>, minimum: Int) {
                 val picked = raw
                     .distinctBy { it.name.lowercase(Locale.ROOT) }
+                    .sortedBy { it.artworkUrl == null }
                     .filter { seen.add(it.id) }
                     .take(SHELF_SIZE)
                 if (picked.size >= minimum) shelves.add(RadioShelf(title, picked, kind))
