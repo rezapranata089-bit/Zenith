@@ -3835,8 +3835,10 @@ private fun LiquidGlassSettingsContent() {
         header = stringResource(R.string.glass_section_my_presets),
         footer = stringResource(R.string.glass_footer_my_presets),
     ) {
+        val popupNow = currentPopupGlassState()
         userPresets.forEach { preset ->
-            val selected = preset.matches(clarity.level, frosted, custom, indicator, bar)
+            val selected = preset.matches(clarity.level, frosted, custom, indicator, bar) &&
+                (preset.popup == null || preset.popup == popupNow)
             SettingsRow(
                 title = preset.name,
                 enabled = active,
@@ -4525,6 +4527,22 @@ private fun GlassPreset.titleRes(): Int = when (this) {
 
 private fun GlassPreset.subtitleRes(): Int = when (this) {
     GlassPreset.DEFAULT -> R.string.glass_preset_default_subtitle
+}
+
+/** Setelan popup saat ini; dibaca sebagai state supaya tanda centang preset ikut berubah. */
+@Composable
+private fun currentPopupGlassState(): com.music.zenith.data.settings.GlassPopupSettings {
+    val clarity by AppSettings.popupGlassClarityLevel.collectAsStateWithLifecycle()
+    val blur by AppSettings.popupGlassBlur.collectAsStateWithLifecycle()
+    val tint by AppSettings.popupGlassTint.collectAsStateWithLifecycle()
+    val shade by AppSettings.popupGlassShade.collectAsStateWithLifecycle()
+    val clarityDark by AppSettings.popupGlassClarityLevelDark.collectAsStateWithLifecycle()
+    val blurDark by AppSettings.popupGlassBlurDark.collectAsStateWithLifecycle()
+    val tintDark by AppSettings.popupGlassTintDark.collectAsStateWithLifecycle()
+    val shadeDark by AppSettings.popupGlassShadeDark.collectAsStateWithLifecycle()
+    return com.music.zenith.data.settings.GlassPopupSettings(
+        clarity, blur, tint, shade, clarityDark, blurDark, tintDark, shadeDark,
+    )
 }
 
 /** Grup setelan kaca popup; saklar memilih preset terang atau gelap yang diedit. */

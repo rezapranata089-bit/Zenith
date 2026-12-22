@@ -294,6 +294,7 @@ data class GlassUserPreset(
     val custom: GlassCustom,
     val indicator: GlassIndicator,
     val bar: GlassBarLayout,
+    val popup: GlassPopupSettings? = null,
 ) {
     /** True bila pengaturan saat ini sama persis dengan preset ini. */
     fun matches(
@@ -306,6 +307,18 @@ data class GlassUserPreset(
         this.level == level && this.frosted == frosted && this.custom == custom &&
             this.indicator == indicator && this.bar == bar
 }
+
+/** Setelan kaca popup untuk tema terang dan gelap yang ikut disimpan di preset. */
+data class GlassPopupSettings(
+    val clarity: Float,
+    val blur: Float,
+    val tint: Float,
+    val shade: Float,
+    val clarityDark: Float,
+    val blurDark: Float,
+    val tintDark: Float,
+    val shadeDark: Float,
+)
 
 /**
  * Ukuran manual nav bar Liquid Glass: tab bar, pemutar, jarak/posisi, bar yang
@@ -998,7 +1011,7 @@ object AppSettings {
     val popupGlassBlurDark = MutableStateFlow(1f)
     val popupGlassTintDark = MutableStateFlow(POPUP_TINT_DEFAULT_DARK)
     val popupGlassShade = MutableStateFlow(com.music.zenith.ui.components.POPUP_SHADE_DEFAULT)
-    val popupGlassShadeDark = MutableStateFlow(com.music.zenith.ui.components.POPUP_SHADE_DEFAULT)
+    val popupGlassShadeDark = MutableStateFlow(com.music.zenith.ui.components.POPUP_SHADE_DEFAULT_DARK)
 
     /** Pengaturan manual tiap efek Liquid Glass (blur, refraksi, pelangi, tepi, bayangan, kualitas). */
     val glassCustom = MutableStateFlow(GlassPreset.DEFAULT.custom)
@@ -1802,8 +1815,10 @@ object AppSettings {
         popupGlassShade.value =
             prefs.getFloat("popup_glass_shade", com.music.zenith.ui.components.POPUP_SHADE_DEFAULT)
         // Nilai gelap awalnya mengikuti nilai lama supaya setelan pengguna tidak berubah.
-        popupGlassShadeDark.value =
-            prefs.getFloat("popup_glass_shade" + KEY_DARK_SUFFIX, popupGlassShade.value)
+        popupGlassShadeDark.value = prefs.getFloat(
+            "popup_glass_shade" + KEY_DARK_SUFFIX,
+            prefs.getFloat("popup_glass_shade", com.music.zenith.ui.components.POPUP_SHADE_DEFAULT_DARK),
+        )
         val glassDefault = GlassPreset.DEFAULT
         glassClarity.value = GlassClarity(
             if (prefs.contains(KEY_GLASS_CLARITY_LEVEL)) {
@@ -2886,7 +2901,14 @@ object AppSettings {
         setPopupGlassClarity(dark, POPUP_CLARITY_DEFAULT)
         setPopupGlassBlur(dark, 1f)
         setPopupGlassTint(dark, if (dark) POPUP_TINT_DEFAULT_DARK else POPUP_TINT_DEFAULT_LIGHT)
-        setPopupGlassShade(dark, com.music.zenith.ui.components.POPUP_SHADE_DEFAULT)
+        setPopupGlassShade(
+            dark,
+            if (dark) {
+                com.music.zenith.ui.components.POPUP_SHADE_DEFAULT_DARK
+            } else {
+                com.music.zenith.ui.components.POPUP_SHADE_DEFAULT
+            },
+        )
     }
 
     fun setGlassCustom(value: GlassCustom) {
@@ -2975,6 +2997,7 @@ object AppSettings {
             custom = glassCustom.value,
             indicator = glassIndicator.value,
             bar = GlassBarMetrics.layout,
+            popup = currentPopupGlass(),
         )
         val next = if (existing == null) {
             glassUserPresets.value + preset
@@ -2990,6 +3013,8 @@ object AppSettings {
         setGlassIndicator(preset.indicator)
         setGlassBar(preset.bar)
         setFrostedGlass(preset.frosted)
+        // Preset lama tidak membawa setelan popup, jadi dibiarkan.
+        preset.popup?.let(::applyPopupGlass)
     }
 
     enum class GlassImportResult { OK, INVALID, FULL }
@@ -3059,6 +3084,47 @@ object AppSettings {
     private fun org.json.JSONObject.optF(key: String, def: Float): Float =
         optDouble(key, def.toDouble()).toFloat()
 
+    fun currentPopupGlass() = GlassPopupSettings(
+        clarity = popupGlassClarityLevel.value,
+        blur = popupGlassBlur.value,
+        tint = popupGlassTint.value,
+        shade = popupGlassShade.value,
+        clarityDark = popupGlassClarityLevelDark.value,
+        blurDark = popupGlassBlurDark.value,
+        tintDark = popupGlassTintDark.value,
+        shadeDark = popupGlassShadeDark.value,
+    )
+
+    private fun applyPopupGlass(p: GlassPopupSettings) {
+        setPopupGlassClarity(false, p.clarity)
+        setPopupGlassBlur(false, p.blur)
+        setPopupGlassTint(false, p.tint)
+        setPopupGlassShade(false, p.shade)
+        setPopupGlassClarity(true, p.clarityDark)
+        setPopupGlassBlur(true, p.blurDark)
+        setPopupGlassTint(true, p.tintDark)
+        setPopupGlassShade(true, p.shadeDark)
+    }
+
+    private fun popupGlassToJson(p: GlassPopupSettings): org.json.JSONObject =
+        org.json.JSONObject()
+            .putF("clarity", p.clarity).putF("blur", p.blur)
+            .putF("tint", p.tint).putF("shade", p.shade)
+            .putF("clarityDark", p.clarityDark).putF("blurDark", p.blurDark)
+            .putF("tintDark", p.tintDark).putF("shadeDark", p.shadeDark)
+
+    private fun popupGlassFromJson(o: org.json.JSONObject) = GlassPopupSettings(
+        clarity = o.optF("clarity", POPUP_CLARITY_DEFAULT),
+        blur = o.optF("blur", 1f).coerceIn(0f, 2f),
+        tint = o.optF("tint", POPUP_TINT_DEFAULT_LIGHT).coerceIn(0f, 2f),
+        shade = o.optF("shade", com.music.zenith.ui.components.POPUP_SHADE_DEFAULT).coerceIn(0f, 0.9f),
+        clarityDark = o.optF("clarityDark", POPUP_CLARITY_DEFAULT),
+        blurDark = o.optF("blurDark", 1f).coerceIn(0f, 2f),
+        tintDark = o.optF("tintDark", POPUP_TINT_DEFAULT_DARK).coerceIn(0f, 2f),
+        shadeDark = o.optF("shadeDark", com.music.zenith.ui.components.POPUP_SHADE_DEFAULT_DARK)
+            .coerceIn(0f, 0.9f),
+    )
+
     private fun glassUserPresetToJson(p: GlassUserPreset): org.json.JSONObject {
         val c = p.custom
         val i = p.indicator
@@ -3091,6 +3157,7 @@ object AppSettings {
             .put("id", p.id).put("name", p.name).putF("level", p.level)
             .put("frosted", p.frosted)
             .put("custom", custom).put("indicator", indicator).put("bar", bar)
+            .apply { p.popup?.let { put("popup", popupGlassToJson(it)) } }
     }
 
     private fun glassUserPresetFromJson(o: org.json.JSONObject): GlassUserPreset {
@@ -3154,6 +3221,7 @@ object AppSettings {
                 inlineLift = b.optF("inlineLift", b0.inlineLift),
                 edgeDepth = b.optF("edgeDepth", b0.edgeDepth),
             ).coerced(),
+            popup = o.optJSONObject("popup")?.let(::popupGlassFromJson),
         )
     }
 
@@ -4278,8 +4346,8 @@ object AppSettings {
     private const val KEY_POPUP_GLASS_TINT = "popup_glass_tint"
     private const val KEY_DARK_SUFFIX = "_dark"
     const val POPUP_CLARITY_DEFAULT = 1f
-    const val POPUP_TINT_DEFAULT_LIGHT = 0.93f
-    const val POPUP_TINT_DEFAULT_DARK = 1.37f
+    const val POPUP_TINT_DEFAULT_LIGHT = 0.73f
+    const val POPUP_TINT_DEFAULT_DARK = 0.25f
     private const val KEY_GLASS_BLUR = "glass_custom_blur"
     private const val KEY_GLASS_SATURATION = "glass_custom_saturation"
     private const val KEY_GLASS_TINT = "glass_custom_tint"
