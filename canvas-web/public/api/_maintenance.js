@@ -108,21 +108,26 @@ async function notifyDiscord(state) {
   }
 }
 
-async function setCanvasPublic(isPublic) {
-  if (!process.env.SUPABASE_SECRET_KEY) return false;
+async function setBucketPublic(bucket, isPublic) {
   try {
-    const res = await fetch("https://ljckgisqhlypvszlckvf.supabase.co/storage/v1/bucket/canvas", {
+    const res = await fetch("https://ljckgisqhlypvszlckvf.supabase.co/storage/v1/bucket/" + bucket, {
       method: "PUT",
       headers: { apikey: process.env.SUPABASE_SECRET_KEY, "Content-Type": "application/json" },
       body: JSON.stringify({ public: isPublic }),
       signal: AbortSignal.timeout(8000)
     });
-    if (!res.ok) console.error("canvas bucket visibility", res.status, await res.text());
+    if (!res.ok) console.error(bucket + " bucket visibility", res.status, await res.text());
     return res.ok;
   } catch (error) {
-    console.error("canvas bucket visibility", error);
+    console.error(bucket + " bucket visibility", error);
     return false;
   }
+}
+
+async function setCanvasPublic(isPublic) {
+  if (!process.env.SUPABASE_SECRET_KEY) return false;
+  const results = await Promise.all(["canvas", "artwork"].map((bucket) => setBucketPublic(bucket, isPublic)));
+  return results.every(Boolean);
 }
 
 async function setMaintenance(on, message, by) {
