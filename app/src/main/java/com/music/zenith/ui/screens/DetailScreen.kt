@@ -3068,8 +3068,11 @@ private fun CircleIconButton(
     val haptics = rememberHaptics()
     val glassOn = LocalLiquidGlassEnabled.current && isGlassSupported()
     val primary = MaterialTheme.colorScheme.primary
-    // Tint putih 0,10 di atas kaca. Tombol aktif tidak diberi warna: hanya ikonnya yang jadi putih penuh.
+    // Mode terang: veil gelap tipis seperti Apple Music. Mode gelap: tint putih.
+    // Tombol aktif tidak diberi warna: hanya ikonnya yang jadi putih penuh.
+    val lightTheme = MaterialTheme.colorScheme.onSurface.luminance() < 0.5f
     val fill = when {
+        lightTheme -> Color.Black.copy(alpha = 0.10f)
         glassOn -> Color.White.copy(alpha = 0.10f)
         else -> Color.White.copy(alpha = LIGHT_FILL_ALPHA)
     }
