@@ -48,12 +48,12 @@ object RadioBrowser {
             val seen = HashSet<String>()
             val shelves = ArrayList<RadioShelf>()
             fun add(title: String, kind: RadioShelfKind, raw: List<RadioStation>, minimum: Int) {
-                val picked = raw
+                val all = raw
                     .distinctBy { it.name.lowercase(Locale.ROOT) }
                     .sortedBy { it.artworkUrl == null }
                     .filter { seen.add(it.id) }
-                    .take(SHELF_SIZE)
-                if (picked.size >= minimum) shelves.add(RadioShelf(title, picked, kind))
+                val picked = all.take(SHELF_SIZE)
+                if (picked.size >= minimum) shelves.add(RadioShelf(title, picked, kind, all))
             }
             add("", RadioShelfKind.TOP, top.await(), minimum = 1)
             local?.let { add("", RadioShelfKind.LOCAL, it.await(), minimum = 3) }

@@ -18,4 +18,6 @@ data class RadioShelf(
     val title: String,
     val stations: List<RadioStation>,
     val kind: RadioShelfKind = RadioShelfKind.GENRE,
+    /** Everything the row can expand to; [stations] is its first few. */
+    val more: List<RadioStation> = stations,
 )
