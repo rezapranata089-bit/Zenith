@@ -16,6 +16,10 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.music.zenith.data.settings.AppSettings
+import com.music.zenith.ui.components.popupShadeAlpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
@@ -232,6 +236,10 @@ fun ZenithTheme(
             backgroundColor = scheme.primary.copy(alpha = 0.3f),
         )
     }
+    // Kegelapan popup mengikuti tema aktif.
+    val shadeLight by AppSettings.popupGlassShade.collectAsStateWithLifecycle()
+    val shadeDark by AppSettings.popupGlassShadeDark.collectAsStateWithLifecycle()
+    SideEffect { popupShadeAlpha = if (darkTheme) shadeDark else shadeLight }
     MaterialTheme(
         colorScheme = scheme,
         typography = when (font) {
