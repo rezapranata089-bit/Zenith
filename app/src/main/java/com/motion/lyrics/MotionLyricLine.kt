@@ -366,11 +366,17 @@ private fun DrawScope.drawMotion(
                         ),
                         layerPaint,
                     )
-                    drawText(g, color = inactive, topLeft = tl)
+                    drawText(g, color = inactive, topLeft = tl, shadow = Shadow.None)
                     canvas.restore()
                 }
             } else {
-                drawText(g, color = inactive, topLeft = tl, blendMode = BlendMode.Plus)
+                drawText(
+                    g,
+                    color = inactive,
+                    topLeft = tl,
+                    shadow = Shadow.None,
+                    blendMode = BlendMode.Plus,
+                )
             }
             val feather = (rt.fontPx * MotionTuning.SweepFeatherEm).coerceAtLeast(1f)
             val rtl = lay.rtl[i]
