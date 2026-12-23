@@ -455,6 +455,9 @@ private val LYRIC_EASING = Easing { fraction ->
 }
 private const val LYRIC_SETTLE_MS = 400
 
+/** How far below the top the focused line sits, as a share of the list height. */
+private const val FOCUS_DROP = 0.12f
+
 private const val WAVE_INACTIVE_ALPHA = 0.35f
 private const val WAVE_BROWSING_ALPHA = 0.60f
 private const val WAVE_INACTIVE_SCALE = 0.93f
@@ -2347,7 +2350,13 @@ private fun LyricsPanelList(
     // middle of the viewport.
     val focusOffset: (Int) -> Int = { size ->
         if (!centered) {
-            0
+            // Held a little below the top so the line just sung stays visible.
+            if (isSynced) {
+                val info = listState.layoutInfo
+                ((info.viewportEndOffset - info.viewportStartOffset) * FOCUS_DROP).toInt()
+            } else {
+                0
+            }
         } else {
             val info = listState.layoutInfo
             (info.viewportStartOffset + info.viewportEndOffset) / 2 - size / 2
