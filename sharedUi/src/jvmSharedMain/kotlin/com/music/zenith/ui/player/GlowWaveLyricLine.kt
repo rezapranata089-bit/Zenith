@@ -25,6 +25,7 @@ import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextMotion
 import com.music.zenith.data.lyrics.LyricLine
 import kotlin.math.PI
 import kotlin.math.exp
@@ -86,7 +87,8 @@ private fun buildPieces(
     fun add(from: Int, to: Int, word: Int, emphasis: WaveEmphasis?) {
         val piece = measurer.measure(
             text = text.substring(from, to),
-            style = style,
+            // Sub-pixel glyph placement, so slow movement does not snap.
+            style = style.copy(textMotion = TextMotion.Animated),
             softWrap = false,
             maxLines = 1,
         )
@@ -176,7 +178,7 @@ internal fun GlowWaveLyricLine(
 
     Text(
         text = line.text,
-        style = style,
+        style = style.copy(textMotion = TextMotion.Animated),
         color = Color.Transparent,
         onTextLayout = { layout = it },
         modifier = modifier.drawWithContent {
