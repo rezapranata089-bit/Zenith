@@ -591,6 +591,10 @@ fun Color.legibleOn(page: Color, dark: Boolean): Color {
         return (maxOf(l, back) + 0.05) / (minOf(l, back) + 0.05)
     }
     if (contrast(this) >= MIN_ACCENT_CONTRAST) return this
+    // White or grey has no hue to keep: darkening it only as far as it reads
+    // leaves a washed-out grey, so it goes all the way to black.
+    val chroma = maxOf(red, green, blue) - minOf(red, green, blue)
+    if (chroma < 0.12f) return Color.Black
     val hsl = FloatArray(3).also { ColorUtils.colorToHSL(toArgb(), it) }
     // A pale accent is often weakly saturated; darkened as it is, it would turn
     // muddy grey instead of a deeper shade of itself.
