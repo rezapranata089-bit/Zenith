@@ -944,7 +944,7 @@
 
     <string name="liquid_flow">LiquidFlow</string>
     <string name="glow_wave">Glow Wave</string>
-    <string name="glow_wave_subtitle">Kata yang ditahan membesar dan bercahaya, diadaptasi dari Morphe. Mengalahkan LiquidFlow</string>
+    <string name="glow_wave_subtitle">Kata yang ditahan membesar dan bercahaya, diadaptasi dari Morphe</string>
 
     <string name="liquid_flow_subtitle">Sapuan kata yang halus dengan efek Motion. Saat mati, memakai efek lirik bawaan</string>
     <string name="lyrics_sparkle">Kilauan lirik</string>

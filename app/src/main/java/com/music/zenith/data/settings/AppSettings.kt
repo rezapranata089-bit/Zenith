@@ -1890,6 +1890,8 @@ object AppSettings {
         lyricsBlur.value = prefs.getBoolean(KEY_LYRICS_BLUR, true)
         liquidFlow.value = prefs.getBoolean(KEY_LIQUID_FLOW, true)
         glowWave.value = prefs.getBoolean(KEY_GLOW_WAVE, false)
+        // Both may be stored as on from before the switches excluded each other.
+        if (glowWave.value) liquidFlow.value = false
         lyricsSparkle.value = prefs.getBoolean(KEY_LYRICS_SPARKLE, true)
         lyricsOffsetByTrack = readLyricsOffsetByTrack()
         lyricsOffsetGlobal.value = prefs.getBoolean(KEY_LYRICS_OFFSET_GLOBAL, false)
@@ -3281,11 +3283,13 @@ object AppSettings {
     fun setLiquidFlow(value: Boolean) {
         liquidFlow.value = value
         prefs.edit().putBoolean(KEY_LIQUID_FLOW, value).apply()
+        if (value) setGlowWave(false)
     }
 
     fun setGlowWave(value: Boolean) {
         glowWave.value = value
         prefs.edit().putBoolean(KEY_GLOW_WAVE, value).apply()
+        if (value) setLiquidFlow(false)
     }
 
     fun setLyricsSparkle(value: Boolean) {
