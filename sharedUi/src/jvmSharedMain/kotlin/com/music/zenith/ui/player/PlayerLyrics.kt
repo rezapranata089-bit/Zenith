@@ -3110,7 +3110,29 @@ private fun PanelVoice(
     )
     val motionLine = LocalMotionLyricLine.current
     val liquidFlow by PlayerSettings.liquidFlow.collectAsStateWithLifecycle()
-    if (motionLine != null && rise && liquidFlow && line.isWordSynced && line.timingSource == null) {
+    val glowWave by PlayerSettings.glowWave.collectAsStateWithLifecycle()
+    if (glowWave && rise && line.isWordSynced && line.timingSource == null) {
+        val waveTail by animateFloatAsState(
+            targetValue = if (sung) 1f else UNSUNG_ALPHA,
+            label = "waveTail",
+        )
+        Box(
+            modifier = modifier.padding(room),
+            contentAlignment = if (alignsRight(line.text, alignEnd, laneLocked)) {
+                AbsoluteAlignment.TopRight
+            } else {
+                AbsoluteAlignment.TopLeft
+            },
+        ) {
+            GlowWaveLyricLine(
+                line = line,
+                clock = clock,
+                style = lyricStyle,
+                dimAlpha = waveTail,
+                color = color,
+            )
+        }
+    } else if (motionLine != null && rise && liquidFlow && line.isWordSynced && line.timingSource == null) {
         // Efek Motion: huruf naik, membesar, dan bloom mengikuti kepala karaoke.
         val motionTail by animateFloatAsState(
             targetValue = if (sung) 1f else UNSUNG_ALPHA,

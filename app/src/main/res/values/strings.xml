@@ -1417,6 +1417,8 @@
     <string name="blur_unfocused_lyrics_subtitle">Keeps the spotlight on the current line</string>
 
     <string name="liquid_flow">LiquidFlow</string>
+    <string name="glow_wave">Glow Wave</string>
+    <string name="glow_wave_subtitle">Held words swell and glow, adapted from Morphe. Overrides LiquidFlow</string>
 
     <string name="liquid_flow_subtitle">Smooth word sweep with the Motion lyric effect. Off uses the default lyric effect</string>
     <string name="lyrics_sparkle">Lyric sparkle</string>

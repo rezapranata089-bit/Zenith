@@ -1045,6 +1045,9 @@ object AppSettings {
      */
     val lyricsSparkle = MutableStateFlow(true)
 
+    /** Animasi lirik Glow Wave. */
+    val glowWave = MutableStateFlow(false)
+
     /**
      * Positive values delay synced lyrics; negative values bring them forward.
      * This is the offset of the track now playing, saved for that track alone;
@@ -1886,6 +1889,7 @@ object AppSettings {
         progressiveBlur.value = prefs.getBoolean(KEY_PROGRESSIVE_BLUR, false)
         lyricsBlur.value = prefs.getBoolean(KEY_LYRICS_BLUR, true)
         liquidFlow.value = prefs.getBoolean(KEY_LIQUID_FLOW, true)
+        glowWave.value = prefs.getBoolean(KEY_GLOW_WAVE, false)
         lyricsSparkle.value = prefs.getBoolean(KEY_LYRICS_SPARKLE, true)
         lyricsOffsetByTrack = readLyricsOffsetByTrack()
         lyricsOffsetGlobal.value = prefs.getBoolean(KEY_LYRICS_OFFSET_GLOBAL, false)
@@ -3279,6 +3283,11 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_LIQUID_FLOW, value).apply()
     }
 
+    fun setGlowWave(value: Boolean) {
+        glowWave.value = value
+        prefs.edit().putBoolean(KEY_GLOW_WAVE, value).apply()
+    }
+
     fun setLyricsSparkle(value: Boolean) {
         lyricsSparkle.value = value
         prefs.edit().putBoolean(KEY_LYRICS_SPARKLE, value).apply()
@@ -4396,6 +4405,7 @@ object AppSettings {
     private const val KEY_PROGRESSIVE_BLUR = "progressive_blur"
     private const val KEY_LYRICS_BLUR = "lyrics_blur"
     private const val KEY_LIQUID_FLOW = "liquid_flow_motion"
+    private const val KEY_GLOW_WAVE = "lyrics_glow_wave"
     private const val KEY_LYRICS_SPARKLE = "lyrics_sparkle"
     private const val KEY_PLAYBACK_RATE = "playback_rate"
     private const val KEY_PLAYBACK_TEMPO = "playback_tempo"
