@@ -240,7 +240,9 @@ fun MixLoopVideo(title: String, playing: Boolean, modifier: Modifier): Boolean {
         owner?.lifecycle?.addObserver(observer)
         onDispose { owner?.lifecycle?.removeObserver(observer) }
     }
-    val wanted = playing && started && onScreen
+    // Below Android 14 the clip holds its first frame instead of looping.
+    val wanted = playing && started && onScreen &&
+        android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE
     DisposableEffect(resId, wanted) {
         MixClipPlayers.want(resId, owner, wanted)
         onDispose { MixClipPlayers.want(resId, owner, false) }
