@@ -944,6 +944,8 @@
 
     <string name="liquid_flow">LiquidFlow</string>
     <string name="glow_wave">Lumina</string>
+    <string name="keep_video_mode">Pertahankan mode video</string>
+    <string name="keep_video_mode_subtitle">Lagu berikutnya ikut jadi video. Lebih boros kuota</string>
     <string name="artist_page_dark">Halaman artis gelap</string>
     <string name="artist_page_dark_subtitle">Halaman artis tetap gelap saat mode terang</string>
     <string name="lyric_effects">Efek lirik</string>

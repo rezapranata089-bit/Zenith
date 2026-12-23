@@ -852,6 +852,9 @@ object AppSettings {
     val playbackTempo = MutableStateFlow(1.0f)
     val themeMode = MutableStateFlow(ThemeMode.DARK)
 
+    /** Lagu berikutnya ikut tampil sebagai video. */
+    val keepVideoMode = MutableStateFlow(false)
+
     /** Halaman artis tetap gelap walau tema app terang. */
     val artistPageAlwaysDark = MutableStateFlow(false)
     val appFont = MutableStateFlow(AppFont.DEFAULT)
@@ -1745,6 +1748,7 @@ object AppSettings {
         themeMode.value = runCatching {
             ThemeMode.valueOf(prefs.getString(KEY_THEME, null) ?: "DARK")
         }.getOrDefault(ThemeMode.DARK)
+        keepVideoMode.value = prefs.getBoolean(KEY_KEEP_VIDEO, false)
         artistPageAlwaysDark.value = prefs.getBoolean(KEY_ARTIST_PAGE_DARK, false)
         appFont.value = runCatching {
             AppFont.valueOf(prefs.getString(KEY_APP_FONT, null) ?: AppFont.DEFAULT.name)
@@ -2671,6 +2675,11 @@ object AppSettings {
     fun setArtistPageAlwaysDark(value: Boolean) {
         artistPageAlwaysDark.value = value
         prefs.edit().putBoolean(KEY_ARTIST_PAGE_DARK, value).apply()
+    }
+
+    fun setKeepVideoMode(value: Boolean) {
+        keepVideoMode.value = value
+        prefs.edit().putBoolean(KEY_KEEP_VIDEO, value).apply()
     }
 
     fun setThemeMode(value: ThemeMode) {
@@ -4335,6 +4344,7 @@ object AppSettings {
     private const val KEY_EQ_BANDS = "equalizer_bands"
     private const val KEY_SPEED = "playback_speed"
     private const val KEY_THEME = "theme_mode"
+    private const val KEY_KEEP_VIDEO = "keep_video_mode"
     private const val KEY_ARTIST_PAGE_DARK = "artist_page_always_dark"
     private const val KEY_APP_FONT = "app_font"
     private const val KEY_ACCENT_COLOR = "accent_color"

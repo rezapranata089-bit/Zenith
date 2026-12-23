@@ -1112,6 +1112,22 @@ fun SettingsScreen(
         }
 
         if (shows(SettingsCategory.PLAYBACK)) SearchableSettingsGroup(search, header = stringResource(R.string.settings_group_video)) {
+            val keepVideoTitle = stringResource(R.string.keep_video_mode)
+            row(keepVideoTitle, "video", "music video") {
+                val keepVideo by AppSettings.keepVideoMode.collectAsStateWithLifecycle()
+                SettingsRow(
+                    icon = SfIcons.AutoAwesome,
+                    title = keepVideoTitle,
+                    subtitle = stringResource(R.string.keep_video_mode_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = keepVideo,
+                            onCheckedChange = AppSettings::setKeepVideoMode,
+                        )
+                    },
+                    onClick = { AppSettings.setKeepVideoMode(!keepVideo) },
+                )
+            }
             val smartAlignmentTitle = stringResource(R.string.smart_version_alignment)
             row(smartAlignmentTitle, "alignment", "sync", "waveform", "video", "audio", "skit", "intro") {
                 SettingsRow(
