@@ -373,6 +373,7 @@ fun SettingsScreen(
     // exactly as if the field weren't there.
     // Saveable so a search survives a trip into one of the pages it found.
     var searchQuery by rememberSaveable { mutableStateOf("") }
+    var lyricEffectsOpen by rememberSaveable { mutableStateOf(false) }
     // What the last export or import did, shown on the row that did it rather
     // than as a toast: a backup is the one action here whose outcome nobody can
     // check by looking at the app afterwards. Held per direction, or an import's
@@ -2086,6 +2087,23 @@ fun SettingsScreen(
                         onClick = { AppSettings.setLyricsBlur(!lyricsBlur) },
                     )
                 }
+                val lyricEffectsTitle = stringResource(R.string.lyric_effects)
+                row(lyricEffectsTitle, "lyrics", "effect", "lumina", "liquidflow", "sparkle") {
+                    SettingsRow(
+                        icon = SfIcons.AutoAwesome,
+                        title = lyricEffectsTitle,
+                        subtitle = when {
+                            luminaFlow -> stringResource(R.string.lumina_flow)
+                            glowWave -> stringResource(R.string.glow_wave)
+                            liquidFlow -> stringResource(R.string.liquid_flow)
+                            else -> stringResource(R.string.lyric_effects_default)
+                        },
+                        trailing = { Chevron() },
+                        onClick = { lyricEffectsOpen = !lyricEffectsOpen },
+                    )
+                }
+                // Selalu terbuka saat mencari supaya saklarnya tetap ketemu.
+                if (lyricEffectsOpen || searchQuery.isNotBlank()) {
                 val glowWaveTitle = stringResource(R.string.glow_wave)
                 row(glowWaveTitle, "lyrics", "lumina", "glow", "wave", "morphe", "effect") {
                     SettingsRow(
@@ -2149,6 +2167,7 @@ fun SettingsScreen(
                             onClick = { AppSettings.setLyricsSparkle(!lyricsSparkle) },
                         )
                     }
+                }
                 }
                 val lyricsSourcesTitle = stringResource(R.string.lyrics_sources)
                 row(lyricsSourcesTitle, "lyrics", "lrclib", "musixmatch") {
