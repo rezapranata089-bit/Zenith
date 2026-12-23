@@ -546,7 +546,7 @@ fun DetailScreen(
     val likedTint = if (isLikedPage) rememberMostPlayedTint(likedCovers, LIKED_COLORS) else null
     // The album logo loads further down, so its colour is handed back up here.
     var albumPageColor by remember(page.browseId) { mutableStateOf<Int?>(null) }
-    val albumCustom = if (page.type == BrowseType.ALBUM && !page.browseId.startsWith("local:")) {
+    val albumCustom = if (page.canCustomize()) {
         AlbumCustomizer.effective(LocalContext.current, page.browseId)
     } else {
         null
@@ -627,9 +627,11 @@ fun DetailScreen(
             chromeAccentColor?.legibleOn(palette.wash, pageDark)
         }
         SideEffect {
-            if (page.type != BrowseType.ALBUM) PageChromeAccent.set(page.browseId, legibleChromeAccent)
+            if (page.type != BrowseType.ALBUM && !page.canCustomize()) {
+                PageChromeAccent.set(page.browseId, legibleChromeAccent)
+            }
         }
-        if (page.type == BrowseType.ALBUM) AlbumCustomizerHost(page.browseId, page.title)
+        if (page.canCustomize()) AlbumCustomizerHost(page.browseId, page.title)
 
         // Narrowing the running order in place — the release equivalent of the
     // filter box on the Local Music tab, and the one thing a long track list
@@ -732,7 +734,7 @@ fun DetailScreen(
     SideEffect { albumPageColor = albumLogo?.pageColor }
     // Halaman album: back, tab aktif, dan mini player ikut warna ikon custom edit,
     // atau warna logo dari API (manual di web, atau dibaca dari logo), seperti halaman artis.
-    val albumChromeAccent = if (page.type == BrowseType.ALBUM) {
+    val albumChromeAccent = if (page.type == BrowseType.ALBUM || page.canCustomize()) {
         (albumCustom?.iconColor?.let { Color(it) }
             ?: albumLogo.takeIf { albumCustom?.logo == null }
                 ?.let { logoInkOf(it) })
@@ -741,7 +743,9 @@ fun DetailScreen(
         null
     }
     SideEffect {
-        if (page.type == BrowseType.ALBUM) PageChromeAccent.set(page.browseId, albumChromeAccent)
+        if (page.type == BrowseType.ALBUM || page.canCustomize()) {
+            PageChromeAccent.set(page.browseId, albumChromeAccent)
+        }
     }
     LaunchedEffect(page.browseId, page.title, credit, songsLoading, albumLogoBase) {
         if (!isCatalogAlbumPage || songsLoading || credit.isBlank()) return@LaunchedEffect
@@ -1356,10 +1360,7 @@ private fun ReleaseHeader(
     // and follows the same animated canvas on/off setting.
     val canvasOn by AppSettings.animatedCanvas.collectAsStateWithLifecycle()
     val heroVideo = AlbumCustomizer.effective(LocalContext.current, page.browseId)
-        ?.takeIf {
-            canvasOn && albumHero && page.type == BrowseType.ALBUM &&
-                !page.browseId.startsWith("local:") && it.video != null
-        }
+        ?.takeIf { canvasOn && page.canCustomize() && it.video != null }
     val fullBleed = page.isLikedMusic() || page.covers.isNotEmpty() || page.isFolderCover() || albumHero || mixHero
     // Every row on a release carries the same credit — see [pageCredit] — so
     // the first one speaks for the whole page, the same source the rows'
@@ -1534,7 +1535,7 @@ private fun ReleaseHeader(
         var logoColor by remember(albumLogo?.imageUrl, albumLogo?.accent) {
             mutableStateOf(albumLogo?.let { logoInkOf(it) })
         }
-        val custom = if (isCatalogAlbum) AlbumCustomizer.effective(LocalContext.current, page.browseId) else null
+        val custom = if (page.canCustomize()) AlbumCustomizer.effective(LocalContext.current, page.browseId) else null
         // White until the logo's colour is read, and wherever there is no logo.
         val pageDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
         val playColor by animateColorAsState(
@@ -1559,7 +1560,7 @@ private fun ReleaseHeader(
         val sideTint = playColor.takeIf { custom?.iconColor != null || (logoColor != null && titleLogo != null) }
         val logoHandle = rememberLogoPickerHandle(
             browseId = page.browseId,
-            enabled = isCatalogAlbum,
+            enabled = page.canCustomize(),
             title = page.title,
             originalFramed = titleLogo != null && (titleLogo.format == "gif" || titleLogo.framed),
         ) {
@@ -4252,6 +4253,14 @@ private fun FolderCoverHero(
 private fun DetailPage.isAlbumHero(): Boolean =
     (type == BrowseType.ALBUM || type == BrowseType.PLAYLIST) && mix == null && covers.isEmpty() &&
         !isFolderCover() && !isLikedMusic()
+
+/** Halaman yang logo, canvas, dan warnanya bisa diatur sendiri. */
+private fun DetailPage.canCustomize(): Boolean =
+    isAlbumHero() && (
+        !browseId.startsWith("local:") ||
+            (type == BrowseType.PLAYLIST &&
+                (browseId.startsWith("local:playlist:") || browseId.startsWith(OfflinePlaylists.PREFIX)))
+        )
 
 /** Hero album sedikit lebih tinggi dari hero folder, supaya cover persegi tidak banyak terpotong. */
 private const val ALBUM_HERO_HEIGHT_SCALE = 1.13f

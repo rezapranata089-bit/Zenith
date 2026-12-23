@@ -6661,7 +6661,15 @@ private fun ZenithApp(
                     },
                 ),
                 onCustomize = target.browseId
-                    ?.takeIf { remote && !target.fromCard && target.type == BrowseType.ALBUM }
+                    ?.takeIf { id ->
+                        !target.fromCard && when (target.type) {
+                            BrowseType.ALBUM -> remote
+                            BrowseType.PLAYLIST -> id != YtMusicRepository.LIKED_MUSIC &&
+                                !OfflinePlaylists.isLikedPage(id) &&
+                                (remote || id.startsWith("local:playlist:") || id.startsWith(OfflinePlaylists.PREFIX))
+                            else -> false
+                        }
+                    }
                     ?.let { id ->
                         {
                             browseActions = null
