@@ -456,7 +456,7 @@ private val LYRIC_EASING = Easing { fraction ->
 private const val LYRIC_SETTLE_MS = 400
 
 /** How far below the top the focused line sits, as a share of the list height. */
-private const val FOCUS_DROP = 0.12f
+private const val FOCUS_DROP = 0.06f
 
 private const val WAVE_INACTIVE_ALPHA = 0.35f
 private const val WAVE_BROWSING_ALPHA = 0.60f
