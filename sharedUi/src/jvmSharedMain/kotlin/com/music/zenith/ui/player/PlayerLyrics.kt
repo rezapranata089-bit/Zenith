@@ -455,6 +455,15 @@ private val LYRIC_EASING = Easing { fraction ->
 }
 private const val LYRIC_SETTLE_MS = 400
 
+/** Stiffness of the glide back after a hand scroll; higher is quicker. */
+private const val GLIDE_RATE = 7f
+private const val GLIDE_TIMEOUT_S = 3f
+
+private class ReturnGlide {
+    var pending = false
+    var velocity = 0f
+}
+
 /** How far below the top the focused line sits, as a share of the list height. */
 private const val FOCUS_DROP = 0.06f
 
@@ -2345,6 +2354,14 @@ private fun LyricsPanelList(
     // every line while the reader's place in the song is unchanged, and a reset
     // here would snap the panel back to the top mid-read.
     var placed by remember(trackKey) { mutableStateOf(false) }
+    // Set by a hand scroll, so the way back is taken as one spring glide.
+    val glide = remember(trackKey) { ReturnGlide() }
+    LaunchedEffect(glide, browsing) {
+        if (browsing) {
+            glide.pending = true
+            glide.velocity = 0f
+        }
+    }
     // Unsynced text has no line to hold anywhere, and centred it would only
     // open with half a screen of nothing above the first verse.
     val centered = centerFocus && isSynced
@@ -2396,6 +2413,43 @@ private fun LyricsPanelList(
                             ?.let { listState.scrollBy((it.offset - focusOffset(it.size)).toFloat()) }
                     }
                     placed = true
+                }
+                // Coming back from a hand scroll. The target is re-read every
+                // frame, so it works whether or not the line is on screen, and
+                // the speed carries over if the next line arrives mid-glide.
+                glide.pending -> {
+                    // No per-row fan-out here: over a long way it tears apart.
+                    run = ScrollRun(0, 0f, LYRIC_SETTLE_MS)
+                    listState.scroll {
+                        var last = withFrameNanos { it }
+                        var elapsed = 0f
+                        var arrived = false
+                        while (!arrived && elapsed < GLIDE_TIMEOUT_S) {
+                            withFrameNanos { now ->
+                                val dt = ((now - last) / 1_000_000_000f).coerceIn(0f, 1f / 30f)
+                                last = now
+                                elapsed += dt
+                                val info = listState.layoutInfo
+                                val item = info.visibleItemsInfo.firstOrNull { it.index == focusLine }
+                                val reach = info.viewportSize.height.toFloat()
+                                val remaining = when {
+                                    item != null -> (item.offset - focusOffset(item.size)).toFloat()
+                                    focusLine > listState.firstVisibleItemIndex -> reach
+                                    else -> -reach
+                                }
+                                // Critically damped: eases in, eases out, no bounce.
+                                glide.velocity += (GLIDE_RATE * GLIDE_RATE * remaining -
+                                    2f * GLIDE_RATE * glide.velocity) * dt
+                                val step = glide.velocity * dt
+                                val moved = scrollBy(step)
+                                val atEnd = abs(step) > 1f && moved == 0f
+                                arrived = atEnd ||
+                                    (item != null && abs(remaining) < 1f && abs(glide.velocity) < 20f)
+                            }
+                        }
+                    }
+                    glide.pending = false
+                    glide.velocity = 0f
                 }
                 // Already on screen, which is the ordinary case of handing over
                 // to the next line: its distance is known, so the move can be
