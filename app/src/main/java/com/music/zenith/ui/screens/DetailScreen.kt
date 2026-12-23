@@ -4368,10 +4368,14 @@ private fun AlbumHero(
             )
         }
 
+        val parallax = ParallaxStore.get(LocalContext.current, page.browseId)
+            .takeIf { it.on && it.layers.isNotEmpty() }
+        parallax?.let { ParallaxLayers(it, Modifier.matchParentSize().graphicsLayer { translationY = parallaxY() }) }
+
         // Cover animasi di atas gambar diam dan di bawah gradien kaki, di kotak
         // yang sama dengan target terbang. Selalu berjalan: halaman ini hanya
         // hidup selagi dibaca.
-        canvas?.let { clip ->
+        canvas?.takeUnless { parallax != null }?.let { clip ->
             val frameGrab = remember(clip) { CanvasFrameGrab() }
             RegisterCoverFlightGrab(page.browseId, frameGrab)
             var clipShown by remember(clip) { mutableStateOf(false) }
