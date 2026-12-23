@@ -494,8 +494,10 @@ class MainActivity : AppCompatActivity() {
                 ThemeMode.LIGHT -> false
                 ThemeMode.DARK -> true
             }
-            LaunchedEffect(darkTheme) { AppSettings.syncGlassPresetTheme(darkTheme) }
-            ZenithTheme(darkTheme = darkTheme, font = appFont, accent = accentColor) {
+            // A forced-dark artist page takes the bars and buttons over it dark too.
+            val chromeDark = darkTheme || artistPageForcesDark
+            LaunchedEffect(chromeDark) { AppSettings.syncGlassPresetTheme(chromeDark) }
+            ZenithTheme(darkTheme = chromeDark, font = appFont, accent = accentColor) {
                 // The glass surfaces sample this layer, and a layer records only
                 // what is drawn into it — which, for Zenith, is a page that
                 // paints no background of its own. Everywhere a page is not
@@ -726,6 +728,9 @@ class MainActivity : AppCompatActivity() {
         MusicLink.consume(intent)
     }
 }
+
+/** True while the artist page on screen is forced dark by its setting. */
+private var artistPageForcesDark by mutableStateOf(false)
 
 /** Artis di bawah judul player yang baru diketuk; popup "Open artist" menunggu konfirmasi. */
 private data class ArtistPopupTarget(val id: String?, val name: String, val song: Song)
@@ -1153,6 +1158,7 @@ private fun ZenithApp(
     // A forced-dark artist page needs light status bar glyphs.
     val darkArtistPage = AppSettings.artistPageAlwaysDark.collectAsStateWithLifecycle().value &&
         detail?.type == BrowseType.ARTIST
+    androidx.compose.runtime.SideEffect { artistPageForcesDark = darkArtistPage }
     SystemBarIcons(
         dark = !darkTheme && !darkArtistPage && !showNowPlaying && route != AppRoute.Replay &&
             replayStory == null && !onboardingVisible,
