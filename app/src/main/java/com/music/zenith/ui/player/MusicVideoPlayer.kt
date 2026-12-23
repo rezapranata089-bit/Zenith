@@ -168,6 +168,9 @@ object MusicVideoEngine {
         if (audioId == videoId) return
         TrackLog.d(TAG, "video: showing picture of $videoId over $audioId", about = audioId)
         noPicture -= videoId
+        // A new request gets every client and quality again, not the last failure's leftovers.
+        refused.remove(videoId)
+        stepDown.remove(videoId)
         _companions.update { it + (audioId to videoId) }
         prefetchNext = true
         keepShowing = true
@@ -501,6 +504,11 @@ object MusicVideoEngine {
             resolveFromCatalog(videoId, cap) ?: fallbackClientPicture(videoId, cap, skip)
         } catch (e: StreamResolveException) {
             fallbackClientPicture(videoId, cap, skip) ?: throw e
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            TrackLog.w(TAG, "video: catalog ask failed: ${e.message}", about = videoId)
+            fallbackClientPicture(videoId, cap, skip) ?: throw e
         }
     }
 
@@ -576,7 +584,9 @@ object MusicVideoEngine {
             }
             if (loadedId != videoId) return@launch
             // A catalogue track's "video" is its cover held still; nothing to show.
-            if (stream == null || stream.aspect < MIN_VIDEO_ASPECT) {
+            // An aspect of 0 means the size was not reported, not that it is a still cover.
+            if (stream == null || (stream.aspect > 0f && stream.aspect < MIN_VIDEO_ASPECT)) {
+                TrackLog.w(TAG, "video: rejected picture (${stream?.width}x${stream?.height})", about = videoId)
                 noPicture += videoId
                 forgetCompanion(videoId)
                 loadedId = null
