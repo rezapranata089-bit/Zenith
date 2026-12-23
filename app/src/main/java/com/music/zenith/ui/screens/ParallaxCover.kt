@@ -74,6 +74,9 @@ import com.music.zenith.ui.components.backdrop.backdrops.layerBackdrop
 import com.music.zenith.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.music.zenith.ui.components.isGlassSupported
 import com.music.zenith.ui.components.liquidGlass
+import kotlin.math.abs
+import kotlin.math.hypot
+import kotlin.math.roundToInt
 
 private val EditorBackground = Color(0xFF0E0E10)
 private val drawEditorBackdrop: ContentDrawScope.() -> Unit = {
@@ -86,8 +89,6 @@ private var heroAspect by mutableFloatStateOf(0.72f)
 
 internal fun Modifier.reportHeroAspect(): Modifier =
     onSizeChanged { if (it.width > 0 && it.height > 0) heroAspect = it.width.toFloat() / it.height }
-import kotlin.math.hypot
-import kotlin.math.roundToInt
 
 private const val MAX_LAYERS = 10
 
@@ -585,13 +586,29 @@ private fun ParallaxSlider(
     onDone: () -> Unit,
     onChange: (Float) -> Unit,
 ) {
+    val haptics = LocalHapticFeedback.current
+    var snappedAt by remember { mutableStateOf<Float?>(null) }
+    val points = when {
+        range.start < 0f -> listOf(-100f, -50f, 0f, 50f, 100f)
+        range.endInclusive > 100f -> listOf(100f, 200f, 300f)
+        else -> listOf(0f, 25f, 50f, 75f, 100f)
+    }
+    val threshold = (range.endInclusive - range.start) * 0.03f
+
     Row(Modifier.fillMaxWidth()) {
         Text(label, Modifier.weight(1f))
         Text(value.roundToInt().toString())
     }
     IosSlider(
         value = value,
-        onValueChange = onChange,
+        onValueChange = { v ->
+            val hit = points.firstOrNull { abs(v - it) <= threshold }
+            if (hit != null && hit != snappedAt) {
+                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            }
+            snappedAt = hit
+            onChange(hit ?: v)
+        },
         valueRange = range,
         modifier = Modifier.recordOnRelease(onDone),
         activeColor = Color.White,
