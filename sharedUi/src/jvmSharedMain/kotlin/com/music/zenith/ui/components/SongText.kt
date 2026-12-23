@@ -77,10 +77,12 @@ fun ExplicitSongTitle(
     fadeOverflow: Boolean = false,
     /** Badge di kiri judul (halaman queue) alih-alih di kanan. */
     badgeFirst: Boolean = false,
+    /** Ukuran badge relatif terhadap standar. */
+    badgeScale: Float = 1f,
 ) {
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         if (badgeFirst && song.isExplicit == true) {
-            ExplicitBadge(badgeColor)
+            ExplicitBadge(badgeColor, scale = badgeScale)
             Spacer(Modifier.width(6.dp))
         }
         if (fadeOverflow) {
@@ -264,12 +266,12 @@ val LINE_FADE = 36.dp
  * tile, never what's under it.
  */
 @Composable
-fun ExplicitBadge(color: Color, modifier: Modifier = Modifier) {
+fun ExplicitBadge(color: Color, modifier: Modifier = Modifier, scale: Float = 1f) {
     val measurer = rememberTextMeasurer()
     // W800, the Bold cut in this app's family: a step up from the Semibold
     // the label's Bold draws. No tracking, which sat the letter left of centre.
     val style = MaterialTheme.typography.labelSmall.copy(
-        fontSize = BADGE_LETTER_SIZE,
+        fontSize = BADGE_LETTER_SIZE * scale,
         fontWeight = FontWeight.W800,
         letterSpacing = 0.sp,
     )
@@ -283,7 +285,7 @@ fun ExplicitBadge(color: Color, modifier: Modifier = Modifier) {
             .size(side)
             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen },
     ) {
-        drawRoundRect(color = color, cornerRadius = CornerRadius(2.dp.toPx()))
+        drawRoundRect(color = color, cornerRadius = CornerRadius(2.dp.toPx() * scale))
         drawText(
             textLayoutResult = letter,
             // Centred on the capital's own height rather than on its line box,

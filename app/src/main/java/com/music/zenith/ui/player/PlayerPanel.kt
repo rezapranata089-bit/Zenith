@@ -467,6 +467,7 @@ private fun PanelMiniRow(
                         badgeColor = secondary,
                         fadeOverflow = true,
                         badgeFirst = true,
+                        badgeScale = 0.8f,
                     )
                     FadingLine(text = shown.artist, style = artistStyle, color = secondary)
                 }
