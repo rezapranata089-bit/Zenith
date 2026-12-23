@@ -253,12 +253,14 @@ object AlbumCustomizer {
     }
 
     internal fun cancel(context: Context) {
+        editingId?.let { ParallaxStore.discard(context, it) }
         editingId = null
         clean(context)
     }
 
     internal fun save(context: Context) {
         val id = editingId ?: return
+        ParallaxStore.commit(context, id)
         val d = draft.let { cur -> cur.logo?.let { cur.copy(logo = keepLogo(context, it, cur, id)) } ?: cur }
         val editor = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
         if (d == AlbumCustom()) {
@@ -474,6 +476,7 @@ object AlbumCustomizer {
                         f.inputStream().use { input -> input.copyTo(zip) }
                         zip.closeEntry()
                     }
+                    editingId?.let { ParallaxStore.export(context, it, zip) }
                 }
                 true
             }.getOrDefault(false)
@@ -509,6 +512,8 @@ object AlbumCustomizer {
                 var json: JSONObject? = null
                 var logoBytes: ByteArray? = null
                 var videoBytes: ByteArray? = null
+                var parallaxJson: String? = null
+                val parallaxPaths = mutableMapOf<String, String>()
                 val input = context.contentResolver.openInputStream(uri) ?: return@runCatching null
                 java.util.zip.ZipInputStream(input.buffered()).use { zip ->
                     while (true) {
@@ -517,6 +522,14 @@ object AlbumCustomizer {
                             DESIGN_JSON -> json = JSONObject(String(readCapped(zip, DESIGN_MAX_JSON), Charsets.UTF_8))
                             DESIGN_LOGO -> logoBytes = readCapped(zip, DESIGN_MAX_LOGO)
                             DESIGN_VIDEO -> videoBytes = readCapped(zip, VIDEO_MAX_BYTES.toInt())
+                            else -> editingId?.let { id ->
+                                if (ParallaxStore.isManifest(entry.name)) {
+                                    parallaxJson = String(readCapped(zip, DESIGN_MAX_JSON), Charsets.UTF_8)
+                                } else if (entry.name in ParallaxStore.entryNames) {
+                                    parallaxPaths[entry.name] =
+                                        ParallaxStore.unpack(context, id, readCapped(zip, DESIGN_MAX_LOGO))
+                                }
+                            }
                         }
                         zip.closeEntry()
                     }
@@ -550,6 +563,7 @@ object AlbumCustomizer {
                 } else {
                     null
                 }
+                editingId?.let { id -> parallaxJson?.let { ParallaxStore.stage(id, it, parallaxPaths) } }
                 AlbumCustom(
                     logo = logoPath,
                     removeBg = o.optBoolean("removeBg", true),

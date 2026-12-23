@@ -42,6 +42,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.util.UUID
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
@@ -76,47 +78,103 @@ internal object ParallaxStore {
     private fun dir(context: Context, id: String) =
         File(context.filesDir, "parallax/${id.hashCode()}").apply { mkdirs() }
 
-    fun get(context: Context, id: String): ParallaxConfig = cache[id] ?: load(context, id)
+    private const val ENTRY_JSON = "parallax.json"
+
+    /** The only layer entry names a design file may carry. */
+    val entryNames = (0 until MAX_LAYERS).map { "layer_$it" }
+
+    /** An imported design waiting for the customizer to be saved. */
+    private var pending by mutableStateOf<Pair<String, ParallaxConfig>?>(null)
+
+    private fun saved(context: Context, id: String) = cache.getOrPut(id) { load(context, id) }
+
+    fun get(context: Context, id: String): ParallaxConfig =
+        pending?.takeIf { it.first == id }?.second ?: saved(context, id)
 
     private fun load(context: Context, id: String): ParallaxConfig = runCatching {
-        val o = JSONObject(prefs(context).getString(id, null)!!)
+        decode(JSONObject(prefs(context).getString(id, null)!!)) { path -> path.takeIf { File(it).isFile } }
+    }.getOrDefault(ParallaxConfig())
+
+    private fun decode(o: JSONObject, pathOf: (String) -> String?): ParallaxConfig {
         val a = o.getJSONArray("layers")
         fun JSONObject.f(key: String) = getDouble(key).toFloat()
-        ParallaxConfig(
+        return ParallaxConfig(
             o.getBoolean("on"), o.getInt("base"), o.f("mx"), o.f("my"), o.f("mz"),
-            (0 until a.length()).map { a.getJSONObject(it) }.filter { File(it.getString("path")).isFile }.map {
+            (0 until minOf(a.length(), MAX_LAYERS)).map { a.getJSONObject(it) }.mapNotNull {
+                val path = pathOf(it.getString("path")) ?: return@mapNotNull null
                 ParallaxLayer(
-                    it.getString("path"), it.f("alpha"), it.f("scale"), it.f("x"), it.f("y"),
+                    path, it.f("alpha"), it.f("scale"), it.f("x"), it.f("y"),
                     it.getBoolean("individual"), it.f("mx"), it.f("my"), it.f("mz"),
                 )
             },
         )
-    }.getOrDefault(ParallaxConfig())
+    }
 
-    fun save(context: Context, id: String, c: ParallaxConfig) {
+    private fun encode(c: ParallaxConfig, pathOf: (Int, ParallaxLayer) -> String): JSONObject {
         val a = JSONArray()
-        c.layers.forEach {
+        c.layers.forEachIndexed { i, it ->
             a.put(
-                JSONObject().put("path", it.path).put("alpha", it.alpha).put("scale", it.scale)
+                JSONObject().put("path", pathOf(i, it)).put("alpha", it.alpha).put("scale", it.scale)
                     .put("x", it.x).put("y", it.y).put("individual", it.individual)
                     .put("mx", it.mx).put("my", it.my).put("mz", it.mz),
             )
         }
-        val o = JSONObject().put("on", c.on).put("base", c.base)
+        return JSONObject().put("on", c.on).put("base", c.base)
             .put("mx", c.mx).put("my", c.my).put("mz", c.mz).put("layers", a)
-        prefs(context).edit().putString(id, o.toString()).apply()
-        cache[id] = c
     }
 
+    fun save(context: Context, id: String, c: ParallaxConfig) {
+        prefs(context).edit().putString(id, encode(c) { _, layer -> layer.path }.toString()).apply()
+        cache[id] = c
+        if (pending?.first == id) pending = null
+    }
+
+    private fun newFile(context: Context, id: String) = File(dir(context, id), "${UUID.randomUUID()}.img")
+
     fun import(context: Context, id: String, uri: Uri): ParallaxLayer? = runCatching {
-        val file = File(dir(context, id), "${UUID.randomUUID()}.img")
+        val file = newFile(context, id)
         context.contentResolver.openInputStream(uri)!!.use { input -> file.outputStream().use { input.copyTo(it) } }
         ParallaxLayer(file.path)
     }.getOrNull()
 
-    /** Drops imported files that the saved design no longer uses. */
+    fun export(context: Context, id: String, zip: ZipOutputStream) {
+        val c = get(context, id)
+        if (c.layers.isEmpty()) return
+        zip.putNextEntry(ZipEntry(ENTRY_JSON))
+        zip.write(encode(c) { i, _ -> entryNames[i] }.toString().toByteArray(Charsets.UTF_8))
+        zip.closeEntry()
+        c.layers.forEachIndexed { i, layer ->
+            zip.putNextEntry(ZipEntry(entryNames[i]))
+            File(layer.path).inputStream().use { it.copyTo(zip) }
+            zip.closeEntry()
+        }
+    }
+
+    fun isManifest(name: String) = name == ENTRY_JSON
+
+    /** Writes one layer from a design file; returns its path on this device. */
+    fun unpack(context: Context, id: String, bytes: ByteArray): String =
+        newFile(context, id).apply { writeBytes(bytes) }.path
+
+    fun stage(id: String, manifest: String, paths: Map<String, String>) {
+        runCatching { decode(JSONObject(manifest)) { paths[it] } }.getOrNull()
+            ?.takeIf { it.layers.isNotEmpty() }
+            ?.let { pending = id to it }
+    }
+
+    fun commit(context: Context, id: String) {
+        pending?.takeIf { it.first == id }?.let { save(context, id, it.second) }
+        clean(context, id)
+    }
+
+    fun discard(context: Context, id: String) {
+        if (pending?.first == id) pending = null
+        clean(context, id)
+    }
+
+    /** Drops files used by neither the saved design nor a pending import. */
     fun clean(context: Context, id: String) {
-        val used = get(context, id).layers.map { it.path }.toSet()
+        val used = (saved(context, id).layers + get(context, id).layers).map { it.path }.toSet()
         dir(context, id).listFiles()?.filter { it.path !in used }?.forEach { it.delete() }
     }
 }
