@@ -3255,7 +3255,6 @@ private fun PanelVoice(
         val motionTail by animateFloatAsState(
             targetValue = when {
                 sung || (luminaFlow && !isActive) -> 1f
-                luminaFlow -> WAVE_INACTIVE_ALPHA
                 else -> UNSUNG_ALPHA
             },
             label = "motionTail",

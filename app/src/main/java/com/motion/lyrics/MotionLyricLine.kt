@@ -304,7 +304,12 @@ private fun DrawScope.drawMotion(
         val swc = sw0.coerceIn(0f, 1f)
         val prox0 = 1f - smoothstep(abs(rt.head - lay.charIndex[i] - 1f) / MotionTuning.GlowSpanChars)
         val a = (rt.bloomA[0] * prox0 * (0.35f + 0.65f * swc) * MotionTuning.GlowAlphaScale).coerceIn(0f, 1f)
-        if (rt.luminaGlow || a < 0.004f) continue
+        // Kata yang ditahan memakai glow Lumina; kata lain tetap memakai bloom
+        // LiquidFlow supaya tepi sapuannya lembut.
+        val held = rt.luminaGlow && rt.words.getOrNull(lay.wordIndex[i])?.let {
+            it.endMs - it.startMs >= 1000L && it.charEnd - it.charStart in 1..7
+        } == true
+        if (held || a < 0.004f) continue
         val cx = (lay.left[i] + lay.right[i]) / 2f
         val cy = (lay.top[i] + lay.bottom[i]) / 2f + (1f - rt.rise[i]) * riseDist
         val rad = minOf(glowR * (1f + 0.15f * swc), glowMaxR)
