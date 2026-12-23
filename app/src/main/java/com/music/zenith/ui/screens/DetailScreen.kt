@@ -569,7 +569,8 @@ fun DetailScreen(
             ?: likedTint?.let { com.music.zenith.ui.theme.ArtworkKeyColors(background = it[1], accent = it[2]) },
     )
     // Fade atas/bawah di level app memakai warna yang sama dengan halaman ini.
-    if (isLikedPage) {
+    // Halaman artis ikut, supaya fade-nya gelap saat halaman artis dipaksa gelap.
+    if (isLikedPage || isArtist) {
         SideEffect { PageChromeTint.set(page.browseId, palette.background) }
     }
     // Halaman mix berwarna wash penuh, jadi fade di tepi layar mengikutinya.
