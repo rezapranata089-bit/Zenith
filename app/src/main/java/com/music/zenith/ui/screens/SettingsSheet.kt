@@ -2086,7 +2086,7 @@ fun SettingsScreen(
                     )
                 }
                 val glowWaveTitle = stringResource(R.string.glow_wave)
-                row(glowWaveTitle, "lyrics", "glow", "wave", "morphe", "effect") {
+                row(glowWaveTitle, "lyrics", "lumina", "glow", "wave", "morphe", "effect") {
                     SettingsRow(
                         icon = SfIcons.AutoAwesome,
                         title = glowWaveTitle,
