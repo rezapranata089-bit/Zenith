@@ -1440,16 +1440,19 @@ private fun QueueModeBadges(
     modifier: Modifier = Modifier,
 ) {
     if (visibility <= 0.001f) return
-    val tint = LocalPlayerTint.current
+    // Same white and additive blend as the queue glyph underneath.
+    val tint = Color.White.copy(alpha = 0.45f)
     Row(
         modifier = modifier
             .graphicsLayer {
                 alpha = visibility
                 scaleX = 0.6f + 0.4f * visibility
                 scaleY = 0.6f + 0.4f * visibility
+                compositingStrategy = CompositingStrategy.Offscreen
+                blendMode = BlendMode.Plus
             }
             .clip(CircleShape)
-            .background(tint.copy(alpha = 0.34f))
+            .background(Color.White.copy(alpha = 0.16f))
             .size(22.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
