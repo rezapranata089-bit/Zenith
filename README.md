@@ -151,7 +151,7 @@ Zenith is my personal fork of [BitChord](https://github.com/kushagrasinghx/BitCh
 
 ## Community
 
-Join the discussion, share feedback or ask for help on [r/ZenithMusic](https://www.reddit.com/r/ZenithMusic/s/gN6chb7onR). Bug reports and feature requests are still welcome as [GitHub issues](../../issues).
+Join the discussion, share feedback or ask for help on [r/ZenithMusic](https://www.reddit.com/r/ZenithMusic/s/gN6chb7onR) or our [Discord server](https://discord.gg/m9pxJuR7j). Bug reports and feature requests are still welcome as [GitHub issues](../../issues).
 
 ---
 
