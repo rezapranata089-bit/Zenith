@@ -1418,6 +1418,8 @@
 
     <string name="liquid_flow">LiquidFlow</string>
     <string name="glow_wave">Lumina</string>
+    <string name="artist_page_dark">Dark artist pages</string>
+    <string name="artist_page_dark_subtitle">Keep artist pages dark in light mode</string>
     <string name="lyric_effects">Lyric effects</string>
     <string name="lyric_effects_default">Default</string>
     <string name="lumina_flow">Lumina Flow</string>

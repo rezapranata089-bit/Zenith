@@ -851,6 +851,9 @@ object AppSettings {
     /** Tempo: hanya laju yang berubah, pitch tetap. 1.0 = normal. */
     val playbackTempo = MutableStateFlow(1.0f)
     val themeMode = MutableStateFlow(ThemeMode.DARK)
+
+    /** Halaman artis tetap gelap walau tema app terang. */
+    val artistPageAlwaysDark = MutableStateFlow(false)
     val appFont = MutableStateFlow(AppFont.DEFAULT)
     val accentColor = MutableStateFlow(AccentColor.RED)
 
@@ -1742,6 +1745,7 @@ object AppSettings {
         themeMode.value = runCatching {
             ThemeMode.valueOf(prefs.getString(KEY_THEME, null) ?: "DARK")
         }.getOrDefault(ThemeMode.DARK)
+        artistPageAlwaysDark.value = prefs.getBoolean(KEY_ARTIST_PAGE_DARK, false)
         appFont.value = runCatching {
             AppFont.valueOf(prefs.getString(KEY_APP_FONT, null) ?: AppFont.DEFAULT.name)
         }.getOrDefault(AppFont.DEFAULT)
@@ -2662,6 +2666,11 @@ object AppSettings {
     fun setShowListenTogetherButton(value: Boolean) {
         showListenTogetherButton.value = value
         prefs.edit().putBoolean(KEY_LISTEN_TOGETHER_BUTTON, value).apply()
+    }
+
+    fun setArtistPageAlwaysDark(value: Boolean) {
+        artistPageAlwaysDark.value = value
+        prefs.edit().putBoolean(KEY_ARTIST_PAGE_DARK, value).apply()
     }
 
     fun setThemeMode(value: ThemeMode) {
@@ -4326,6 +4335,7 @@ object AppSettings {
     private const val KEY_EQ_BANDS = "equalizer_bands"
     private const val KEY_SPEED = "playback_speed"
     private const val KEY_THEME = "theme_mode"
+    private const val KEY_ARTIST_PAGE_DARK = "artist_page_always_dark"
     private const val KEY_APP_FONT = "app_font"
     private const val KEY_ACCENT_COLOR = "accent_color"
     private const val KEY_AUTOPLAY = "autoplay"

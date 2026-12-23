@@ -15,10 +15,16 @@ import com.music.zenith.ui.components.continuous
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.zenith.data.settings.AppSettings
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.LocalContentColor
 import com.music.zenith.ui.components.popupShadeAlpha
 import com.music.zenith.ui.components.playerPopupShadeAlpha
 import androidx.compose.ui.graphics.Color
@@ -262,6 +268,33 @@ fun ZenithTheme(
             LocalTextSelectionColors provides selection,
             content = content,
         )
+    }
+}
+
+/** Paints an artist page with the dark scheme when the setting asks for it. */
+@Composable
+fun ArtistPageTheme(isArtist: Boolean, content: @Composable () -> Unit) {
+    val alwaysDark by AppSettings.artistPageAlwaysDark.collectAsStateWithLifecycle()
+    val accent by AppSettings.accentColor.collectAsStateWithLifecycle()
+    val force = isArtist && alwaysDark
+    val scheme = if (force) DarkColors.withAccent(accent, true) else MaterialTheme.colorScheme
+    MaterialTheme(
+        colorScheme = scheme,
+        typography = MaterialTheme.typography,
+        shapes = MaterialTheme.shapes,
+    ) {
+        CompositionLocalProvider(
+            LocalContentColor provides if (force) scheme.onBackground else LocalContentColor.current,
+        ) {
+            // The window behind is still light, so the dark floor is painted here.
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .then(if (force) Modifier.background(scheme.background) else Modifier),
+            ) {
+                content()
+            }
+        }
     }
 }
 

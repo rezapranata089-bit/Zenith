@@ -293,6 +293,7 @@ fun SettingsScreen(
     val lyricsSources by AppSettings.lyricsSources.collectAsStateWithLifecycle()
     val translationLanguage by AppSettings.translationLanguage.collectAsStateWithLifecycle()
     val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
+    val artistPageDark by AppSettings.artistPageAlwaysDark.collectAsStateWithLifecycle()
     val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
     val accentColor by AppSettings.accentColor.collectAsStateWithLifecycle()
     val outputPcmMode by AppSettings.outputPcmMode.collectAsStateWithLifecycle()
@@ -1222,6 +1223,21 @@ fun SettingsScreen(
         }
 
         if (shows(SettingsCategory.APPEARANCE)) SearchableSettingsGroup(search, header = stringResource(R.string.settings_group_theme)) {
+            val artistDarkTitle = stringResource(R.string.artist_page_dark)
+            row(artistDarkTitle, "artist", "dark mode", "light mode") {
+                SettingsRow(
+                    icon = SfIcons.AutoAwesome,
+                    title = artistDarkTitle,
+                    subtitle = stringResource(R.string.artist_page_dark_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = artistPageDark,
+                            onCheckedChange = AppSettings::setArtistPageAlwaysDark,
+                        )
+                    },
+                    onClick = { AppSettings.setArtistPageAlwaysDark(!artistPageDark) },
+                )
+            }
             val themeTitle = stringResource(R.string.theme)
             row(themeTitle, "dark mode", "light mode") {
                 SettingsRow(icon = Icons.Rounded.Brightness4, title = themeTitle)
