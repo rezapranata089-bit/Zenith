@@ -44,6 +44,48 @@ import java.io.File
 import java.util.UUID
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Redo
+import androidx.compose.material.icons.automirrored.rounded.Undo
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.zIndex
+import com.music.zenith.ui.components.GlassSegmentedControl
+import com.music.zenith.ui.components.IosSlider
+import com.music.zenith.ui.components.IosSwitch
+import com.music.zenith.ui.components.LocalLiquidGlassEnabled
+import com.music.zenith.ui.components.backdrop.Backdrop
+import com.music.zenith.ui.components.backdrop.backdrops.layerBackdrop
+import com.music.zenith.ui.components.backdrop.backdrops.rememberLayerBackdrop
+import com.music.zenith.ui.components.isGlassSupported
+import com.music.zenith.ui.components.liquidGlass
+
+private val EditorBackground = Color(0xFF0E0E10)
+private val drawEditorBackdrop: ContentDrawScope.() -> Unit = {
+    drawRect(EditorBackground)
+    drawContent()
+}
+
+/** Width over height of the album header as last laid out, so the preview matches it. */
+private var heroAspect by mutableFloatStateOf(0.72f)
+
+internal fun Modifier.reportHeroAspect(): Modifier =
+    onSizeChanged { if (it.width > 0 && it.height > 0) heroAspect = it.width.toFloat() / it.height }
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
@@ -162,6 +204,11 @@ internal object ParallaxStore {
             ?.let { pending = id to it }
     }
 
+    /** Staged like an import: the layers only go away once the customizer is saved. */
+    fun reset(id: String) {
+        pending = id to ParallaxConfig()
+    }
+
     fun commit(context: Context, id: String) {
         pending?.takeIf { it.first == id }?.let { save(context, id, it.second) }
         clean(context, id)
@@ -248,6 +295,7 @@ internal fun ParallaxLayers(config: ParallaxConfig, modifier: Modifier = Modifie
 @Composable
 internal fun ParallaxEditor(id: String, onClose: () -> Unit) {
     val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
     val start = remember(id) { ParallaxStore.get(context, id) }
     var cfg by remember { mutableStateOf(start) }
     val history = remember { mutableStateListOf(start) }
@@ -255,6 +303,10 @@ internal fun ParallaxEditor(id: String, onClose: () -> Unit) {
     var selected by remember { mutableIntStateOf(0) }
     var tab by remember { mutableIntStateOf(0) }
     var confirm by remember { mutableStateOf(false) }
+    var panelShown by remember { mutableStateOf(true) }
+    var dragged by remember { mutableStateOf<String?>(null) }
+    var dragX by remember { mutableFloatStateOf(0f) }
+    val slot = with(LocalDensity.current) { 82.dp.toPx() }
 
     fun record() {
         if (history[pos] == cfg) return
@@ -265,16 +317,22 @@ internal fun ParallaxEditor(id: String, onClose: () -> Unit) {
     fun edit(change: (ParallaxLayer) -> ParallaxLayer) {
         cfg = cfg.copy(layers = cfg.layers.mapIndexed { i, l -> if (i == selected) change(l) else l })
     }
-    fun move(step: Int) {
-        val to = selected + step
-        if (to !in cfg.layers.indices) return
-        cfg = cfg.copy(layers = cfg.layers.toMutableList().apply { add(to, removeAt(selected)) })
+    fun swap(from: Int, to: Int) {
+        cfg = cfg.copy(layers = cfg.layers.toMutableList().apply { add(to, removeAt(from)) })
         selected = to
+    }
+    fun remove(path: String) {
+        val index = cfg.layers.indexOfFirst { it.path == path }
+        cfg = cfg.copy(layers = cfg.layers.filterNot { it.path == path })
+        if (index < selected || selected > cfg.layers.lastIndex) selected = (selected - 1).coerceAtLeast(0)
         record()
     }
     fun close() {
         ParallaxStore.clean(context, id)
         onClose()
+    }
+    fun leave() {
+        if (cfg == start) close() else confirm = true
     }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
@@ -287,103 +345,177 @@ internal fun ParallaxEditor(id: String, onClose: () -> Unit) {
     }
 
     Dialog(
-        onDismissRequest = { if (cfg == start) close() else confirm = true },
+        onDismissRequest = { leave() },
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
         MaterialTheme(colorScheme = darkColorScheme()) {
-            Surface(Modifier.fillMaxSize(), color = Color(0xFF0E0E10)) {
-                Column(Modifier.safeDrawingPadding()) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = { if (cfg == start) close() else confirm = true }) { Text("Cancel") }
-                        Spacer(Modifier.weight(1f))
-                        TextButton(enabled = pos > 0, onClick = { cfg = history[--pos] }) { Text("Undo") }
-                        TextButton(enabled = pos < history.lastIndex, onClick = { cfg = history[++pos] }) { Text("Redo") }
-                        Spacer(Modifier.weight(1f))
-                        TextButton(onClick = { ParallaxStore.save(context, id, cfg); close() }) { Text("Save") }
+            CompositionLocalProvider(LocalContentColor provides Color.White) {
+                val backdrop = rememberLayerBackdrop(onDraw = drawEditorBackdrop)
+                Box(Modifier.fillMaxSize().background(EditorBackground)) {
+                    // The preview runs edge to edge at the top, as the album page draws it.
+                    Box(Modifier.fillMaxSize().layerBackdrop(backdrop)) {
+                        Box(Modifier.fillMaxWidth().aspectRatio(heroAspect)) {
+                            ParallaxLayers(
+                                cfg,
+                                Modifier.matchParentSize()
+                                    .pointerInput(Unit) {
+                                        detectTransformGestures { _, pan, zoom, _ ->
+                                            edit {
+                                                it.copy(
+                                                    x = (it.x + pan.x / size.width).coerceIn(-1f, 1f),
+                                                    y = (it.y + pan.y / size.height).coerceIn(-1f, 1f),
+                                                    scale = (it.scale * zoom).coerceIn(0.2f, 4f),
+                                                )
+                                            }
+                                        }
+                                    }
+                                    .recordOnRelease { record() },
+                            )
+                            Box(
+                                Modifier.matchParentSize().background(
+                                    Brush.verticalGradient(0.65f to Color.Transparent, 1f to EditorBackground),
+                                ),
+                            )
+                            if (cfg.layers.isEmpty()) {
+                                Text("Add transparent PNG layers, bottom first", Modifier.align(Alignment.Center))
+                            }
+                        }
                     }
-                    Box(Modifier.weight(1f).fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {
-                        ParallaxLayers(
-                            cfg,
-                            Modifier.aspectRatio(0.7f).clip(RoundedCornerShape(20.dp)).background(Color.Black)
-                                .pointerInput(Unit) {
-                                    detectTransformGestures { _, pan, zoom, _ ->
-                                        edit {
-                                            it.copy(
-                                                x = (it.x + pan.x / size.width).coerceIn(-1f, 1f),
-                                                y = (it.y + pan.y / size.height).coerceIn(-1f, 1f),
-                                                scale = (it.scale * zoom).coerceIn(0.2f, 4f),
+
+                    Row(
+                        Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        GlassIcon(backdrop, Icons.Rounded.Close, "Cancel") { leave() }
+                        Spacer(Modifier.weight(1f))
+                        GlassIcon(backdrop, Icons.AutoMirrored.Rounded.Undo, "Undo", pos > 0) { cfg = history[--pos] }
+                        GlassIcon(backdrop, Icons.AutoMirrored.Rounded.Redo, "Redo", pos < history.lastIndex) {
+                            cfg = history[++pos]
+                        }
+                        GlassIcon(
+                            backdrop,
+                            if (panelShown) Icons.Rounded.KeyboardArrowDown else Icons.Rounded.KeyboardArrowUp,
+                            "Toggle controls",
+                        ) { panelShown = !panelShown }
+                        Spacer(Modifier.weight(1f))
+                        GlassIcon(backdrop, Icons.Rounded.Check, "Save") {
+                            ParallaxStore.save(context, id, cfg)
+                            close()
+                        }
+                    }
+
+                    if (panelShown) {
+                        Column(
+                            Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(10.dp)
+                                .widthIn(max = 520.dp).fillMaxWidth()
+                                .editorGlass(RoundedCornerShape(30.dp), backdrop)
+                                .pointerInput(Unit) { detectTapGestures { } }
+                                .padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Row(
+                                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                cfg.layers.forEachIndexed { i, layer ->
+                                    key(layer.path) {
+                                        Box(
+                                            Modifier.size(72.dp)
+                                                .zIndex(if (dragged == layer.path) 1f else 0f)
+                                                .graphicsLayer {
+                                                    if (dragged == layer.path) {
+                                                        translationX = dragX
+                                                        scaleX = 1.12f
+                                                        scaleY = 1.12f
+                                                    }
+                                                }
+                                                .pointerInput(layer.path) {
+                                                    detectDragGesturesAfterLongPress(
+                                                        onDragStart = {
+                                                            dragged = layer.path
+                                                            dragX = 0f
+                                                            selected = cfg.layers.indexOfFirst { it.path == layer.path }
+                                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                        },
+                                                        onDragEnd = { dragged = null; record() },
+                                                        onDragCancel = { dragged = null; record() },
+                                                    ) { change, amount ->
+                                                        change.consume()
+                                                        dragX += amount.x
+                                                        val from = cfg.layers.indexOfFirst { it.path == layer.path }
+                                                        if (dragX > slot / 2 && from < cfg.layers.lastIndex) {
+                                                            swap(from, from + 1)
+                                                            dragX -= slot
+                                                        } else if (dragX < -slot / 2 && from > 0) {
+                                                            swap(from, from - 1)
+                                                            dragX += slot
+                                                        }
+                                                    }
+                                                },
+                                        ) {
+                                            AsyncImage(
+                                                model = File(layer.path),
+                                                contentDescription = "Layer ${i + 1}",
+                                                modifier = Modifier.align(Alignment.BottomStart).size(64.dp)
+                                                    .clip(RoundedCornerShape(14.dp))
+                                                    .background(Color.White.copy(alpha = 0.12f))
+                                                    .border(
+                                                        2.dp,
+                                                        if (i == selected) Color.White else Color.Transparent,
+                                                        RoundedCornerShape(14.dp),
+                                                    )
+                                                    .clickable { selected = i },
                                             )
+                                            Box(
+                                                Modifier.align(Alignment.TopEnd).size(22.dp).clip(CircleShape)
+                                                    .background(Color(0xFFFF453A))
+                                                    .clickable { remove(layer.path) },
+                                                contentAlignment = Alignment.Center,
+                                            ) { Icon(Icons.Rounded.Remove, "Delete layer", Modifier.size(16.dp)) }
                                         }
                                     }
                                 }
-                                .pointerInput(Unit) {
-                                    awaitEachGesture {
-                                        awaitFirstDown(requireUnconsumed = false)
-                                        do {
-                                            val event = awaitPointerEvent()
-                                        } while (event.changes.any { it.pressed })
-                                        record()
+                                if (cfg.layers.size < MAX_LAYERS) {
+                                    GlassIcon(backdrop, Icons.Rounded.Add, "Add layer") {
+                                        picker.launch(
+                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                                        )
                                     }
-                                },
-                        )
-                        if (cfg.layers.isEmpty()) Text("Add transparent PNG layers, bottom first", color = Color.Gray)
-                    }
-                    Row(
-                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        cfg.layers.forEachIndexed { i, layer ->
-                            AsyncImage(
-                                model = File(layer.path),
-                                contentDescription = "Layer ${i + 1}",
-                                modifier = Modifier.size(56.dp).clip(RoundedCornerShape(10.dp))
-                                    .background(Color.DarkGray)
-                                    .border(2.dp, if (i == selected) Color(0xFF0A84FF) else Color.Transparent, RoundedCornerShape(10.dp))
-                                    .clickable { selected = i },
-                            )
-                        }
-                        if (cfg.layers.size < MAX_LAYERS) {
-                            FilledTonalButton(onClick = {
-                                picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                            }) { Text("+ Add") }
-                        }
-                    }
-                    TabRow(selectedTabIndex = tab, containerColor = Color.Transparent) {
-                        listOf("Layer", "Motion").forEachIndexed { i, title ->
-                            Tab(selected = tab == i, onClick = { tab = i }, text = { Text(title) })
-                        }
-                    }
-                    Column(Modifier.height(230.dp).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-                        val layer = cfg.layers.getOrNull(selected)
-                        if (tab == 0 && layer != null) {
-                            Row {
-                                TextButton(onClick = { move(-1) }) { Text("Move down") }
-                                TextButton(onClick = { move(1) }) { Text("Move up") }
-                                TextButton(onClick = {
-                                    cfg = cfg.copy(layers = cfg.layers.filterIndexed { i, _ -> i != selected })
-                                    selected = (selected - 1).coerceAtLeast(0)
-                                    record()
-                                }) { Text("Delete") }
-                            }
-                            ParallaxSlider("Opacity", layer.alpha * 100, 0f..100f, ::record) { v -> edit { it.copy(alpha = v / 100) } }
-                            ParallaxSlider("Size", layer.scale * 100, 20f..400f, ::record) { v -> edit { it.copy(scale = v / 100) } }
-                            SwitchRow("Own motion", layer.individual) { v -> edit { it.copy(individual = v) }; record() }
-                            if (layer.individual) {
-                                ParallaxSlider("X movement", layer.mx, -100f..100f, ::record) { v -> edit { it.copy(mx = v) } }
-                                ParallaxSlider("Y movement", layer.my, -100f..100f, ::record) { v -> edit { it.copy(my = v) } }
-                                ParallaxSlider("Z movement", layer.mz, -100f..100f, ::record) { v -> edit { it.copy(mz = v) } }
-                            }
-                        } else if (tab == 1) {
-                            SwitchRow("3D effect", cfg.on) { cfg = cfg.copy(on = it); record() }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                listOf("Bottom", "Center", "Top").forEachIndexed { i, name ->
-                                    FilterChip(selected = cfg.base == i, onClick = { cfg = cfg.copy(base = i); record() }, label = { Text(name) })
                                 }
                             }
-                            ParallaxSlider("X movement", cfg.mx, -100f..100f, ::record) { cfg = cfg.copy(mx = it) }
-                            ParallaxSlider("Y movement", cfg.my, -100f..100f, ::record) { cfg = cfg.copy(my = it) }
-                            ParallaxSlider("Z movement", cfg.mz, -100f..100f, ::record) { cfg = cfg.copy(mz = it) }
+                            GlassSegmentedControl(listOf("Layer", "Motion"), tab, { tab = it }, Modifier.fillMaxWidth())
+                            Column(Modifier.heightIn(max = 190.dp).verticalScroll(rememberScrollState())) {
+                                val layer = cfg.layers.getOrNull(selected)
+                                if (tab == 0 && layer != null) {
+                                    ParallaxSlider("Opacity", layer.alpha * 100, 0f..100f, ::record) { v ->
+                                        edit { it.copy(alpha = v / 100) }
+                                    }
+                                    ParallaxSlider("Size", layer.scale * 100, 20f..400f, ::record) { v ->
+                                        edit { it.copy(scale = v / 100) }
+                                    }
+                                    SwitchRow("Own motion", layer.individual) { v ->
+                                        edit { it.copy(individual = v) }
+                                        record()
+                                    }
+                                    if (layer.individual) {
+                                        ParallaxSlider("X movement", layer.mx, -100f..100f, ::record) { v -> edit { it.copy(mx = v) } }
+                                        ParallaxSlider("Y movement", layer.my, -100f..100f, ::record) { v -> edit { it.copy(my = v) } }
+                                        ParallaxSlider("Z movement", layer.mz, -100f..100f, ::record) { v -> edit { it.copy(mz = v) } }
+                                    }
+                                } else if (tab == 1) {
+                                    SwitchRow("3D effect", cfg.on) { cfg = cfg.copy(on = it); record() }
+                                    GlassSegmentedControl(
+                                        listOf("Bottom", "Center", "Top"),
+                                        cfg.base,
+                                        { cfg = cfg.copy(base = it); record() },
+                                        Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                                    )
+                                    ParallaxSlider("X movement", cfg.mx, -100f..100f, ::record) { cfg = cfg.copy(mx = it) }
+                                    ParallaxSlider("Y movement", cfg.my, -100f..100f, ::record) { cfg = cfg.copy(my = it) }
+                                    ParallaxSlider("Z movement", cfg.mz, -100f..100f, ::record) { cfg = cfg.copy(mz = it) }
+                                }
+                            }
                         }
                     }
                 }
@@ -400,11 +532,48 @@ internal fun ParallaxEditor(id: String, onClose: () -> Unit) {
     }
 }
 
+/** The app's liquid glass over [backdrop], or a solid slab where glass is off or unsupported. */
+@Composable
+private fun Modifier.editorGlass(shape: RoundedCornerShape, backdrop: Backdrop): Modifier =
+    if (LocalLiquidGlassEnabled.current && isGlassSupported()) {
+        liquidGlass(shape = shape, source = backdrop)
+    } else {
+        background(Color(0xEB1C1C1E), shape).border(0.5.dp, Color.White.copy(alpha = 0.1f), shape)
+    }
+
+@Composable
+private fun GlassIcon(
+    backdrop: Backdrop,
+    icon: ImageVector,
+    label: String,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    Box(
+        Modifier.size(46.dp).editorGlass(RoundedCornerShape(23.dp), backdrop)
+            .clip(CircleShape)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, label, tint = Color.White.copy(alpha = if (enabled) 1f else 0.35f))
+    }
+}
+
+private fun Modifier.recordOnRelease(onRelease: () -> Unit): Modifier = pointerInput(Unit) {
+    awaitEachGesture {
+        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        do {
+            val event = awaitPointerEvent(PointerEventPass.Final)
+        } while (event.changes.any { it.pressed })
+        onRelease()
+    }
+}
+
 @Composable
 private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onChange)
+        IosSwitch(checked = checked, onCheckedChange = onChange)
     }
 }
 
@@ -420,5 +589,23 @@ private fun ParallaxSlider(
         Text(label, Modifier.weight(1f))
         Text(value.roundToInt().toString())
     }
-    Slider(value = value, onValueChange = onChange, onValueChangeFinished = onDone, valueRange = range)
+    IosSlider(
+        value = value,
+        onValueChange = onChange,
+        valueRange = range,
+        modifier = Modifier.recordOnRelease(onDone),
+        activeColor = Color.White,
+        inactiveColor = Color.White.copy(alpha = 0.2f),
+    )
+}
+
+@Composable
+internal fun ResetDesignDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Reset to original?") },
+        text = { Text("Logo, colors, canvas and 3D layers are removed once you save.") },
+        confirmButton = { TextButton(onClick = onConfirm) { Text("Reset") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }

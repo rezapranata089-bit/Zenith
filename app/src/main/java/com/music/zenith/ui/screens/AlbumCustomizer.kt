@@ -1207,6 +1207,17 @@ internal fun AlbumCustomizerHost(browseId: String, title: String = "") {
     BackHandler { AlbumCustomizer.cancel(context) }
     var edit3d by remember { mutableStateOf(false) }
     if (edit3d) ParallaxEditor(browseId) { edit3d = false }
+    var askReset by remember { mutableStateOf(false) }
+    if (askReset) {
+        ResetDesignDialog(
+            onConfirm = {
+                AlbumCustomizer.draft = AlbumCustom()
+                ParallaxStore.reset(browseId)
+                askReset = false
+            },
+            onDismiss = { askReset = false },
+        )
+    }
     var tab by remember { mutableIntStateOf(0) }
     var showFile by remember { mutableStateOf(false) }
     var hidden by remember { mutableStateOf(false) }
@@ -1413,7 +1424,7 @@ internal fun AlbumCustomizerHost(browseId: String, title: String = "") {
                 Modifier.fillMaxWidth().padding(top = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                PanelPill(onClick = { AlbumCustomizer.draft = AlbumCustom() }, subtle = true) { Text("Reset") }
+                PanelPill(onClick = { askReset = true }, subtle = true) { Text("Reset") }
                 PanelPill(onClick = { hidden = true }, subtle = true) { Text("Hide") }
                 PanelPill(onClick = { edit3d = true }, subtle = true) { Text("3D") }
                 PanelPill(onClick = { showFile = !showFile }, subtle = true) {

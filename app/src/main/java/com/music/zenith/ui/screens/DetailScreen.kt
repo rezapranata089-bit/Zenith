@@ -4370,6 +4370,7 @@ private fun AlbumHero(
 
         val parallax = ParallaxStore.get(LocalContext.current, page.browseId)
             .takeIf { it.on && it.layers.isNotEmpty() }
+        Box(Modifier.matchParentSize().reportHeroAspect())
         parallax?.let { ParallaxLayers(it, Modifier.matchParentSize().graphicsLayer { translationY = parallaxY() }) }
 
         // Cover animasi di atas gambar diam dan di bawah gradien kaki, di kotak
