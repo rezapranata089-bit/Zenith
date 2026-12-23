@@ -640,6 +640,7 @@ class MainActivity : AppCompatActivity() {
                     LocalMotionLyricLine provides { line, position, style, inactive, active, modifier ->
                         val motionWords = remember(line) { line.toMotionWords() }
                         val sparkle by AppSettings.lyricsSparkle.collectAsStateWithLifecycle()
+                        val luminaFlow by AppSettings.luminaFlow.collectAsStateWithLifecycle()
                         MotionLyricLine(
                             text = line.text,
                             words = motionWords,
@@ -649,6 +650,7 @@ class MainActivity : AppCompatActivity() {
                             activeColor = active,
                             modifier = modifier,
                             sparkle = sparkle,
+                            luminaGlow = luminaFlow,
                         )
                     },
                 ) {

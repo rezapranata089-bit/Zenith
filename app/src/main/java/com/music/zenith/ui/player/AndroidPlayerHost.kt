@@ -85,6 +85,7 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val lyricsBlur get() = AppSettings.lyricsBlur
         override val liquidFlow get() = AppSettings.liquidFlow
         override val glowWave get() = AppSettings.glowWave
+        override val luminaFlow get() = AppSettings.luminaFlow
         override val lyricsOffsetMs get() = AppSettings.lyricsOffsetMs
         override val lyricsOffsetGlobal get() = AppSettings.lyricsOffsetGlobal
         override val lyricsSourceOrder get() = AppSettings.lyricsSourceOrder

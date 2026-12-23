@@ -1048,6 +1048,9 @@ object AppSettings {
     /** Animasi lirik Glow Wave. */
     val glowWave = MutableStateFlow(false)
 
+    /** Kombinasi Lumina + LiquidFlow. */
+    val luminaFlow = MutableStateFlow(false)
+
     /**
      * Positive values delay synced lyrics; negative values bring them forward.
      * This is the offset of the track now playing, saved for that track alone;
@@ -1892,6 +1895,11 @@ object AppSettings {
         glowWave.value = prefs.getBoolean(KEY_GLOW_WAVE, false)
         // Both may be stored as on from before the switches excluded each other.
         if (glowWave.value) liquidFlow.value = false
+        luminaFlow.value = prefs.getBoolean(KEY_LUMINA_FLOW, false)
+        if (luminaFlow.value) {
+            liquidFlow.value = false
+            glowWave.value = false
+        }
         lyricsSparkle.value = prefs.getBoolean(KEY_LYRICS_SPARKLE, true)
         lyricsOffsetByTrack = readLyricsOffsetByTrack()
         lyricsOffsetGlobal.value = prefs.getBoolean(KEY_LYRICS_OFFSET_GLOBAL, false)
@@ -3283,13 +3291,27 @@ object AppSettings {
     fun setLiquidFlow(value: Boolean) {
         liquidFlow.value = value
         prefs.edit().putBoolean(KEY_LIQUID_FLOW, value).apply()
-        if (value) setGlowWave(false)
+        if (value) {
+            setGlowWave(false)
+            setLuminaFlow(false)
+        }
     }
 
     fun setGlowWave(value: Boolean) {
         glowWave.value = value
         prefs.edit().putBoolean(KEY_GLOW_WAVE, value).apply()
-        if (value) setLiquidFlow(false)
+        if (value) {
+            setLiquidFlow(false)
+            setLuminaFlow(false)
+        }
+    }
+
+    fun setLuminaFlow(value: Boolean) {
+        luminaFlow.value = value
+        prefs.edit().putBoolean(KEY_LUMINA_FLOW, value).apply()
+        if (!value) return
+        setLiquidFlow(false)
+        setGlowWave(false)
     }
 
     fun setLyricsSparkle(value: Boolean) {
@@ -4410,6 +4432,7 @@ object AppSettings {
     private const val KEY_LYRICS_BLUR = "lyrics_blur"
     private const val KEY_LIQUID_FLOW = "liquid_flow_motion"
     private const val KEY_GLOW_WAVE = "lyrics_glow_wave"
+    private const val KEY_LUMINA_FLOW = "lyrics_lumina_flow"
     private const val KEY_LYRICS_SPARKLE = "lyrics_sparkle"
     private const val KEY_PLAYBACK_RATE = "playback_rate"
     private const val KEY_PLAYBACK_TEMPO = "playback_tempo"

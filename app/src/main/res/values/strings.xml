@@ -1418,6 +1418,8 @@
 
     <string name="liquid_flow">LiquidFlow</string>
     <string name="glow_wave">Lumina</string>
+    <string name="lumina_flow">Lumina Flow</string>
+    <string name="lumina_flow_subtitle">LiquidFlow letter motion with Lumina glow and focus</string>
     <string name="glow_wave_subtitle">Held words swell and glow, adapted from Morphe</string>
 
     <string name="liquid_flow_subtitle">Smooth word sweep with the Motion lyric effect. Off uses the default lyric effect</string>

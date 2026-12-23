@@ -944,6 +944,8 @@
 
     <string name="liquid_flow">LiquidFlow</string>
     <string name="glow_wave">Lumina</string>
+    <string name="lumina_flow">Lumina Flow</string>
+    <string name="lumina_flow_subtitle">Gerak huruf LiquidFlow dengan glow dan fokus Lumina</string>
     <string name="glow_wave_subtitle">Kata yang ditahan membesar dan bercahaya, diadaptasi dari Morphe</string>
 
     <string name="liquid_flow_subtitle">Sapuan kata yang halus dengan efek Motion. Saat mati, memakai efek lirik bawaan</string>

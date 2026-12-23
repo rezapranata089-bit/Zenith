@@ -281,6 +281,8 @@ interface PlayerSettingsSource {
     val liquidFlow: StateFlow<Boolean>
     /** Animasi lirik Glow Wave. Bila nyala, mengalahkan LiquidFlow. */
     val glowWave: StateFlow<Boolean>
+    /** Kombinasi: huruf LiquidFlow dengan glow dan fokus Lumina. */
+    val luminaFlow: StateFlow<Boolean>
     val lyricsOffsetMs: StateFlow<Int>
     /** true = satu offset lirik untuk semua lagu; false = offset per lagu. */
     val lyricsOffsetGlobal: StateFlow<Boolean>

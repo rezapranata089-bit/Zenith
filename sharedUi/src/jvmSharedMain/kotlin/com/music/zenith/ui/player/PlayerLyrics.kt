@@ -2265,7 +2265,10 @@ private fun LyricsPanelList(
 
     val reduceDynamicBlur by PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val lyricsBlur by PlayerSettings.lyricsBlur.collectAsStateWithLifecycle()
-    val glowWave by PlayerSettings.glowWave.collectAsStateWithLifecycle()
+    val luminaOnly by PlayerSettings.glowWave.collectAsStateWithLifecycle()
+    val luminaCombo by PlayerSettings.luminaFlow.collectAsStateWithLifecycle()
+    // Efek fokus, blur, dan scroll Lumina dipakai juga oleh Lumina Flow.
+    val glowWave = luminaOnly || luminaCombo
     val scrollEasing = if (glowWave) WAVE_SCROLL_EASING else LYRIC_EASING
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
 
@@ -3165,6 +3168,7 @@ private fun PanelVoice(
     val motionLine = LocalMotionLyricLine.current
     val liquidFlow by PlayerSettings.liquidFlow.collectAsStateWithLifecycle()
     val glowWave by PlayerSettings.glowWave.collectAsStateWithLifecycle()
+    val luminaFlow by PlayerSettings.luminaFlow.collectAsStateWithLifecycle()
     if (glowWave && rise && line.isWordSynced && line.timingSource == null) {
         // Inactive rows are dimmed as a whole by the list, so only the sung
         // line dims its unsung words.
@@ -3189,12 +3193,20 @@ private fun PanelVoice(
                 color = Color.White,
             )
         }
-    } else if (motionLine != null && rise && liquidFlow && line.isWordSynced && line.timingSource == null) {
+    } else if (motionLine != null && rise && (liquidFlow || luminaFlow) &&
+        line.isWordSynced && line.timingSource == null
+    ) {
         // Efek Motion: huruf naik, membesar, dan bloom mengikuti kepala karaoke.
+        // Di Lumina Flow baris tidak fokus sudah diredupkan oleh daftar.
         val motionTail by animateFloatAsState(
-            targetValue = if (sung) 1f else UNSUNG_ALPHA,
+            targetValue = when {
+                sung || (luminaFlow && !isActive) -> 1f
+                luminaFlow -> WAVE_INACTIVE_ALPHA
+                else -> UNSUNG_ALPHA
+            },
             label = "motionTail",
         )
+        val motionColor = if (luminaFlow) Color.White else color
         Box(
             modifier = modifier.padding(room),
             contentAlignment = if (alignsRight(line.text, alignEnd, laneLocked)) {
@@ -3207,8 +3219,8 @@ private fun PanelVoice(
                 line,
                 { clock.longValue },
                 lyricStyle,
-                color.copy(alpha = motionTail),
-                color,
+                motionColor.copy(alpha = motionTail),
+                motionColor,
                 Modifier,
             )
         }

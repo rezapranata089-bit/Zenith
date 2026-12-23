@@ -278,6 +278,7 @@ fun SettingsScreen(
     val lyricsBlur by AppSettings.lyricsBlur.collectAsStateWithLifecycle()
     val liquidFlow by AppSettings.liquidFlow.collectAsStateWithLifecycle()
     val glowWave by AppSettings.glowWave.collectAsStateWithLifecycle()
+    val luminaFlow by AppSettings.luminaFlow.collectAsStateWithLifecycle()
     val lyricsSparkle by AppSettings.lyricsSparkle.collectAsStateWithLifecycle()
     val signatureApiEnabled by AppSettings.signatureApiEnabled.collectAsStateWithLifecycle()
     val signatureApiUrl by AppSettings.signatureApiUrl.collectAsStateWithLifecycle()
@@ -2100,6 +2101,21 @@ fun SettingsScreen(
                         onClick = { AppSettings.setGlowWave(!glowWave) },
                     )
                 }
+                val luminaFlowTitle = stringResource(R.string.lumina_flow)
+                row(luminaFlowTitle, "lyrics", "lumina", "liquidflow", "combo", "effect") {
+                    SettingsRow(
+                        icon = SfIcons.AutoAwesome,
+                        title = luminaFlowTitle,
+                        subtitle = stringResource(R.string.lumina_flow_subtitle),
+                        trailing = {
+                            IosSwitch(
+                                checked = luminaFlow,
+                                onCheckedChange = AppSettings::setLuminaFlow,
+                            )
+                        },
+                        onClick = { AppSettings.setLuminaFlow(!luminaFlow) },
+                    )
+                }
                 val liquidFlowTitle = stringResource(R.string.liquid_flow)
                 row(liquidFlowTitle, "lyrics", "liquidflow", "effect") {
                     SettingsRow(
@@ -2117,7 +2133,7 @@ fun SettingsScreen(
                 }
                 // Sparkle adalah bagian dari efek LiquidFlow, jadi pengaturannya
                 // hanya muncul saat LiquidFlow nyala.
-                if (liquidFlow) {
+                if (liquidFlow || luminaFlow) {
                     val lyricsSparkleTitle = stringResource(R.string.lyrics_sparkle)
                     row(lyricsSparkleTitle, "lyrics", "sparkle", "particles", "liquidflow") {
                         SettingsRow(
