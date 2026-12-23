@@ -325,6 +325,8 @@ interface PlayerSettingsSource {
     val skipCrossfadeMs: StateFlow<Long>
     /** Lama mix/crossfade yang sedang berjalan (ms), 0 bila tidak ada. */
     val mixFadeMs: StateFlow<Long>
+    /** While on, track changes use the standard transition instead of the mix one. */
+    val keepVideoMode: StateFlow<Boolean>
     /** Cover lagu tujuan selama mix/crossfade berjalan, null bila tidak ada. */
     val mixIncomingArtworkUrl: StateFlow<String?>
     /** The Automix blend in flight, for the scrubber's beat glow; null between blends. */

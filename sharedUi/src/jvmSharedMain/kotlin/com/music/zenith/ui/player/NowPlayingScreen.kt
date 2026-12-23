@@ -1398,13 +1398,19 @@ fun NowPlayingScreen(
     // CanvasRepository, which is also where the "is this actually the right
     // track" check lives.
     val spotifyCanvasAutoHide by PlayerSettings.spotifyCanvasAutoHide.collectAsStateWithLifecycle()
-    val mixing by PlayerSettings.smartMixInProgress.collectAsStateWithLifecycle()
-    val crossfading by PlayerSettings.crossfadeRunning.collectAsStateWithLifecycle()
+    // Keep video mode: visual transitions fall back to the standard one, the "Mixing" indicator stays.
+    val keepVideo by PlayerSettings.keepVideoMode.collectAsStateWithLifecycle()
+    val smartMixing by PlayerSettings.smartMixInProgress.collectAsStateWithLifecycle()
+    val audioCrossfading by PlayerSettings.crossfadeRunning.collectAsStateWithLifecycle()
+    val mixing = smartMixing && !keepVideo
+    val crossfading = audioCrossfading && !keepVideo
     // Lama crossfade next/prev yang sedang berjalan: dissolve cover memakai
     // durasi yang sama supaya gambar dan audio berganti bersamaan.
-    val skipCrossfadeMs by PlayerSettings.skipCrossfadeMs.collectAsStateWithLifecycle()
+    val runningSkipFadeMs by PlayerSettings.skipCrossfadeMs.collectAsStateWithLifecycle()
+    val skipCrossfadeMs = if (keepVideo) 0L else runningSkipFadeMs
     // Lama mix/crossfade yang sedang berjalan: transisi cover berlangsung selama itu.
-    val mixFadeMs by PlayerSettings.mixFadeMs.collectAsStateWithLifecycle()
+    val runningMixFadeMs by PlayerSettings.mixFadeMs.collectAsStateWithLifecycle()
+    val mixFadeMs = if (keepVideo) 0L else runningMixFadeMs
     // clipMixFade dan clipDimmed ada di bawah, setelah canvas dan keputusan hold mix diketahui.
     // A music video plays its own picture where the sleeve is — see
     // [MusicVideoSurface] — and takes the place of any animated cover.
@@ -3303,7 +3309,7 @@ fun NowPlayingScreen(
                             durationMs = durationMs,
                             loading = versionAligning || audioVersionSwitching ||
                                 (isLoading && !scrub.scrubbing && scrub.pendingSeek == null),
-                            mixing = mixing && !scrub.scrubbing,
+                            mixing = smartMixing && !scrub.scrubbing,
                             transitionWindow = transitionWindow
                                 ?.takeIf { !scrub.scrubbing && it.end > it.start }
                                 ?.let { it.start..it.end },
@@ -3575,7 +3581,7 @@ fun NowPlayingScreen(
                                     durationMs = durationMs,
                                     loading = versionAligning || audioVersionSwitching ||
                                         (isLoading && !scrub.scrubbing && scrub.pendingSeek == null),
-                                    mixing = mixing && !scrub.scrubbing,
+                                    mixing = smartMixing && !scrub.scrubbing,
                                     transitionWindow = transitionWindow
                                         ?.takeIf { !scrub.scrubbing && it.end > it.start }
                                         ?.let { it.start..it.end },
@@ -7242,7 +7248,7 @@ Spacer(Modifier.width(12.dp))
                                         shown = shown,
                                         durationMs = durationMs,
                                         loading = versionSwitching,
-                                        mixing = mixing && !scrub.scrubbing,
+                                        mixing = smartMixing && !scrub.scrubbing,
                                         transitionWindow = miniTransitionWindow
                                             ?.takeIf { !scrub.scrubbing && it.end > it.start }
                                             ?.let { it.start..it.end },
@@ -7373,7 +7379,7 @@ Spacer(Modifier.width(12.dp))
                         shown = shown,
                         durationMs = durationMs,
                         loading = versionSwitching,
-                        mixing = mixing && !scrub.scrubbing,
+                        mixing = smartMixing && !scrub.scrubbing,
                         // Hidden while scrubbing: the planner is still describing
                         // where the transition *would* be, and a marker sitting under
                         // a finger that is moving the playhead invites reading it as
