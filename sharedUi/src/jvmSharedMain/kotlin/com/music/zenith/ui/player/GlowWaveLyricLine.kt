@@ -64,6 +64,15 @@ private fun spring(seconds: Float, response: Float): Float {
     return 1f - (1f + x) * exp(-x)
 }
 
+/** Glow strength over the life of one letter: quick rise, long release. */
+private fun glowCurve(t: Float): Float = when {
+    t <= 0f || t >= 1f -> 0f
+    t < 0.15f -> 0.8f * (t / 0.15f)
+    t < 0.30f -> 0.8f + 0.2f * ((t - 0.15f) / 0.15f)
+    t < 0.60f -> 1f - 0.7f * ((t - 0.30f) / 0.30f)
+    else -> 0.3f * ((1f - t) / 0.40f)
+}
+
 private fun buildPieces(
     line: LyricLine,
     layout: TextLayoutResult,
@@ -191,12 +200,12 @@ internal fun GlowWaveLyricLine(
 
                 piece.emphasis?.let {
                     val seconds = (now - word.startMs - it.delayMs) / 1000f
-                    val pulse = spring(seconds, it.responseSec) *
-                        (1f - spring(seconds - it.holdSec, it.responseSec))
+                    val lift = spring(seconds, it.responseSec)
+                    val pulse = lift * (1f - spring(seconds - it.holdSec, it.responseSec))
                     grow = 1f + 0.1f * it.amplitude * pulse
-                    dx = it.side * 0.04f * em * it.amplitude * pulse
-                    dy -= 0.08f * em * pulse
-                    glow = it.glow * pulse
+                    dx = it.side * 0.05f * em * it.amplitude * pulse
+                    dy -= (0.05f * it.amplitude * pulse + 0.035f * lift * settle) * em
+                    glow = it.glow * glowCurve(seconds / (it.holdSec + 2f * it.responseSec))
                 }
 
                 val width = piece.layout.size.width.toFloat()
@@ -216,7 +225,7 @@ internal fun GlowWaveLyricLine(
                     )
                 }
                 val shadow = if (glow > 0.01f) {
-                    Shadow(color = lit.copy(alpha = glow), blurRadius = em * 0.3f)
+                    Shadow(color = lit.copy(alpha = glow), blurRadius = em * 0.15f)
                 } else {
                     Shadow.None
                 }
