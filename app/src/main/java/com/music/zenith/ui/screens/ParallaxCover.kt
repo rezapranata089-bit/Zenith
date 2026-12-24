@@ -69,6 +69,9 @@ import com.music.zenith.ui.components.GlassConfirmDialog
 import com.music.zenith.ui.components.GlassSegmentedControl
 import com.music.zenith.ui.components.IosSlider
 import com.music.zenith.ui.components.IosSwitch
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
 import com.music.zenith.ui.components.IosMenuPlacement
 import com.music.zenith.ui.components.IosMenuPopover
 import com.music.zenith.ui.components.IosMenuRow
@@ -110,6 +113,8 @@ internal data class ParallaxLayer(
     val mx: Float = 0f,
     val my: Float = 0f,
     val mz: Float = 0f,
+    /** False fills the header and lets the excess hang outside; true shows the whole picture. */
+    val fit: Boolean = false,
 )
 
 /** Layers run from bottom to top. [base]: 0 bottom, 1 center, 2 top. */
@@ -162,6 +167,7 @@ internal object ParallaxStore {
                 ParallaxLayer(
                     path, it.f("alpha"), it.f("scale"), it.f("x"), it.f("y"),
                     it.getBoolean("individual"), it.f("mx"), it.f("my"), it.f("mz"),
+                    fit = it.optBoolean("fit"),
                 )
             },
             decodeParticle(o.optJSONObject("particle"), pathOf),
@@ -192,7 +198,7 @@ internal object ParallaxStore {
             a.put(
                 JSONObject().put("path", pathOf(i, it)).put("alpha", it.alpha).put("scale", it.scale)
                     .put("x", it.x).put("y", it.y).put("individual", it.individual)
-                    .put("mx", it.mx).put("my", it.my).put("mz", it.mz),
+                    .put("mx", it.mx).put("my", it.my).put("mz", it.mz).put("fit", it.fit),
             )
         }
         return JSONObject().put("on", c.on).put("base", c.base)
@@ -323,20 +329,46 @@ internal fun ParallaxLayers(config: ParallaxConfig, modifier: Modifier = Modifie
             val mx = if (layer.individual) layer.mx else config.mx * depth
             val my = if (layer.individual) layer.my else config.my * depth
             val mz = if (layer.individual) layer.mz else config.mz * depth
+            var aspect by remember(layer.path) { mutableStateOf<Float?>(null) }
             AsyncImage(
                 model = File(layer.path),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.matchParentSize().graphicsLayer {
-                    val (tx, ty) = if (config.on) tilt.value else 0f to 0f
-                    // 1.1 is the overscan that keeps edges out of sight while moving.
-                    val s = 1.1f * layer.scale * (1f + hypot(tx, ty) * mz / 100f * 0.06f)
-                    scaleX = s
-                    scaleY = s
-                    alpha = layer.alpha
-                    translationX = layer.x * size.width - tx * mx / 100f * 0.08f * size.width
-                    translationY = layer.y * size.height + ty * my / 100f * 0.08f * size.width
+                onSuccess = {
+                    val image = it.painter.intrinsicSize
+                    if (image.width > 0f && image.height > 0f) aspect = image.width / image.height
                 },
+                modifier = Modifier.matchParentSize()
+                    .graphicsLayer {
+                        val (tx, ty) = if (config.on) tilt.value else 0f to 0f
+                        // 1.1 is the overscan that keeps edges out of sight while moving.
+                        val s = 1.1f * layer.scale * (1f + hypot(tx, ty) * mz / 100f * 0.06f)
+                        scaleX = s
+                        scaleY = s
+                        alpha = layer.alpha
+                        // An offscreen alpha buffer would cut the picture at the header's bounds.
+                        compositingStrategy = CompositingStrategy.ModulateAlpha
+                        translationX = layer.x * size.width - tx * mx / 100f * 0.08f * size.width
+                        translationY = layer.y * size.height + ty * my / 100f * 0.08f * size.width
+                    }
+                    // Sized to the picture's own shape, so nothing is cropped away before it moves.
+                    .layout { measurable, constraints ->
+                        val boxWidth = constraints.maxWidth
+                        val boxHeight = constraints.maxHeight
+                        val ratio = aspect ?: (boxWidth.toFloat() / boxHeight.coerceAtLeast(1))
+                        val fromHeight = boxHeight * ratio
+                        val width = if (layer.fit) {
+                            minOf(boxWidth.toFloat(), fromHeight)
+                        } else {
+                            maxOf(boxWidth.toFloat(), fromHeight)
+                        }
+                        val placeable = measurable.measure(
+                            Constraints.fixed(width.roundToInt(), (width / ratio).roundToInt()),
+                        )
+                        layout(boxWidth, boxHeight) {
+                            placeable.place((boxWidth - placeable.width) / 2, (boxHeight - placeable.height) / 2)
+                        }
+                    },
             )
         }
         ParticleField(config.particle, { tilt.value.first }, !reduce, Modifier.matchParentSize())
@@ -590,6 +622,10 @@ internal fun ParallaxEditor(id: String, onClose: () -> Unit) {
                                     }
                                     ParallaxSlider("Size", layer.scale * 100, 20f..400f, ::record) { v ->
                                         edit { it.copy(scale = v / 100) }
+                                    }
+                                    SwitchRow("Show full image", layer.fit) { v ->
+                                        edit { it.copy(fit = v) }
+                                        record()
                                     }
                                     SwitchRow("Own motion", layer.individual) { v ->
                                         edit { it.copy(individual = v) }
