@@ -186,7 +186,7 @@ object CanvasFadeTuning {
         power = 1.37f,
         offset = -59.72f,
         heightFull = 0.52f,
-        offsetFull = 75.69f,
+        offsetFull = -10.42f,
         curveExp = 4f,
         blur = 1.95f,
     )
