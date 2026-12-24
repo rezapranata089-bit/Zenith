@@ -2433,6 +2433,7 @@ private fun PageBackground(
         Modifier
             .graphicsLayer {
                 compositingStrategy = CompositingStrategy.Offscreen
+                clip = true
                 renderEffect = heroProgressiveBlurEffect(
                     size.width,
                     size.height,
@@ -2595,7 +2596,7 @@ private fun PageBackground(
                     .matchParentSize()
                     .background(
                         easedFade(
-                            from = if (progressive) artHeight * 0.55f / (artHeight + tail) else 0.28f,
+                            from = if (progressive) artHeight * 0.65f / (artHeight + tail) else 0.28f,
                             to = 0.99f,
                             color = palette.wash,
                         ),
