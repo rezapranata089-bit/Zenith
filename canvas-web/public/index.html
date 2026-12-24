@@ -2964,7 +2964,7 @@ function setPreview(file) {
 
 // Re-records the clip as a smaller silent MP4. Resolves null when the browser
 // cannot do it, and the original file is uploaded instead.
-async function compressVideo(file, meta, bitrate, width) {
+async function compressVideo(file, meta, bitrate, width, onProgress) {
   if (!window.VideoEncoder || !window.VideoFrame) return null;
   const fps = 24;
   const height = (width * 4) / 3;
@@ -3014,6 +3014,7 @@ async function compressVideo(file, meta, bitrate, width) {
       const frame = new VideoFrame(canvas, { timestamp: Math.round((i * 1e6) / fps), duration: Math.round(1e6 / fps) });
       encoder.encode(frame, { keyFrame: i % (fps * 2) === 0 });
       frame.close();
+      onProgress((i + 1) / frames);
       while (encoder.encodeQueueSize > 8 && !failed) await new Promise((r) => setTimeout(r, 10));
     }
     await encoder.flush();
@@ -3064,30 +3065,43 @@ $("file").onchange = async () => {
   let out = file;
   let dims = meta;
   if (file.size > RULES.targetBytes) {
-    let bitrate = Math.round((RULES.targetBytes * 0.8 * 8) / meta.duration);
-    for (let attempt = 1; attempt <= 3; attempt++) {
-      const width = attempt === 1 ? meta.width : 720;
-      $("status").textContent = "Compressing video (" + attempt + "/3)...";
-      const small = await compressVideo(file, meta, bitrate, width);
+    const goal = RULES.targetBytes * 0.95;
+    let bitrate = Math.round((goal * 8) / meta.duration);
+    let best = null;
+    $("prog").hidden = false;
+    $("prog").scrollIntoView({ block: "nearest" });
+    for (let attempt = 1; attempt <= 4; attempt++) {
+      // Only drop the resolution when nothing has fitted after two tries.
+      const width = !best && attempt >= 3 ? 720 : meta.width;
+      const progress = (ratio) => {
+        if ($("file").files[0] !== file) return;
+        const pct = Math.round(ratio * 100);
+        $("progBar").style.width = pct + "%";
+        $("status").textContent = "Compressing video " + pct + "% (step " + attempt + ")";
+      };
+      progress(0);
+      const small = await compressVideo(file, meta, bitrate, width, progress);
       if ($("file").files[0] !== file) return;
       if (!small || !small.size) break;
-      if (small.size < RULES.targetBytes) {
-        out = small;
-        dims = { ...meta, width, height: (width * 4) / 3 };
-        break;
+      if (small.size <= RULES.targetBytes) {
+        if (!best || small.size > best.size) {
+          best = small;
+          dims = { ...meta, width, height: (width * 4) / 3 };
+        }
+        if (small.size >= RULES.targetBytes * 0.88) break;
       }
-      // The encoder overshoots its target, so aim lower by the same ratio.
-      bitrate = Math.round(bitrate * (RULES.targetBytes * 0.8) / small.size);
+      bitrate = Math.round(bitrate * (goal / small.size));
     }
+    $("prog").hidden = true;
     $("status").textContent = "";
-    const ok = out !== file;
+    if (best) out = best;
     const li = document.createElement("li");
-    li.className = ok ? "ok" : "bad";
-    li.textContent = ok
-      ? "\u2713  Compressed to " + sizeText(out.size)
+    li.className = best ? "ok" : "bad";
+    li.textContent = best
+      ? "\u2713  Compressed to " + sizeText(best.size)
       : "\u2715  Could not compress below 1 MB. Use a smaller or simpler video.";
     list.appendChild(li);
-    if (!ok) return;
+    if (!best) return;
   }
   picked = { file: out, meta: dims };
   updateSend();
