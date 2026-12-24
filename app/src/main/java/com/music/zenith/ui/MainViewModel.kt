@@ -2062,7 +2062,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         .onSuccess { feed ->
                             if (!isCurrentHomeLoad(identity, generation)) return@onSuccess
                             homeContinuation = feed.continuation
-                            publishHomeShelves(feed.shelves)
+                            val freshShelves = freshenShelves(feed.shelves)
+                            if (!isCurrentHomeLoad(identity, generation)) return@onSuccess
+                            publishHomeShelves(freshShelves)
                             (_home.value as? UiState.Success)?.data?.let { current ->
                                 val withQuick = withQuickPicksFallback(current)
                                 if (withQuick.size != current.size) {
@@ -2102,7 +2104,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 supplements.forEach { request ->
                     try {
                         val shelves = request.await()
-                        if (shelves != null && isCurrentHomeLoad(identity, generation)) publishHomeShelves(shelves)
+                        if (shelves != null && isCurrentHomeLoad(identity, generation)) {
+                            val freshShelves = freshenShelves(shelves)
+                            if (isCurrentHomeLoad(identity, generation)) publishHomeShelves(freshShelves)
+                        }
                     } finally {
                         homeShelfRequestSettled(identity, generation)
                     }
@@ -2295,6 +2300,60 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Songs each rotating shelf showed last time, so the next build leads with others. */
+    private val lastShownShelfIds = HashMap<String, Set<String>>()
+
+    /**
+     * Listen again and Quick picks come back from YouTube nearly unchanged on
+     * every load. Widens both with more songs and puts the ones not shown last
+     * time first, in a new order.
+     */
+    private suspend fun freshenShelves(shelves: List<HomeShelf>): List<HomeShelf> {
+        fun key(shelf: HomeShelf) = com.music.zenith.data.model.homeShelfKey(shelf.title)
+        val listenKey = "shelf:listen-again"
+        val quickKey = "shelf:quick-picks"
+        if (shelves.none { key(it) == listenKey || key(it) == quickKey }) return shelves
+
+        fun Song.toShelfItem() = ShelfItem(
+            title = title,
+            subtitle = artist,
+            thumbnailUrl = thumbnailUrl,
+            videoId = videoId,
+            browseId = null,
+        )
+        fun ShelfItem.id() = videoId ?: browseId ?: title
+
+        val history = if (_signedIn.value) YtMusicRepository.history().getOrNull().orEmpty() else emptyList()
+        val local = runCatching { ListeningStats.summary(ReplayPeriod.ALL_TIME) }
+            .getOrNull()?.songs.orEmpty().map { it.song }
+        val youtubeId = Regex("^[A-Za-z0-9_-]{11}$")
+        val played = (history.take(100) + local.take(SPEED_DIAL_POOL))
+            .filter { youtubeId.matches(it.videoId) && !it.thumbnailUrl.isNullOrBlank() }
+            .distinctBy { it.videoId }
+        val playedIds = played.mapTo(HashSet()) { it.videoId }
+        val discovery = shelves
+            .filter { key(it) != listenKey && key(it) != quickKey }
+            .flatMap { it.items }
+            .filter { it.videoId != null && !it.isVideo && !it.thumbnailUrl.isNullOrBlank() }
+            .filter { it.videoId !in playedIds }
+
+        return shelves.map { shelf ->
+            val shelfKey = key(shelf)
+            val extra = when (shelfKey) {
+                listenKey -> played.map { it.toShelfItem() }
+                quickKey -> discovery
+                else -> return@map shelf
+            }
+            val pool = (shelf.items + extra).distinctBy { it.id() }
+            val last = lastShownShelfIds[shelfKey].orEmpty()
+            val (seen, unseen) = pool.partition { it.id() in last }
+            val limit = maxOf(shelf.items.size, if (shelfKey == listenKey) 32 else 20)
+            val picked = (unseen.shuffled() + seen.shuffled()).take(limit)
+            lastShownShelfIds[shelfKey] = picked.mapTo(HashSet()) { it.id() }
+            shelf.copy(items = picked)
+        }
+    }
+
     private suspend fun localSpeedDialShelf(): HomeShelf? {
         val youtubeId = Regex("^[A-Za-z0-9_-]{11}$")
         val pool = runCatching { ListeningStats.summary(ReplayPeriod.ALL_TIME) }
@@ -2365,7 +2424,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (identity != listenerKey()) return@onSuccess
             homeContinuation = feed.continuation
             homeSeenTitles.clear()
-            val shelves = feed.shelves.withoutRepeatsOf(emptyList())
+            val freshShelves = freshenShelves(feed.shelves)
+            if (identity != listenerKey()) return@onSuccess
+            val shelves = freshShelves.withoutRepeatsOf(emptyList())
                 .filter { homeSeenTitles.add(it.title.lowercase(Locale.ROOT)) }
             if (shelves.isNotEmpty()) {
                 // Recents goes in with the feed in one update. Applied a moment
@@ -2393,8 +2454,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             YtMusicRepository.moreHome(token).onSuccess { feed ->
                 if (identity == listenerKey()) {
+                    val freshShelves = freshenShelves(feed.shelves)
                     val existing = (_home.value as? UiState.Success)?.data ?: emptyList()
-                    val added = feed.shelves.withoutRepeatsOf(existing)
+                    val added = freshShelves.withoutRepeatsOf(existing)
                         .filter { homeSeenTitles.add(it.title.lowercase(Locale.ROOT)) }
                     // A page with nothing new signals the feed has looped back on
                     // itself rather than run dry with a token still attached —

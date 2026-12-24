@@ -989,7 +989,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.itemsIndexedShelves(
                     onItemLongPress = onItemLongPress,
                     currentSong = currentSong,
                     isPlaying = isPlaying,
-                    onShowAll = onShowAll,
+                    // Listen again shows every song in the row, without an arrow.
+                    onShowAll = onShowAll.takeUnless { isListenAgain || isQuickPicks },
                 )
             } else if (index == 0 && firstIsHero && !isQuickPicks && shelf.layout == ShelfLayout.CARDS) {
                 HeroShelf(
@@ -1013,7 +1014,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.itemsIndexedShelves(
                     onItemLongPress = onItemLongPress,
                     currentSong = currentSong,
                     isPlaying = isPlaying,
-                    onShowAll = onShowAll,
+                    onShowAll = onShowAll.takeUnless { isListenAgain || isQuickPicks },
                 )
             }
         }
