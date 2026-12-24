@@ -45,6 +45,9 @@ interface AppleMotionEngine {
     /** Strip bawah frame klip yang dikecilkan dan di-blur sendiri (wash dan sambungan). */
     fun buildStrip(source: ImageBitmap): MotionStrip?
 
+    /** Lapisan blur bertahap untuk cover/canvas full screen di landscape. */
+    fun buildLandscapeWash(source: ImageBitmap, aspect: Float): ImageBitmap? = null
+
     /** Campuran dua strip ([t] 0 = [from], 1 = [to]). */
     fun blendStrips(from: MotionStrip, to: MotionStrip, t: Float): MotionStrip
 

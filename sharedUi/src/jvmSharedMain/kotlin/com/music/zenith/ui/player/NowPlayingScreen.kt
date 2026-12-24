@@ -3370,9 +3370,13 @@ fun NowPlayingScreen(
             val versionAligning by PlayerSettings.versionAlignmentInProgress.collectAsStateWithLifecycle()
             val transitionWindow by PlayerSettings.smartTransitionWindow.collectAsStateWithLifecycle()
             val panelOpen = lyricsOpen || queueOpen
-            // Still cover only: a running clip is a TextureView, which the
-            // right-edge fade mask cannot reach, so it keeps the square sleeve.
-            val landscapeFullBleed = fullBleedArt && canvas == null
+            // Rockly Flow menumpuk blur di atas tepi, jadi canvas ikut full screen.
+            // Gaya lain memakai mask fade yang tidak menjangkau TextureView.
+            val landscapeFullBleed = if (appleDock) {
+                fullBleedArt || canvas != null
+            } else {
+                fullBleedArt && canvas == null
+            }
 
             // Where the sleeve is drawn this frame on its way to or from the mini
             // player's cover, or null when it can't be worked out.
@@ -3438,6 +3442,7 @@ fun NowPlayingScreen(
                     fullBleed = landscapeFullBleed,
                     showHandle = !hideStatusBar,
                     seamSource = if (appleDock && landscapeFullBleed) mixWashSource else null,
+                    seamClipFrame = { if (canvas != null) canvasEdgeFrame else null },
                     background = { backgroundModifier ->
                         // The whole screen is the sheets' frost source: there is
                         // no full-bleed banner here to be it instead.
@@ -3469,6 +3474,11 @@ fun NowPlayingScreen(
                             sleeveShape = if (landscapeFullBleed) ({ RectangleShape }) else landscapeArtShape,
                             fadeRightEdge = landscapeFullBleed,
                             blurSeam = appleDock,
+                            onClipFrame = if (appleDock && canvas != null) {
+                                { frame -> canvasEdgeFrame = frame }
+                            } else {
+                                null
+                            },
                             // Let go of on the way to the mini player, whose
                             // cover sits flat in its bar.
                             shadowFraction = if (landscapeFullBleed) ({ 0f }) else dockT,
