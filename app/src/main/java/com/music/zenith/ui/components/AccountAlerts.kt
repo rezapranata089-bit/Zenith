@@ -906,6 +906,7 @@ internal fun AlertScaffold(
 ) {
     val shape = RoundedCornerShape(ALERT_CORNER)
     androidx.activity.compose.BackHandler { if (dismissible) motion.requestClose() }
+    val jelly = rememberJellyMenuTouch()
 
     Box(
         modifier = Modifier
@@ -923,6 +924,8 @@ internal fun AlertScaffold(
                 .width(ALERT_WIDTH)
                 .macOSPopupMotion(motion)
                 .jellyPopIn(animateIn = false)
+                .iosMenuJelly(jelly, 0.5f, 0.5f)
+                .iosMenuTouchHost(jelly, androidx.compose.ui.graphics.Color.Transparent)
                 .clip(shape)
                 .alertSurface(hazeState, frosted, shape)
                 .clickable(

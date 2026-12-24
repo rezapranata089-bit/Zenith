@@ -42,7 +42,7 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 /** UIAlertController's own metrics: fixed narrow width, 14pt corner, 44pt rows. */
 internal val ALERT_WIDTH = 270.dp
-internal val ALERT_CORNER = 14.dp
+internal val ALERT_CORNER = 28.dp
 internal val ACTION_HEIGHT = 44.dp
 
 /**

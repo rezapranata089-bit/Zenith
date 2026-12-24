@@ -70,6 +70,7 @@ internal fun AudioPopupCard(
     // go through the same reverse animation.
     val popup = rememberMacOSPopupState(onClosed = onDismiss)
     androidx.activity.compose.BackHandler { popup.requestClose() }
+    val jelly = rememberJellyMenuTouch()
 
     Box(
         modifier = modifier
@@ -88,6 +89,9 @@ internal fun AudioPopupCard(
                 .width(POPUP_WIDTH)
                 .macOSPopupMotion(popup)
                 .jellyPopIn(animateIn = false)
+                // The ⋯ menu's jelly: the card follows a dragging finger.
+                .iosMenuJelly(jelly, 0.5f, 0.5f)
+                .iosMenuTouchHost(jelly, Color.Transparent)
                 .clip(POPUP_CARD_SHAPE)
                 .then(
                     // The ⋯ menu's frost — see [PlayerDrawer], whose drawers
