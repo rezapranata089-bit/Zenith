@@ -634,7 +634,7 @@
     <div class="popRow"><span>Resolution</span><b>720×960 to 1080×1440, e.g. 900×1200</b></div>
     <div class="popRow"><span>Duration</span><b>3 to 8 seconds</b></div>
     <div class="popRow"><span>Audio</span><b>No audio</b></div>
-    <div class="popRow"><span>File size</span><b>Max 1 MB</b></div>
+    <div class="popRow"><span>File size</span><b>Max 3 MB, compressed automatically</b></div>
     <p class="popNote">Other shapes (square or 9:16) are rejected. 3:4 fills the phone player like Apple Music.</p>
     <button id="rulesClose" class="primary" type="button">Got it</button>
   </div>
@@ -703,7 +703,7 @@
 </div>
 
 <script type="module">
-const RULES = { minWidth: 720, maxWidth: 1080, minSec: 3, maxSec: 8, maxBytes: 1024 * 1024 };
+const RULES = { minWidth: 720, maxWidth: 1080, minSec: 3, maxSec: 8, maxBytes: 3 * 1024 * 1024, targetBytes: 1024 * 1024 };
 
 const $ = (id) => document.getElementById(id);
 
@@ -2962,6 +2962,68 @@ function setPreview(file) {
   v.play().catch(() => {});
 }
 
+// Re-records the clip as a smaller silent MP4. Resolves null when the browser
+// cannot do it, and the original file is uploaded instead.
+function compressVideo(file, meta) {
+  const type = window.MediaRecorder && HTMLCanvasElement.prototype.captureStream
+    ? ["video/mp4;codecs=avc1.640028", "video/mp4;codecs=avc1.42E01F", "video/mp4;codecs=avc1"]
+        .find((t) => MediaRecorder.isTypeSupported(t))
+    : "";
+  if (!type) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const video = document.createElement("video");
+    const url = URL.createObjectURL(file);
+    const canvas = document.createElement("canvas");
+    canvas.width = meta.width;
+    canvas.height = meta.height;
+    const ctx = canvas.getContext("2d");
+    let recorder = null;
+    let timer = 0;
+    let settled = false;
+    const done = (blob) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      video.pause();
+      if (recorder && recorder.state !== "inactive") recorder.stop();
+      URL.revokeObjectURL(url);
+      resolve(blob);
+    };
+    const draw = () => {
+      if (settled || video.ended) return;
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      requestAnimationFrame(draw);
+    };
+    video.muted = true;
+    video.playsInline = true;
+    video.preload = "auto";
+    video.onerror = () => done(null);
+    video.onloadeddata = async () => {
+      try {
+        const chunks = [];
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        recorder = new MediaRecorder(canvas.captureStream(30), {
+          mimeType: type,
+          videoBitsPerSecond: Math.round((RULES.targetBytes * 0.85 * 8) / meta.duration)
+        });
+        recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+        recorder.onerror = () => done(null);
+        video.onended = () => {
+          recorder.onstop = () => done(new Blob(chunks, { type: "video/mp4" }));
+          recorder.stop();
+        };
+        await video.play();
+        recorder.start();
+        draw();
+      } catch (error) {
+        done(null);
+      }
+    };
+    timer = setTimeout(() => done(null), meta.duration * 1000 + 10000);
+    video.src = url;
+  });
+}
+
 let picked = null;
 
 $("file").onchange = async () => {
@@ -2984,7 +3046,7 @@ $("file").onchange = async () => {
     ["Format MP4", file.type === "video/mp4"],
     ["Size " + meta.width + "x" + meta.height + " (must be 3:4, width 720 to 1080 px)", meta.width * 4 === meta.height * 3 && meta.width >= RULES.minWidth && meta.width <= RULES.maxWidth],
     ["Duration " + meta.duration + " seconds (3 to 8)", meta.duration >= RULES.minSec && meta.duration <= RULES.maxSec],
-    ["File " + sizeText(meta.size) + " (max 1 MB)", meta.size <= RULES.maxBytes]
+    ["File " + sizeText(meta.size) + " (max 3 MB)", meta.size <= RULES.maxBytes]
   ];
   let allOk = true;
   for (const [label, ok] of checks) {
@@ -2994,7 +3056,23 @@ $("file").onchange = async () => {
     list.appendChild(li);
     if (!ok) allOk = false;
   }
-  if (allOk) { picked = { file, meta }; updateSend(); }
+  if (!allOk) return;
+  let out = file;
+  if (file.size > RULES.targetBytes) {
+    $("status").textContent = "Compressing video...";
+    const small = await compressVideo(file, meta);
+    if ($("file").files[0] !== file) return;
+    $("status").textContent = "";
+    if (small && small.size < file.size) {
+      out = small;
+      const li = document.createElement("li");
+      li.className = "ok";
+      li.textContent = "\u2713  Compressed to " + sizeText(small.size);
+      list.appendChild(li);
+    }
+  }
+  picked = { file: out, meta };
+  updateSend();
 };
 
 $("send").onclick = async () => {
