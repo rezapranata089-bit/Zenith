@@ -9,7 +9,7 @@ const FS = "https://firestore.googleapis.com/v1/projects/" + PROJECT_ID + "/data
 const DAILY_LIMIT = 3;
 const ART_DAILY_LIMIT = 5;
 const ART_BONUS_MAX = 5;
-const MAX_BYTES = 3 * 1024 * 1024;
+const MAX_BYTES = 1024 * 1024;
 function norm(text) {
   return String(text || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").normalize("NFC")
     .replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
