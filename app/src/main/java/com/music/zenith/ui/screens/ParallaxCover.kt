@@ -65,6 +65,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.zIndex
+import com.music.zenith.ui.components.GlassConfirmDialog
 import com.music.zenith.ui.components.GlassSegmentedControl
 import com.music.zenith.ui.components.IosSlider
 import com.music.zenith.ui.components.IosSwitch
@@ -522,11 +523,14 @@ internal fun ParallaxEditor(id: String, onClose: () -> Unit) {
                 }
             }
             if (confirm) {
-                AlertDialog(
-                    onDismissRequest = { confirm = false },
-                    title = { Text("Discard changes?") },
-                    confirmButton = { TextButton(onClick = { close() }) { Text("Discard") } },
-                    dismissButton = { TextButton(onClick = { confirm = false }) { Text("Keep editing") } },
+                GlassConfirmDialog(
+                    title = "Discard changes?",
+                    message = "Your unsaved 3D edits will be lost.",
+                    confirmLabel = "Discard",
+                    dismissLabel = "Keep editing",
+                    onConfirm = { close() },
+                    onDismiss = { confirm = false },
+                    destructive = true,
                 )
             }
         }
@@ -618,11 +622,13 @@ private fun ParallaxSlider(
 
 @Composable
 internal fun ResetDesignDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Reset to original?") },
-        text = { Text("Logo, colors, canvas and 3D layers are removed once you save.") },
-        confirmButton = { TextButton(onClick = onConfirm) { Text("Reset") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    GlassConfirmDialog(
+        title = "Reset to original?",
+        message = "Logo, colors, canvas and 3D layers are removed once you save.",
+        confirmLabel = "Reset",
+        dismissLabel = "Cancel",
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+        destructive = true,
     )
 }
