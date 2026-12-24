@@ -653,7 +653,8 @@ internal fun LandscapeArtwork(
                     onRenderedChanged = onCanvasRenderedChange,
                     frameGrab = frameGrab,
                     onFrameCaptured = onClipFrame ?: {},
-                    refreshFrameEveryMs = if (onClipFrame != null && isPlaying) 66L else null,
+                    // Di bawah 50 ms memakai jalur PixelCopy: disalin tiap ada frame video baru.
+                    refreshFrameEveryMs = if (onClipFrame != null && isPlaying) 16L else null,
                     frameCapturePx = if (onClipFrame != null) 256 else 0,
                     modifier = Modifier.fillMaxSize(),
                 )
