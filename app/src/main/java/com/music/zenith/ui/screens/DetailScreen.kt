@@ -233,6 +233,7 @@ import com.music.zenith.ui.icons.ZenithIcons
 import com.music.zenith.ui.player.CanvasArtworkPlayer
 import com.music.zenith.ui.player.appleFlowAvailable
 import com.music.zenith.ui.player.heroScrollBlurPx
+import com.music.zenith.ui.player.heroProgressiveBlurEffect
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.ImageBitmap
@@ -2422,8 +2423,27 @@ private fun PageBackground(
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     // Not under a canvas: a still blurred over the foot of a moving clip would
     // freeze the bottom of the video into the wrong picture.
-    val softenFoot = canvas == null && !reduceDynamicBlur &&
+    // Blur bertahap (Android 13+, modul privat) berlaku untuk foto maupun klip.
+    val progressive = !reduceDynamicBlur && remember { appleFlowAvailable() } &&
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+    val tail = if (progressive) HERO_BLUR_TAIL else 0.dp
+    val softenFoot = !progressive && canvas == null && !reduceDynamicBlur &&
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val progressiveModifier = if (progressive) {
+        Modifier
+            .graphicsLayer {
+                compositingStrategy = CompositingStrategy.Offscreen
+                renderEffect = heroProgressiveBlurEffect(
+                    size.width,
+                    size.height,
+                    size.height - tail.toPx(),
+                    this,
+                )
+            }
+            .drawBehind { drawRect(palette.wash) }
+    } else {
+        Modifier
+    }
     val art = heroUrl ?: page.thumbnailUrl.artworkAt(HEADER_ART_PX)
     // Rockly Flow: foto naik lebih lambat dari list, lalu terpotong kaki hero (warna halaman).
     val flowParallax by AppSettings.appleMusicBlur.collectAsStateWithLifecycle()
@@ -2456,6 +2476,8 @@ private fun PageBackground(
                 .offset { IntOffset(0, listState.headerTop(artHeight.toPx()).roundToInt()) }
                 // After the offset, so the flight lands on where the photo really is.
                 .coverFlightTarget(page.browseId, 0.dp, palette.wash)
+                // Setelah target flight, supaya ukurannya tetap setinggi foto.
+                .heroTail(tail)
                 // Rockly Flow: foto/klip makin blur seiring halaman di-scroll.
                 .rocklyScrollBlur { listState.headerScrolledPx() }
                 // Tepi foto di posisi piksel pecahan menyisakan satu baris setengah
@@ -2472,7 +2494,8 @@ private fun PageBackground(
         ) {
           // Foto + klip digeser turun di dalam bingkai (selalu dipotong di kaki bingkai),
           // jadi di layar ia naik hanya ~50% kecepatan scroll, lalu tertutup halaman.
-          Box(Modifier.matchParentSize().clipToBounds()) {
+          Box(Modifier.matchParentSize().then(progressiveModifier)) {
+          Box(Modifier.matchParentSize().padding(bottom = tail).clipToBounds()) {
            Box(
             Modifier
                 .matchParentSize()
@@ -2561,6 +2584,7 @@ private fun PageBackground(
 
            }
           }
+          }
 
             // Ends on the page colour at full strength, so there is no edge
             // left where the artwork stops. Eased rather than run straight: a
@@ -2569,7 +2593,13 @@ private fun PageBackground(
             Box(
                 Modifier
                     .matchParentSize()
-                    .background(easedFade(from = 0.28f, to = 0.99f, color = palette.wash)),
+                    .background(
+                        easedFade(
+                            from = if (progressive) artHeight * 0.55f / (artHeight + tail) else 0.28f,
+                            to = 0.99f,
+                            color = palette.wash,
+                        ),
+                    ),
             )
         }
     }
@@ -2636,6 +2666,23 @@ private fun Modifier.rocklyHeroScroll(scrolled: () -> Float): Modifier {
     }
     return moved.rocklyScrollBlur(scrolled)
 }
+
+/** Panjang ekor blur di bawah foto hero artis. */
+private val HERO_BLUR_TAIL = 120.dp
+
+/** Menggambar [tail] lebih tinggi tanpa mengubah ukuran yang dilaporkan ke layout. */
+private fun Modifier.heroTail(tail: Dp): Modifier =
+    if (tail <= 0.dp) {
+        this
+    } else {
+        layout { measurable, constraints ->
+            val height = constraints.maxHeight + tail.roundToPx()
+            val placeable = measurable.measure(
+                constraints.copy(minHeight = height, maxHeight = height),
+            )
+            layout(placeable.width, constraints.maxHeight) { placeable.place(0, 0) }
+        }
+    }
 
 /** Where the blurred copy starts to show and where it has fully taken over. */
 private val SOFT_FOOT_MASK = easedFade(from = 0.38f, to = 0.92f, color = Color.Black)

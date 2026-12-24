@@ -64,6 +64,15 @@ fun DrawScope.drawAlbumFlowExtension(
 fun heroScrollBlurPx(scrolledPx: Float, heroHeightPx: Float, density: Density): Float =
     AppleMotionEngines.current?.heroScrollBlur(scrolledPx, heroHeightPx, density) ?: 0f
 
+/** Blur bertahap hero artis dari modul privat; null bila modul tidak ada. */
+fun heroProgressiveBlurEffect(
+    widthPx: Float,
+    heightPx: Float,
+    artHeightPx: Float,
+    density: Density,
+): androidx.compose.ui.graphics.RenderEffect? =
+    AppleMotionEngines.current?.heroProgressiveBlur(widthPx, heightPx, artHeightPx, density)
+
 /** Menggambar mesh sutra kartu Replay. False bila modul privat tidak ada. */
 fun DrawScope.drawReplayMesh(phase: Float): Boolean {
     val engine = AppleMotionEngines.current ?: return false
