@@ -3437,6 +3437,7 @@ fun NowPlayingScreen(
                     },
                     fullBleed = landscapeFullBleed,
                     showHandle = !hideStatusBar,
+                    seamSource = if (appleDock && landscapeFullBleed) mixWashSource else null,
                     background = { backgroundModifier ->
                         // The whole screen is the sheets' frost source: there is
                         // no full-bleed banner here to be it instead.
@@ -3467,6 +3468,7 @@ fun NowPlayingScreen(
                             onResumed = onClipResumed,
                             sleeveShape = if (landscapeFullBleed) ({ RectangleShape }) else landscapeArtShape,
                             fadeRightEdge = landscapeFullBleed,
+                            blurSeam = appleDock,
                             // Let go of on the way to the mini player, whose
                             // cover sits flat in its bar.
                             shadowFraction = if (landscapeFullBleed) ({ 0f }) else dockT,

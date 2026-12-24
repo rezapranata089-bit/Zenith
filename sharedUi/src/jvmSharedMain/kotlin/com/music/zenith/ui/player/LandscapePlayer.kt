@@ -64,6 +64,16 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import kotlin.math.roundToInt
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.scale
+import com.music.zenith.ui.graphics.imageBitmapOf
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -138,6 +148,142 @@ private fun DrawScope.drawLandscapeCropped(image: ImageBitmap) {
     )
 }
 
+/** Putar 90 derajat piksel [w] x [h]; hasilnya berukuran [h] x [w]. */
+private fun quarterTurn(src: IntArray, w: Int, h: Int, clockwise: Boolean): ImageBitmap {
+    val out = IntArray(w * h)
+    for (y in 0 until h) {
+        for (x in 0 until w) {
+            val nx = if (clockwise) h - 1 - y else y
+            val ny = if (clockwise) x else w - 1 - x
+            out[ny * h + nx] = src[y * w + x]
+        }
+    }
+    return imageBitmapOf(out, h, w)
+}
+
+/**
+ * Strip blur dari tepi kanan cover (setelah crop sebesar kotaknya). Cover diputar dulu supaya
+ * tepi kanan jadi tepi bawah, sehingga bisa memakai builder strip yang sama dengan portrait.
+ */
+private fun buildSideStrip(source: ImageBitmap, aspect: Float): MotionStrip? {
+    if (source.width < 2 || source.height < 2 || aspect <= 0f) return null
+    val w = minOf(source.width, (source.height * aspect).roundToInt()).coerceAtLeast(2)
+    val h = minOf(source.height, (source.width / aspect).roundToInt()).coerceAtLeast(2)
+    val pixels = IntArray(w * h)
+    source.readPixels(
+        pixels,
+        startX = (source.width - w) / 2,
+        startY = (source.height - h) / 2,
+        width = w,
+        height = h,
+    )
+    val strip = buildMotionStrip(quarterTurn(pixels, w, h, clockwise = true)) ?: return null
+    val image = strip.image
+    val flat = IntArray(image.width * image.height).also { image.readPixels(it) }
+    return MotionStrip(quarterTurn(flat, image.width, image.height, clockwise = false), strip.tint)
+}
+
+/** Sambungan blur di kanan cover statis full screen, padanan sambungan bawah di portrait. */
+@Composable
+private fun LandscapeCoverSeam(source: State<ImageBitmap?>, modifier: Modifier = Modifier) {
+    BoxWithConstraints(modifier) {
+        val aspect = constraints.maxWidth * LANDSCAPE_FULL_BLEED_WIDTH_FRACTION /
+            constraints.maxHeight.coerceAtLeast(1)
+        val cover = source.value
+        val strip by produceState<MotionStrip?>(null, cover, aspect) {
+            if (cover != null) {
+                value = withContext(Dispatchers.Default) { buildSideStrip(cover, aspect) } ?: value
+            }
+        }
+        Crossfade(targetState = strip, animationSpec = tween(700), label = "landscapeSeam") { shown ->
+            if (shown != null) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                        .drawBehind { drawCoverSeam(shown) },
+                )
+            }
+        }
+    }
+}
+
+private fun DrawScope.drawCoverSeam(strip: MotionStrip) {
+    val image = strip.image
+    val coverRight = (size.width * LANDSCAPE_FULL_BLEED_WIDTH_FRACTION).roundToInt()
+    val overlap = minOf(150.dp.toPx(), coverRight * 0.5f)
+    val start = kotlin.math.floor(coverRight - overlap)
+    val span = size.width - start
+    if (span < 1f || size.height < 1f) return
+
+    val dstSize = IntSize(span.roundToInt(), (size.height * 1.25f).roundToInt())
+    val top = (-size.height * 0.125f).roundToInt()
+    clipRect(left = start) {
+        drawImage(
+            image = image,
+            dstOffset = IntOffset(coverRight - dstSize.width, top),
+            dstSize = dstSize,
+            filterQuality = FilterQuality.High,
+        )
+        scale(-1f, 1f, Offset(coverRight + dstSize.width / 2f, size.height / 2f)) {
+            drawImage(
+                image = image,
+                dstOffset = IntOffset(coverRight, top),
+                dstSize = dstSize,
+                filterQuality = FilterQuality.High,
+            )
+        }
+    }
+
+    drawRect(
+        brush = Brush.horizontalGradient(
+            0f to Color.Transparent,
+            0.7f to strip.tint.copy(alpha = 0.8f),
+            0.9f to strip.tint.copy(alpha = 0.95f),
+            1f to strip.tint,
+            startX = coverRight.toFloat(),
+            endX = coverRight + (size.width - coverRight) * 0.4f,
+        ),
+        topLeft = Offset(coverRight.toFloat(), 0f),
+        size = Size(size.width - coverRight, size.height),
+    )
+    // Gelapkan sisi kontrol supaya teks putih tetap terbaca di cover terang.
+    drawRect(
+        brush = Brush.horizontalGradient(
+            0f to Color.Transparent,
+            1f to Color(0xFF171717).copy(alpha = 0.45f),
+            startX = start,
+            endX = coverRight + overlap,
+        ),
+        topLeft = Offset(start, 0f),
+        size = Size(span, size.height),
+    )
+
+    // Tepi kiri sambungan mengikuti busur, sama seperti tepi atas di portrait.
+    val sagitta = (overlap * 0.5f).coerceAtLeast(1f)
+    val r0 = (size.height * size.height) / (8f * sagitta) + sagitta * 0.5f
+    val r1 = r0 + sagitta
+    val inner = (r0 / r1).coerceIn(0f, 0.999f)
+    val stops = Array(13) { i ->
+        val t = i / 12f
+        (inner + (1f - inner) * t) to Color.Black.copy(alpha = smootherStep(t))
+    }
+    drawRect(
+        brush = Brush.radialGradient(
+            0f to Color.Transparent,
+            *stops,
+            center = Offset(coverRight - r1, size.height / 2f),
+            radius = r1,
+        ),
+        blendMode = BlendMode.DstIn,
+    )
+    drawRect(
+        brush = DITHER_BRUSH,
+        topLeft = Offset(coverRight.toFloat(), 0f),
+        size = Size(size.width - coverRight, size.height),
+    )
+}
+
 /** Which of its three things the player's content column is showing. */
 internal enum class PlayerPane { Main, Lyrics, Queue }
 
@@ -192,6 +338,8 @@ internal fun LandscapePlayerLayout(
     fullBleed: Boolean = false,
     /** The sheet's drag handle; left out while the status bar is hidden. */
     showHandle: Boolean = true,
+    /** Cover sumber sambungan blur Rockly Flow; null berarti tanpa sambungan. */
+    seamSource: State<ImageBitmap?>? = null,
 ) {
     Box(modifier = modifier.fillMaxSize()) {
         background(Modifier.fillMaxSize())
@@ -203,6 +351,9 @@ internal fun LandscapePlayerLayout(
                     .fillMaxHeight()
                     .fillMaxWidth(LANDSCAPE_FULL_BLEED_WIDTH_FRACTION),
             )
+            if (seamSource != null) {
+                LandscapeCoverSeam(seamSource, Modifier.fillMaxSize())
+            }
         }
 
         BoxWithConstraints(
@@ -365,6 +516,8 @@ internal fun LandscapeArtwork(
     shadowFraction: () -> Float = { 1f },
     /** Full-bleed cover: dissolves its right edge into the backdrop and darkens its foot for the row over it. */
     fadeRightEdge: Boolean = false,
+    /** Sambungan blur yang menutup tepi kanan, jadi cover tidak perlu dipudarkan. */
+    blurSeam: Boolean = false,
     overlay: @Composable BoxScope.() -> Unit = {},
 ) {
     val casts = artLoaded || canvasRendered ||
@@ -406,17 +559,19 @@ internal fun LandscapeArtwork(
                                     endY = size.height,
                                 ),
                             )
-                            drawRect(
-                                brush = Brush.horizontalGradient(
-                                    colorStops = Array(FADE_CURVE_STOPS + 1) { i ->
-                                        val t = i / FADE_CURVE_STOPS.toFloat()
-                                        t to Color.Black.copy(alpha = 1f - smootherStep(t))
-                                    },
-                                    startX = size.width * LANDSCAPE_FULL_BLEED_FADE_START,
-                                    endX = size.width,
-                                ),
-                                blendMode = BlendMode.DstIn,
-                            )
+                            if (!blurSeam) {
+                                drawRect(
+                                    brush = Brush.horizontalGradient(
+                                        colorStops = Array(FADE_CURVE_STOPS + 1) { i ->
+                                            val t = i / FADE_CURVE_STOPS.toFloat()
+                                            t to Color.Black.copy(alpha = 1f - smootherStep(t))
+                                        },
+                                        startX = size.width * LANDSCAPE_FULL_BLEED_FADE_START,
+                                        endX = size.width,
+                                    ),
+                                    blendMode = BlendMode.DstIn,
+                                )
+                            }
                         }
                     } else {
                         Modifier
