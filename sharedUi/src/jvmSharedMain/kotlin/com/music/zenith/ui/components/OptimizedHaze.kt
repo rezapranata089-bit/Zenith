@@ -83,7 +83,7 @@ private const val LIVE_FROST_INPUT_SCALE = 0.10f
 /** How much of the menu panel's slab covers its frost, dark. */
 const val MENU_FROST_ALPHA = 0.80f
 
-const val POPUP_SHADE_DEFAULT = 0.35f
+const val POPUP_SHADE_DEFAULT = 0.40f
 const val POPUP_SHADE_DEFAULT_DARK = 0.65f
 
 /** How dark the wash over every popup's glass is; set by the app module. */

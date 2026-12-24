@@ -216,7 +216,7 @@ data class GlassIndicator(
 private val DEFAULT_GLASS_CUSTOM = GlassCustom(
     blur = 0.804036498f,
     saturation = 1.13118494f,
-    tint = 2.20377636f,
+    tint = 2.5f,
     refraction = 0.99f,
     refractionWidth = 0.36f,
     depth = true,
@@ -1681,19 +1681,21 @@ object AppSettings {
         downloadQuality.value = readDownloadQuality()
         wifiOnlyDownloads.value = prefs.getBoolean(KEY_WIFI_ONLY_DOWNLOADS, true)
         exportDownloads.value = prefs.getBoolean(KEY_EXPORT_DOWNLOADS, false)
-        syncDownloadedPlaylists.value = prefs.getBoolean(KEY_SYNC_DOWNLOADED_PLAYLISTS, false)
+        // Sisa fitur logo HTML yang sudah dibuang.
+        if (prefs.contains("artist_html_logos")) prefs.edit().remove("artist_html_logos").apply()
+        syncDownloadedPlaylists.value = prefs.getBoolean(KEY_SYNC_DOWNLOADED_PLAYLISTS, true)
         downloadLikedSongs.value = prefs.getBoolean(KEY_DOWNLOAD_LIKED_SONGS, false)
-        crossfadeSeconds.value = prefs.getInt(KEY_CROSSFADE, 0)
+        crossfadeSeconds.value = prefs.getInt(KEY_CROSSFADE, 4)
         crossfadeOnSkip.value = prefs.getBoolean(KEY_CROSSFADE_ON_SKIP, true)
-        smartFadeEnabled.value = prefs.getBoolean(KEY_SMART_FADE, false)
+        smartFadeEnabled.value = prefs.getBoolean(KEY_SMART_FADE, true)
         automixPerformanceMode.value = runCatching {
             AutomixPerformanceMode.valueOf(
-                prefs.getString(KEY_AUTOMIX_PERFORMANCE_MODE, null) ?: AutomixPerformanceMode.BALANCED.name,
+                prefs.getString(KEY_AUTOMIX_PERFORMANCE_MODE, null) ?: AutomixPerformanceMode.PERFORMANCE.name,
             )
         }.getOrDefault(AutomixPerformanceMode.BALANCED)
         automixTransitionLength.value = runCatching {
             AutomixTransitionLength.valueOf(
-                prefs.getString(KEY_AUTOMIX_TRANSITION_LENGTH, null) ?: AutomixTransitionLength.AUTO.name,
+                prefs.getString(KEY_AUTOMIX_TRANSITION_LENGTH, null) ?: AutomixTransitionLength.SHORT.name,
             )
         }.getOrDefault(AutomixTransitionLength.AUTO)
         automixTransitionStyle.value = runCatching {
@@ -1749,13 +1751,13 @@ object AppSettings {
             ThemeMode.valueOf(prefs.getString(KEY_THEME, null) ?: "DARK")
         }.getOrDefault(ThemeMode.DARK)
         keepVideoMode.value = prefs.getBoolean(KEY_KEEP_VIDEO, false)
-        artistPageAlwaysDark.value = prefs.getBoolean(KEY_ARTIST_PAGE_DARK, false)
+        artistPageAlwaysDark.value = prefs.getBoolean(KEY_ARTIST_PAGE_DARK, true)
         appFont.value = runCatching {
             AppFont.valueOf(prefs.getString(KEY_APP_FONT, null) ?: AppFont.DEFAULT.name)
         }.getOrDefault(AppFont.DEFAULT)
         accentColor.value = runCatching {
-            AccentColor.valueOf(prefs.getString(KEY_ACCENT_COLOR, null) ?: AccentColor.RED.name)
-        }.getOrDefault(AccentColor.RED)
+            AccentColor.valueOf(prefs.getString(KEY_ACCENT_COLOR, null) ?: AccentColor.PINK.name)
+        }.getOrDefault(AccentColor.PINK)
         autoplay.value = prefs.getBoolean(KEY_AUTOPLAY, true)
         shuffleEnabled.value = prefs.getBoolean(KEY_SHUFFLE_ENABLED, false)
         repeatMode.value = prefs.getInt(KEY_REPEAT_MODE, Player.REPEAT_MODE_OFF)
@@ -1772,36 +1774,36 @@ object AppSettings {
         searchTabSeparate.value = prefs.getBoolean(KEY_SEARCH_TAB_SEPARATE, false)
         reduceAnimation.value = prefs.getBoolean(KEY_REDUCE_ANIMATION, false)
         coverSlideAnimation.value = prefs.getBoolean(KEY_COVER_SLIDE_ANIMATION, true)
-        coverFluidAnimation.value = prefs.getBoolean(KEY_COVER_FLUID_ANIMATION, false)
-        coverMixOnlyEffects.value = prefs.getBoolean(KEY_COVER_MIX_ONLY_EFFECTS, false)
+        coverFluidAnimation.value = prefs.getBoolean(KEY_COVER_FLUID_ANIMATION, true)
+        coverMixOnlyEffects.value = prefs.getBoolean(KEY_COVER_MIX_ONLY_EFFECTS, true)
         onboardingComplete.value = prefs.getBoolean(KEY_ONBOARDING_COMPLETE, false)
         highPerformanceMode.value = prefs.getBoolean(KEY_HIGH_PERFORMANCE_MODE, false)
         performanceRefreshRate.value = normalizePerformanceRefreshRate(
             prefs.getInt(KEY_PERFORMANCE_REFRESH_RATE, DEFAULT_PERFORMANCE_REFRESH_RATE),
         )
-        stopOnTaskRemoved.value = prefs.getBoolean(KEY_STOP_ON_TASK_REMOVED, true)
+        stopOnTaskRemoved.value = prefs.getBoolean(KEY_STOP_ON_TASK_REMOVED, false)
         smoothPause.value = prefs.getBoolean(KEY_SMOOTH_PAUSE, true)
-        pauseOnZeroVolume.value = prefs.getBoolean(KEY_PAUSE_ON_ZERO_VOLUME, false)
+        pauseOnZeroVolume.value = prefs.getBoolean(KEY_PAUSE_ON_ZERO_VOLUME, true)
         hideVolumeBar.value = prefs.getBoolean(KEY_HIDE_VOLUME_BAR, false)
-        hideStatusBarInPlayer.value = prefs.getBoolean(KEY_HIDE_STATUS_BAR_IN_PLAYER, false)
-        keepScreenOn.value = prefs.getBoolean(KEY_KEEP_SCREEN_ON, false)
-        autoPlayOnBluetoothConnection.value = prefs.getBoolean(KEY_AUTO_PLAY_ON_BLUETOOTH_CONNECTION, false)
-        hideSongStatus.value = prefs.getBoolean(KEY_HIDE_SONG_STATUS, false)
-        showQueueHistory.value = prefs.getBoolean(KEY_SHOW_QUEUE_HISTORY, false)
-        swipeToPlayNext.value = prefs.getBoolean(KEY_SWIPE_TO_PLAY_NEXT, false)
-        dontRepeatSuggestions.value = prefs.getBoolean(KEY_DONT_REPEAT_SUGGESTIONS, false)
+        hideStatusBarInPlayer.value = prefs.getBoolean(KEY_HIDE_STATUS_BAR_IN_PLAYER, true)
+        keepScreenOn.value = prefs.getBoolean(KEY_KEEP_SCREEN_ON, true)
+        autoPlayOnBluetoothConnection.value = prefs.getBoolean(KEY_AUTO_PLAY_ON_BLUETOOTH_CONNECTION, true)
+        hideSongStatus.value = prefs.getBoolean(KEY_HIDE_SONG_STATUS, true)
+        showQueueHistory.value = prefs.getBoolean(KEY_SHOW_QUEUE_HISTORY, true)
+        swipeToPlayNext.value = prefs.getBoolean(KEY_SWIPE_TO_PLAY_NEXT, true)
+        dontRepeatSuggestions.value = prefs.getBoolean(KEY_DONT_REPEAT_SUGGESTIONS, true)
         smartVersionAlignment.value = prefs.getBoolean(KEY_SMART_VERSION_ALIGNMENT, true)
         autoMusicOnly.value = prefs.getBoolean(KEY_AUTO_MUSIC_ONLY, true)
-        hideHomeRecents.value = prefs.getBoolean(KEY_HIDE_HOME_RECENTS, false)
-        hideHomeBranding.value = prefs.getBoolean(KEY_HIDE_HOME_BRANDING, false)
-        lyricsCardLogo.value = prefs.getBoolean(KEY_LYRICS_CARD_LOGO, true)
+        hideHomeRecents.value = prefs.getBoolean(KEY_HIDE_HOME_RECENTS, true)
+        hideHomeBranding.value = prefs.getBoolean(KEY_HIDE_HOME_BRANDING, true)
+        lyricsCardLogo.value = prefs.getBoolean(KEY_LYRICS_CARD_LOGO, false)
         lyricsCardQuality.value = prefs.getBoolean(KEY_LYRICS_CARD_QUALITY, true)
-        hideHomeVideos.value = prefs.getBoolean(KEY_HIDE_HOME_VIDEOS, false)
+        hideHomeVideos.value = prefs.getBoolean(KEY_HIDE_HOME_VIDEOS, true)
         hideHomeTopPicks.value = prefs.getBoolean(KEY_HIDE_HOME_TOP_PICKS, false)
-        hideHomeMoods.value = prefs.getBoolean(KEY_HIDE_HOME_MOODS, false)
+        hideHomeMoods.value = prefs.getBoolean(KEY_HIDE_HOME_MOODS, true)
         squareVideoCovers.value = prefs.getBoolean(KEY_SQUARE_VIDEO_COVERS, true)
         VideoThumbnails.square = squareVideoCovers.value
-        stillVideoCovers.value = prefs.getBoolean(KEY_STILL_VIDEO_COVERS, false)
+        stillVideoCovers.value = prefs.getBoolean(KEY_STILL_VIDEO_COVERS, true)
         homeLayout.value = if (prefs.contains(KEY_HOME_LAYOUT)) {
             HomeLayout.decode(prefs.getString(KEY_HOME_LAYOUT, null))
         } else {
@@ -1814,8 +1816,8 @@ object AppSettings {
             HomeLayout.DEFAULT_LIBRARY
         }
         reduceDynamicBlur.value = prefs.getBoolean(KEY_REDUCE_BLUR, false)
-        liquidGlass.value = prefs.getBoolean(KEY_LIQUID_GLASS, false)
-        glassOutsideNavBar.value = prefs.getBoolean(KEY_GLASS_OUTSIDE_NAV_BAR, false)
+        liquidGlass.value = prefs.getBoolean(KEY_LIQUID_GLASS, true)
+        glassOutsideNavBar.value = prefs.getBoolean(KEY_GLASS_OUTSIDE_NAV_BAR, true)
         frostedGlass.value = prefs.getBoolean(KEY_FROSTED_GLASS, false)
         popupGlassClarityLevel.value = prefs.getFloat(KEY_POPUP_GLASS_CLARITY, POPUP_CLARITY_DEFAULT)
         popupGlassBlur.value = prefs.getFloat(KEY_POPUP_GLASS_BLUR, 1f)
@@ -1903,7 +1905,7 @@ object AppSettings {
         glowWave.value = prefs.getBoolean(KEY_GLOW_WAVE, false)
         // Both may be stored as on from before the switches excluded each other.
         if (glowWave.value) liquidFlow.value = false
-        luminaFlow.value = prefs.getBoolean(KEY_LUMINA_FLOW, false)
+        luminaFlow.value = prefs.getBoolean(KEY_LUMINA_FLOW, !glowWave.value && !liquidFlow.value)
         if (luminaFlow.value) {
             liquidFlow.value = false
             glowWave.value = false
@@ -1921,17 +1923,17 @@ object AppSettings {
             reduceDynamicBlur.value = false
         }
         animatedCanvas.value = prefs.getBoolean(KEY_ANIMATED_CANVAS, true)
-        canvasOverCellular.value = prefs.getBoolean(KEY_CANVAS_OVER_CELLULAR, false)
-        spotifyCanvasAutoHide.value = prefs.getBoolean(KEY_SPOTIFY_CANVAS_AUTO_HIDE, true)
+        canvasOverCellular.value = prefs.getBoolean(KEY_CANVAS_OVER_CELLULAR, true)
+        spotifyCanvasAutoHide.value = prefs.getBoolean(KEY_SPOTIFY_CANVAS_AUTO_HIDE, false)
         prioritizeSpotifyCanvas.value = prefs.getBoolean(KEY_PRIORITIZE_SPOTIFY_CANVAS, false)
         canvasProviderFullOrder.value = readCanvasProviderOrder()
         canvasDisabledProviders.value = readCanvasDisabledProviders()
         publishCanvasProviderOrder()
         signatureApiEnabled.value = prefs.getBoolean(KEY_SIGNATURE_API_ENABLED, false)
         signatureApiUrl.value = normalizeSignatureApiUrl(prefs.getString(KEY_SIGNATURE_API_URL, "").orEmpty())
-        fullBleedArtwork.value = prefs.getBoolean(KEY_FULL_BLEED_ARTWORK, true)
+        fullBleedArtwork.value = prefs.getBoolean(KEY_FULL_BLEED_ARTWORK, false)
         canvasLiveBlurPanels.value = prefs.getBoolean(KEY_CANVAS_LIVE_BLUR_PANELS, false)
-        canvasPanelDefaultBackdrop.value = prefs.getBoolean(KEY_CANVAS_PANEL_DEFAULT_BACKDROP, false)
+        canvasPanelDefaultBackdrop.value = prefs.getBoolean(KEY_CANVAS_PANEL_DEFAULT_BACKDROP, true)
         legacyMeshGradient.value = prefs.getBoolean(KEY_LEGACY_MESH_GRADIENT, false)
         // Data lama bisa menyimpan keduanya ON: legacy mesh menang, Apple Music blur dimatikan.
         appleMusicBlur.value = !legacyMeshGradient.value && prefs.getBoolean(KEY_APPLE_MUSIC_BLUR, false)
@@ -1943,7 +1945,7 @@ object AppSettings {
             )
         }.getOrDefault(LastPlayerScreen.MAIN)
         syncedLyrics.value = prefs.getBoolean(KEY_SYNCED_LYRICS, true)
-        lyricStrip.value = prefs.getBoolean(KEY_LYRIC_STRIP, true)
+        lyricStrip.value = prefs.getBoolean(KEY_LYRIC_STRIP, false)
         lyricsSources.value = readLyricsSources()
         lyricsSourceOrder.value = readLyricsSourceOrder()
         prioritizeSyllableSync.value = prefs.getBoolean(KEY_PRIORITIZE_SYLLABLE_SYNC, false)
@@ -3619,8 +3621,7 @@ object AppSettings {
     }
 
     private fun readCanvasDisabledProviders(): Set<CanvasProvider> =
-        prefs.getString(KEY_CANVAS_DISABLED_PROVIDERS, null)
-            .orEmpty()
+        (prefs.getString(KEY_CANVAS_DISABLED_PROVIDERS, null) ?: "BOIDU,SPOTIFY")
             .split(",")
             .mapNotNull { name -> CanvasProvider.entries.firstOrNull { it.name == name } }
             .filter { it != CanvasProvider.ZENITH }
