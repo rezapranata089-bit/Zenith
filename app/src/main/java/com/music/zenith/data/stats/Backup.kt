@@ -46,6 +46,35 @@ object Backup {
         prettyPrint = true
     }
 
+    /**
+     * The settings alone, as text to paste elsewhere. Unlike a backup it leaves
+     * out everything personal: accounts, keys, server addresses, search history,
+     * pins and per-track data.
+     */
+    fun settingsSnapshot(): String {
+        val settings = AppSettings.exportPrefs()
+            .filterKeys { isShareable(it) }
+            .toSortedMap()
+            .mapNotNull { (key, value) -> PrefValue.of(value)?.let { key to it } }
+            .toMap()
+        return json.encodeToString(BackupFile.serializer(), BackupFile(settings = settings))
+    }
+
+    private fun isShareable(key: String): Boolean {
+        if (key == "ai_translate_enabled" || key == "ai_translate_order") return true
+        if (key == "discord_rpc_enabled") return true
+        val privatePrefixes = listOf("ai_translate_", "webdav_", "smb_", "profile_override_", "discord_")
+        val privateSuffixes = listOf("_username", "_token", "_key", "_secret", "_url", "_uri", "_by_track", "search_history")
+        val personal = setOf(
+            "pinned_playlists", "pinned_cards", "mix_pair_configs", "mix_playlist_ids",
+            "mix_saved_copies", "lastfm_endpoint", "rockly_flow_star_gate_done",
+            "last_player_screen", "detail_song_sorts",
+        )
+        return key !in personal &&
+            privatePrefixes.none { key.startsWith(it) } &&
+            privateSuffixes.none { key.endsWith(it) }
+    }
+
     /** A suggested filename, dated so successive exports don't collide. */
     fun suggestedName(): String =
         "zenith-backup-${DateTimeFormatter.ofPattern("yyyy-MM-dd").format(
