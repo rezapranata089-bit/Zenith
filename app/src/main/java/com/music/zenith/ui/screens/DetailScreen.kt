@@ -2668,6 +2668,26 @@ private fun Modifier.rocklyHeroScroll(scrolled: () -> Float): Modifier {
     return moved.rocklyScrollBlur(scrolled)
 }
 
+/** Blur bertahap tersedia: Android 13+, modul privat ada, Reduce dynamic blur mati. */
+@Composable
+private fun rememberHeroProgressive(): Boolean {
+    val reduceBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val module = remember { appleFlowAvailable() }
+    return !reduceBlur && module && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+}
+
+/** Blur bertahap untuk seni hero tanpa ekor (album, playlist, folder, mix, Liked). */
+private fun Modifier.heroProgressive(enabled: Boolean, base: Color): Modifier =
+    if (!enabled) {
+        this
+    } else {
+        graphicsLayer {
+            compositingStrategy = CompositingStrategy.Offscreen
+            clip = true
+            renderEffect = heroProgressiveBlurEffect(size.width, size.height, size.height, this)
+        }.drawBehind { drawRect(base) }
+    }
+
 /** Panjang ekor blur di bawah foto hero artis. */
 private val HERO_BLUR_TAIL = 120.dp
 
@@ -4019,7 +4039,8 @@ private fun MostPlayedHero(
     // Mosaic direkam sekali; salinan blur di kaki memakai rekaman yang sama.
     val shared = rememberGraphicsLayer()
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
-    val blurFoot = !reduceDynamicBlur && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val progressive = rememberHeroProgressive()
+    val blurFoot = !progressive && !reduceDynamicBlur && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val footLayer = rememberGraphicsLayer()
     val foot = remember { FootSnapshot() }
     var onScreen by remember { mutableStateOf(true) }
@@ -4076,7 +4097,7 @@ private fun MostPlayedHero(
         // hero), di tengah, lalu dipotong di tepi hero. Susunan tile-nya sama
         // persis dengan cover yang terbang, hanya lebih besar.
         Box(
-            Modifier.matchParentSize().rocklyHeroScroll(scrolled).layout { measurable, constraints ->
+            Modifier.matchParentSize().heroProgressive(progressive, palette.background).rocklyHeroScroll(scrolled).layout { measurable, constraints ->
                 val w = constraints.maxWidth
                 val h = constraints.maxHeight
                 val side = maxOf(w, h)
@@ -4154,7 +4175,7 @@ private fun MostPlayedHero(
             Modifier
                 .matchParentSize()
                 .background(
-                    Brush.verticalGradient(
+                    if (progressive) easedFade(from = 0.62f, to = 0.99f, color = palette.background) else Brush.verticalGradient(
                         // Banyak titik di sepanjang kurva halus (ease), dekat dengan
                         // wash cover terbang (CoverFlight) supaya pendaratan tetap mulus.
                         0.00f to clear,
@@ -4203,6 +4224,7 @@ private fun FolderCoverHero(
 ) {
     val coverUrl = page.thumbnailUrl ?: songs.firstOrNull { it.thumbnailUrl != null }?.thumbnailUrl
     var artFailed by remember(coverUrl) { mutableStateOf(false) }
+    val progressive = rememberHeroProgressive()
 
     Box(
         modifier
@@ -4229,7 +4251,7 @@ private fun FolderCoverHero(
     ) {
         // Seni lebih tinggi daripada hero: kelebihannya menjulur ke atas.
         Box(
-            Modifier.rocklyHeroScroll(scrolled).layout { measurable, constraints ->
+            Modifier.heroProgressive(progressive, palette.background).rocklyHeroScroll(scrolled).layout { measurable, constraints ->
                 val extra = LIKED_OVERSCROLL.roundToPx()
                 val placeable = measurable.measure(
                     Constraints.fixed(constraints.maxWidth, constraints.maxHeight + extra),
@@ -4267,7 +4289,7 @@ private fun FolderCoverHero(
             Modifier
                 .matchParentSize()
                 .background(
-                    Brush.verticalGradient(
+                    if (progressive) easedFade(from = 0.62f, to = 0.99f, color = palette.background) else Brush.verticalGradient(
                         0.00f to page0,
                         0.50f to page0,
                         0.62f to palette.background.copy(alpha = 0.25f),
@@ -4344,6 +4366,7 @@ private fun AlbumHero(
     val flowParallax by AppSettings.appleMusicBlur.collectAsStateWithLifecycle()
     val reduceMotion by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val heroHeightPx = with(LocalDensity.current) { height.toPx() }
+    val progressive = rememberHeroProgressive()
     val parallaxY: () -> Float = {
         if (flowParallax && !reduceMotion) {
             minOf(scrolled().coerceAtLeast(0f) * HERO_PARALLAX_RATE, heroHeightPx * HERO_PARALLAX_MAX)
@@ -4375,6 +4398,8 @@ private fun AlbumHero(
             }
             .coverFlightTarget(page.browseId, 0.dp, palette.background),
     ) {
+        // Gambar diam, lapisan parallax, dan klip di-blur bertahap bersama.
+        Box(Modifier.matchParentSize().heroProgressive(progressive, palette.background)) {
         // Seni lebih tinggi daripada hero: kelebihannya menjulur ke atas.
         Box(
             Modifier
@@ -4456,13 +4481,21 @@ private fun AlbumHero(
             )
         }
 
+        }
+
         // Berakhir di warna halaman penuh, jadi tidak ada tepi tempat seni berhenti.
         // Mulai agak lebih bawah daripada hero folder: sampul album lebih banyak
         // yang perlu terbaca.
         Box(
             Modifier
                 .matchParentSize()
-                .background(easedFade(from = 0.45f, to = 0.99f, color = palette.background)),
+                .background(
+                    easedFade(
+                        from = if (progressive) 0.62f else 0.45f,
+                        to = 0.99f,
+                        color = palette.background,
+                    ),
+                ),
         )
 
         // Sedikit gelap di atas supaya ikon bar kaca tetap terbaca.
@@ -4498,6 +4531,7 @@ private fun MixHero(
     scrolled: () -> Float = { 0f },
 ) {
     val mixTitle = page.mix ?: return
+    val progressive = rememberHeroProgressive()
     Box(
         modifier
             .layout { measurable, constraints ->
@@ -4523,7 +4557,7 @@ private fun MixHero(
     ) {
         // Cairan lebih tinggi daripada hero: kelebihannya menjulur ke atas.
         Box(
-            Modifier.rocklyHeroScroll(scrolled).layout { measurable, constraints ->
+            Modifier.heroProgressive(progressive, palette.background).rocklyHeroScroll(scrolled).layout { measurable, constraints ->
                 val extra = LIKED_OVERSCROLL.roundToPx()
                 val placeable = measurable.measure(
                     Constraints.fixed(constraints.maxWidth, constraints.maxHeight + extra),
@@ -4539,7 +4573,7 @@ private fun MixHero(
             Modifier
                 .matchParentSize()
                 .background(
-                    Brush.verticalGradient(
+                    if (progressive) easedFade(from = 0.62f, to = 0.99f, color = palette.background) else Brush.verticalGradient(
                         0.00f to page0,
                         0.58f to page0,
                         0.68f to palette.background.copy(alpha = 0.25f),
@@ -4662,6 +4696,7 @@ private fun LikedMusicHero(
 ) {
     // Beberapa cover saja, diundi sekali lalu dipakai ulang selama 24 jam.
     val covers = rememberLikedCovers(page.browseId, songs)
+    val progressive = rememberHeroProgressive()
 
     Box(
         modifier
@@ -4693,7 +4728,7 @@ private fun LikedMusicHero(
     ) {
         // Seni sengaja lebih tinggi daripada hero: kelebihannya menjulur ke atas.
         Box(
-            Modifier.rocklyHeroScroll(scrolled).layout { measurable, constraints ->
+            Modifier.heroProgressive(progressive, palette.background).rocklyHeroScroll(scrolled).layout { measurable, constraints ->
                 val extra = LIKED_OVERSCROLL.roundToPx()
                 val placeable = measurable.measure(
                     Constraints.fixed(constraints.maxWidth, constraints.maxHeight + extra),
@@ -4714,7 +4749,7 @@ private fun LikedMusicHero(
             Modifier
                 .matchParentSize()
                 .background(
-                    Brush.verticalGradient(
+                    if (progressive) easedFade(from = 0.62f, to = 0.99f, color = palette.background) else Brush.verticalGradient(
                         0.00f to page0,
                         0.50f to page0,
                         0.62f to palette.background.copy(alpha = 0.25f),
