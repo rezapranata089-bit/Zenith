@@ -2075,7 +2075,7 @@ private fun LosslessOrStats(
         // and is a chip that opens the stream details card when tapped.
         nerdStats?.isHiQuality == true && nerdStats.isJioSaavn() -> LosslessLabel(
             text = "JioSaavn",
-            animated = false,
+            animated = true,
             iconPainter = painterResource(Res.drawable.ic_jiosaavn),
             iconSize = 13.dp,
             chip = true,
@@ -2084,7 +2084,7 @@ private fun LosslessOrStats(
         )
         nerdStats?.isHiQuality == true -> LosslessLabel(
             text = stringResource(Res.string.high_quality),
-            animated = false,
+            animated = true,
             iconPainter = rememberVectorPainter(Icons.Rounded.Headphones),
             // A Material glyph's own size is 24dp; the badge's are drawn small.
             iconSize = 13.dp,
