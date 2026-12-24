@@ -5862,7 +5862,6 @@ private fun ZenithApp(
                         // Inside the player, so it can use the player's own glass.
                         com.music.zenith.ui.player.PlayerSongInfoRequest.target.value = info
                     } else {
-                        songInfoBackdrop = pageBackdrop
                         songInfoTarget = info
                     }
                     songActions = null
@@ -6357,9 +6356,12 @@ private fun ZenithApp(
 
         // ---- Song Info ----
         songInfoTarget?.let { info ->
-            com.music.zenith.ui.components.SongInfoDialog(info, backdrop = songInfoBackdrop) {
-                songInfoTarget = null
-            }
+            com.music.zenith.ui.components.SongInfoPopup(
+                hazeState = hazeState,
+                song = info,
+                onDismiss = { songInfoTarget = null },
+                inPage = true,
+            )
         }
 
         // ---- Add to playlist / new playlist ----
