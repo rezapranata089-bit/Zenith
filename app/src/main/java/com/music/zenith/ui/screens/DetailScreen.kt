@@ -4368,8 +4368,12 @@ private fun AlbumHero(
             )
         }
 
+        androidx.compose.runtime.SideEffect {
+            coverUrl.artworkAt(HEADER_ART_PX)?.let { ParallaxStore.art[page.browseId] = it }
+        }
         val parallax = ParallaxStore.get(LocalContext.current, page.browseId)
-            .takeIf { it.on && it.layers.isNotEmpty() }
+            .let { if (it.on) it else it.copy(layers = emptyList()) }
+            .takeIf { it.layers.isNotEmpty() || it.particle.preset != 0 }
         Box(Modifier.matchParentSize().reportHeroAspect())
         parallax?.let { ParallaxLayers(it, Modifier.matchParentSize().graphicsLayer { translationY = parallaxY() }) }
 

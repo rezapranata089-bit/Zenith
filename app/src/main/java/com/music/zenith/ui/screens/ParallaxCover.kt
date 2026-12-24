@@ -113,6 +113,7 @@ internal data class ParallaxConfig(
     val my: Float = 30f,
     val mz: Float = 0f,
     val layers: List<ParallaxLayer> = emptyList(),
+    val particle: ParticleConfig = ParticleConfig(),
 )
 
 internal object ParallaxStore {
@@ -124,8 +125,13 @@ internal object ParallaxStore {
 
     private const val ENTRY_JSON = "parallax.json"
 
-    /** The only layer entry names a design file may carry. */
-    val entryNames = (0 until MAX_LAYERS).map { "layer_$it" }
+    private const val PARTICLE_ENTRY = "particle_image"
+
+    /** The only image entry names a design file may carry. */
+    val entryNames = (0 until MAX_LAYERS).map { "layer_$it" } + PARTICLE_ENTRY
+
+    /** Cover of each open release page, shown behind the editor preview. */
+    val art = mutableStateMapOf<String, Any>()
 
     /** An imported design waiting for the customizer to be saved. */
     private var pending by mutableStateOf<Pair<String, ParallaxConfig>?>(null)
@@ -151,10 +157,29 @@ internal object ParallaxStore {
                     it.getBoolean("individual"), it.f("mx"), it.f("my"), it.f("mz"),
                 )
             },
+            decodeParticle(o.optJSONObject("particle"), pathOf),
         )
     }
 
-    private fun encode(c: ParallaxConfig, pathOf: (Int, ParallaxLayer) -> String): JSONObject {
+    private fun decodeParticle(j: JSONObject?, pathOf: (String) -> String?): ParticleConfig {
+        if (j == null) return ParticleConfig()
+        fun f(key: String, fallback: Float) = j.optDouble(key, fallback.toDouble()).toFloat()
+        return ParticleConfig(
+            preset = j.optInt("preset").coerceIn(0, ParticlePreset.entries.lastIndex),
+            amount = f("amount", 1f).coerceIn(0.1f, 2f),
+            size = f("size", 1f).coerceIn(0.2f, 3f),
+            speed = f("speed", 1f).coerceIn(0.2f, 3f),
+            wind = f("wind", 0f).coerceIn(-1f, 1f),
+            motion = j.optInt("motion").coerceIn(0, 3),
+            image = j.optString("image").takeIf { it.isNotEmpty() }?.let(pathOf),
+        )
+    }
+
+    private fun encode(
+        c: ParallaxConfig,
+        particleImage: String? = c.particle.image,
+        pathOf: (Int, ParallaxLayer) -> String,
+    ): JSONObject {
         val a = JSONArray()
         c.layers.forEachIndexed { i, it ->
             a.put(
@@ -165,6 +190,13 @@ internal object ParallaxStore {
         }
         return JSONObject().put("on", c.on).put("base", c.base)
             .put("mx", c.mx).put("my", c.my).put("mz", c.mz).put("layers", a)
+            .put(
+                "particle",
+                JSONObject().put("preset", c.particle.preset).put("amount", c.particle.amount)
+                    .put("size", c.particle.size).put("speed", c.particle.speed)
+                    .put("wind", c.particle.wind).put("motion", c.particle.motion)
+                    .put("image", particleImage),
+            )
     }
 
     fun save(context: Context, id: String, c: ParallaxConfig) {
@@ -183,10 +215,18 @@ internal object ParallaxStore {
 
     fun export(context: Context, id: String, zip: ZipOutputStream) {
         val c = get(context, id)
-        if (c.layers.isEmpty()) return
+        if (c.layers.isEmpty() && c.particle.preset == 0) return
+        val image = c.particle.image?.let { File(it) }?.takeIf { it.isFile }
         zip.putNextEntry(ZipEntry(ENTRY_JSON))
-        zip.write(encode(c) { i, _ -> entryNames[i] }.toString().toByteArray(Charsets.UTF_8))
+        zip.write(
+            encode(c, image?.let { PARTICLE_ENTRY }) { i, _ -> entryNames[i] }.toString().toByteArray(Charsets.UTF_8),
+        )
         zip.closeEntry()
+        image?.let { file ->
+            zip.putNextEntry(ZipEntry(PARTICLE_ENTRY))
+            file.inputStream().use { it.copyTo(zip) }
+            zip.closeEntry()
+        }
         c.layers.forEachIndexed { i, layer ->
             zip.putNextEntry(ZipEntry(entryNames[i]))
             File(layer.path).inputStream().use { it.copyTo(zip) }
@@ -202,7 +242,7 @@ internal object ParallaxStore {
 
     fun stage(id: String, manifest: String, paths: Map<String, String>) {
         runCatching { decode(JSONObject(manifest)) { paths[it] } }.getOrNull()
-            ?.takeIf { it.layers.isNotEmpty() }
+            ?.takeIf { it.layers.isNotEmpty() || it.particle.preset != 0 }
             ?.let { pending = id to it }
     }
 
@@ -223,7 +263,8 @@ internal object ParallaxStore {
 
     /** Drops files used by neither the saved design nor a pending import. */
     fun clean(context: Context, id: String) {
-        val used = (saved(context, id).layers + get(context, id).layers).map { it.path }.toSet()
+        val configs = listOf(saved(context, id), get(context, id))
+        val used = configs.flatMap { c -> c.layers.map { it.path } + listOfNotNull(c.particle.image) }.toSet()
         dir(context, id).listFiles()?.filter { it.path !in used }?.forEach { it.delete() }
     }
 }
@@ -266,7 +307,7 @@ private fun rememberTilt(enabled: Boolean): State<Pair<Float, Float>> {
 @Composable
 internal fun ParallaxLayers(config: ParallaxConfig, modifier: Modifier = Modifier) {
     val reduce by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
-    val tilt = rememberTilt(config.on && !reduce)
+    val tilt = rememberTilt((config.on || config.particle.preset != 0) && !reduce)
     Box(modifier.clipToBounds()) {
         val last = (config.layers.size - 1).coerceAtLeast(1)
         val base = last * config.base / 2f
@@ -291,6 +332,7 @@ internal fun ParallaxLayers(config: ParallaxConfig, modifier: Modifier = Modifie
                 },
             )
         }
+        ParticleField(config.particle, { tilt.value.first }, !reduce, Modifier.matchParentSize())
     }
 }
 
@@ -346,6 +388,15 @@ internal fun ParallaxEditor(id: String, onClose: () -> Unit) {
         }
     }
 
+    val particlePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        uri?.let { ParallaxStore.import(context, id, it) }?.let {
+            cfg = cfg.copy(
+                particle = cfg.particle.copy(preset = ParticlePreset.IMAGE.ordinal, image = it.path),
+            )
+            record()
+        }
+    }
+
     Dialog(
         onDismissRequest = { leave() },
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
@@ -357,6 +408,14 @@ internal fun ParallaxEditor(id: String, onClose: () -> Unit) {
                     // The preview runs edge to edge at the top, as the album page draws it.
                     Box(Modifier.fillMaxSize().layerBackdrop(backdrop)) {
                         Box(Modifier.fillMaxWidth().aspectRatio(heroAspect)) {
+                            ParallaxStore.art[id]?.let {
+                                AsyncImage(
+                                    model = it,
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.matchParentSize(),
+                                )
+                            }
                             ParallaxLayers(
                                 cfg,
                                 Modifier.matchParentSize()
@@ -378,7 +437,7 @@ internal fun ParallaxEditor(id: String, onClose: () -> Unit) {
                                     Brush.verticalGradient(0.65f to Color.Transparent, 1f to EditorBackground),
                                 ),
                             )
-                            if (cfg.layers.isEmpty()) {
+                            if (cfg.layers.isEmpty() && cfg.particle.preset == 0) {
                                 Text("Add transparent PNG layers, bottom first", Modifier.align(Alignment.Center))
                             }
                         }
@@ -486,7 +545,12 @@ internal fun ParallaxEditor(id: String, onClose: () -> Unit) {
                                     }
                                 }
                             }
-                            GlassSegmentedControl(listOf("Layer", "Motion"), tab, { tab = it }, Modifier.fillMaxWidth())
+                            GlassSegmentedControl(
+                                listOf("Layer", "Motion", "Particle"),
+                                tab,
+                                { tab = it },
+                                Modifier.fillMaxWidth(),
+                            )
                             Column(Modifier.heightIn(max = 190.dp).verticalScroll(rememberScrollState())) {
                                 val layer = cfg.layers.getOrNull(selected)
                                 if (tab == 0 && layer != null) {
@@ -516,6 +580,16 @@ internal fun ParallaxEditor(id: String, onClose: () -> Unit) {
                                     ParallaxSlider("X movement", cfg.mx, -100f..100f, ::record) { cfg = cfg.copy(mx = it) }
                                     ParallaxSlider("Y movement", cfg.my, -100f..100f, ::record) { cfg = cfg.copy(my = it) }
                                     ParallaxSlider("Z movement", cfg.mz, -100f..100f, ::record) { cfg = cfg.copy(mz = it) }
+                                } else if (tab == 2) {
+                                    ParticleControls(
+                                        cfg.particle,
+                                        onPick = {
+                                            particlePicker.launch(
+                                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                                            )
+                                        },
+                                        onDone = ::record,
+                                    ) { cfg = cfg.copy(particle = it) }
                                 }
                             }
                         }
@@ -572,6 +646,59 @@ private fun Modifier.recordOnRelease(onRelease: () -> Unit): Modifier = pointerI
         } while (event.changes.any { it.pressed })
         onRelease()
     }
+}
+
+@Composable
+private fun ParticleChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.clip(CircleShape)
+            .background(Color.White.copy(alpha = if (selected) 0.28f else 0.1f))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+    ) {
+        Text(label)
+    }
+}
+
+@Composable
+private fun ParticleControls(
+    particle: ParticleConfig,
+    onPick: () -> Unit,
+    onDone: () -> Unit,
+    onChange: (ParticleConfig) -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        ParticlePreset.entries.forEach { preset ->
+            ParticleChip(preset.label, particle.preset == preset.ordinal) {
+                if (preset == ParticlePreset.IMAGE && particle.image == null) {
+                    onPick()
+                } else {
+                    onChange(particle.copy(preset = preset.ordinal))
+                    onDone()
+                }
+            }
+        }
+    }
+    if (particle.kind == ParticlePreset.OFF) return
+    if (particle.kind == ParticlePreset.IMAGE) {
+        ParticleChip("Change image", false, onPick)
+        GlassSegmentedControl(
+            listOf("Fall", "Rise", "Float", "Bounce"),
+            particle.motion,
+            {
+                onChange(particle.copy(motion = it))
+                onDone()
+            },
+            Modifier.fillMaxWidth().padding(vertical = 6.dp),
+        )
+    }
+    ParallaxSlider("Amount", particle.amount * 100, 10f..200f, onDone) { onChange(particle.copy(amount = it / 100)) }
+    ParallaxSlider("Particle size", particle.size * 100, 20f..300f, onDone) { onChange(particle.copy(size = it / 100)) }
+    ParallaxSlider("Speed", particle.speed * 100, 20f..300f, onDone) { onChange(particle.copy(speed = it / 100)) }
+    ParallaxSlider("Wind", particle.wind * 100, -100f..100f, onDone) { onChange(particle.copy(wind = it / 100)) }
 }
 
 @Composable
