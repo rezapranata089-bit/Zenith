@@ -4527,7 +4527,8 @@ private fun ZenithApp(
                 val chromePageColor = if (isDetailVisible) {
                     detail?.let { PageChromeTint.of(it.browseId) } ?: detailPalette.background
                 } else {
-                    MaterialTheme.colorScheme.background
+                    detail?.takeIf { isLocalDetail && route == null }?.let { PageChromeTint.of(it.browseId) }
+                        ?: MaterialTheme.colorScheme.background
                 }
                 // Aksen dari server untuk halaman artis yang punya logo (Apple Music
                 // atau komunitas); null di halaman lain, sehingga warna bawaan dipakai.

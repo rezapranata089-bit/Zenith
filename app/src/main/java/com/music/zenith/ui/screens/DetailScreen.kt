@@ -570,13 +570,10 @@ fun DetailScreen(
     )
     // Fade atas/bawah di level app memakai warna yang sama dengan halaman ini.
     // Halaman artis ikut, supaya fade-nya gelap saat halaman artis dipaksa gelap.
-    if (isLikedPage || isArtist) {
-        SideEffect { PageChromeTint.set(page.browseId, palette.background) }
-    }
-    // Halaman mix berwarna wash penuh, jadi fade di tepi layar mengikutinya.
-    if (page.isMixHero()) {
-        SideEffect { PageChromeTint.set(page.browseId, palette.wash) }
-    }
+    // Setiap halaman detail melaporkan warnanya sendiri. Album dan mix berwarna
+    // wash penuh; lainnya memakai background.
+    val chromeTint = if (page.isAlbumHero() || page.isMixHero()) palette.wash else palette.background
+    SideEffect { PageChromeTint.set(page.browseId, chromeTint) }
     // Apple tidak punya art untuk artis ini: foto header YouTube dan warna halaman
     // dititipkan ke Song Info supaya salinannya bisa dipakai preview web.
     val ytPhoto = page.thumbnailUrl
