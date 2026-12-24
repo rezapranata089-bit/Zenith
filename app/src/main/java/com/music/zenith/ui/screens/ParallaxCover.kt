@@ -69,6 +69,13 @@ import com.music.zenith.ui.components.GlassConfirmDialog
 import com.music.zenith.ui.components.GlassSegmentedControl
 import com.music.zenith.ui.components.IosSlider
 import com.music.zenith.ui.components.IosSwitch
+import com.music.zenith.ui.components.IosMenuPlacement
+import com.music.zenith.ui.components.IosMenuPopover
+import com.music.zenith.ui.components.IosMenuRow
+import com.music.zenith.ui.components.IosMenuSeparator
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import com.music.zenith.ui.components.LocalLiquidGlassEnabled
 import com.music.zenith.ui.components.backdrop.Backdrop
 import com.music.zenith.ui.components.backdrop.backdrops.layerBackdrop
@@ -346,6 +353,8 @@ internal fun ParallaxEditor(id: String, onClose: () -> Unit) {
     var pos by remember { mutableIntStateOf(0) }
     var selected by remember { mutableIntStateOf(0) }
     var tab by remember { mutableIntStateOf(0) }
+    var presetOpen by remember { mutableStateOf(false) }
+    var presetAnchor by remember { mutableStateOf<Rect?>(null) }
     var confirm by remember { mutableStateOf(false) }
     var panelShown by remember { mutableStateOf(true) }
     var dragged by remember { mutableStateOf<String?>(null) }
@@ -462,6 +471,28 @@ internal fun ParallaxEditor(id: String, onClose: () -> Unit) {
                         GlassIcon(backdrop, Icons.Rounded.Check, "Save") {
                             ParallaxStore.save(context, id, cfg)
                             close()
+                        }
+                    }
+
+                    Box(Modifier.fillMaxSize().zIndex(2f)) {
+                        IosMenuPopover(
+                            item = if (presetOpen) Unit else null,
+                            anchor = presetAnchor,
+                            onDismiss = { presetOpen = false },
+                            backdrop = backdrop,
+                            placement = IosMenuPlacement.AboveStart,
+                        ) {
+                            ParticleMenu(cfg.particle.kind) { preset ->
+                                presetOpen = false
+                                if (preset == ParticlePreset.IMAGE && cfg.particle.image == null) {
+                                    particlePicker.launch(
+                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                                    )
+                                } else {
+                                    cfg = cfg.copy(particle = cfg.particle.copy(preset = preset.ordinal))
+                                    record()
+                                }
+                            }
                         }
                     }
 
@@ -589,6 +620,10 @@ internal fun ParallaxEditor(id: String, onClose: () -> Unit) {
                                             )
                                         },
                                         onDone = ::record,
+                                        onMenu = {
+                                            presetAnchor = it
+                                            presetOpen = true
+                                        },
                                     ) { cfg = cfg.copy(particle = it) }
                                 }
                             }
@@ -665,22 +700,22 @@ private fun ParticleControls(
     particle: ParticleConfig,
     onPick: () -> Unit,
     onDone: () -> Unit,
+    onMenu: (Rect) -> Unit,
     onChange: (ParticleConfig) -> Unit,
 ) {
+    var bounds by remember { mutableStateOf<Rect?>(null) }
     Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        Modifier.fillMaxWidth().padding(vertical = 6.dp)
+            .onGloballyPositioned { bounds = it.boundsInWindow() }
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color.White.copy(alpha = 0.1f))
+            .clickable { bounds?.let(onMenu) }
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        ParticlePreset.entries.forEach { preset ->
-            ParticleChip(preset.label, particle.preset == preset.ordinal) {
-                if (preset == ParticlePreset.IMAGE && particle.image == null) {
-                    onPick()
-                } else {
-                    onChange(particle.copy(preset = preset.ordinal))
-                    onDone()
-                }
-            }
-        }
+        Text("Effect", Modifier.weight(1f))
+        Text(particle.kind.label, color = Color.White.copy(alpha = 0.7f))
+        Icon(Icons.Rounded.KeyboardArrowDown, null, Modifier.padding(start = 6.dp).size(20.dp))
     }
     if (particle.kind == ParticlePreset.OFF) return
     if (particle.kind == ParticlePreset.IMAGE) {
@@ -699,6 +734,57 @@ private fun ParticleControls(
     ParallaxSlider("Particle size", particle.size * 100, 20f..300f, onDone) { onChange(particle.copy(size = it / 100)) }
     ParallaxSlider("Speed", particle.speed * 100, 20f..300f, onDone) { onChange(particle.copy(speed = it / 100)) }
     ParallaxSlider("Wind", particle.wind * 100, -100f..100f, onDone) { onChange(particle.copy(wind = it / 100)) }
+}
+
+private val particleGroups = listOf(
+    "Weather" to listOf(
+        ParticlePreset.LIGHT_SNOW, ParticlePreset.SNOW, ParticlePreset.HEAVY_SNOW,
+        ParticlePreset.LIGHT_RAIN, ParticlePreset.RAIN, ParticlePreset.HEAVY_RAIN, ParticlePreset.FOG,
+    ),
+    "Nature" to listOf(
+        ParticlePreset.BUTTERFLIES, ParticlePreset.SAKURA, ParticlePreset.LEAVES,
+        ParticlePreset.FEATHERS, ParticlePreset.FIREFLIES,
+    ),
+    "Light" to listOf(
+        ParticlePreset.BOKEH, ParticlePreset.SPARKLES, ParticlePreset.STARS,
+        ParticlePreset.SHOOTING_STARS, ParticlePreset.DUST, ParticlePreset.EMBERS,
+    ),
+    "Music & party" to listOf(
+        ParticlePreset.MUSIC_NOTES, ParticlePreset.HEARTS, ParticlePreset.CONFETTI,
+        ParticlePreset.BUBBLES, ParticlePreset.BALLS,
+    ),
+    "Custom" to listOf(ParticlePreset.IMAGE),
+)
+
+@Composable
+private fun ParticleMenu(selected: ParticlePreset, onSelect: (ParticlePreset) -> Unit) {
+    @Composable
+    fun item(preset: ParticlePreset) {
+        IosMenuRow(
+            label = preset.label,
+            icon = null,
+            onClick = { onSelect(preset) },
+            compact = true,
+            trailing = if (preset == selected) {
+                { Icon(Icons.Rounded.Check, null, Modifier.size(20.dp)) }
+            } else {
+                null
+            },
+        )
+    }
+    Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {
+        item(ParticlePreset.OFF)
+        particleGroups.forEach { (title, presets) ->
+            IosMenuSeparator()
+            Text(
+                title,
+                Modifier.padding(start = 20.dp, bottom = 2.dp),
+                color = Color.White.copy(alpha = 0.5f),
+                style = MaterialTheme.typography.labelMedium,
+            )
+            presets.forEach { item(it) }
+        }
+    }
 }
 
 @Composable
