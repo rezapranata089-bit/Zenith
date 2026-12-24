@@ -265,6 +265,10 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         com.music.zenith.ui.components.CastDialog(hazeState = hazeState, onDismiss = onDismiss)
 
     @Composable
+    override fun SongInfoPopup(hazeState: HazeState, song: Song, onDismiss: () -> Unit) =
+        com.music.zenith.ui.components.SongInfoPopup(hazeState = hazeState, song = song, onDismiss = onDismiss)
+
+    @Composable
     override fun AudioPipelineDialog(hazeState: HazeState, isPlaying: Boolean, onDismiss: () -> Unit) =
         com.music.zenith.ui.components.AudioPipelineDialog(
             hazeState = hazeState,

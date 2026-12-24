@@ -251,6 +251,84 @@ private fun SongInfoDialogContent(song: Song, onDismiss: () -> Unit) {
     }
 }
 
+/** Song info on [AudioPopupCard], for when it opens over the player. */
+@Composable
+internal fun SongInfoPopup(
+    hazeState: dev.chrisbanes.haze.HazeState,
+    song: Song,
+    onDismiss: () -> Unit,
+) {
+    var retry by remember(song.videoId) { mutableIntStateOf(0) }
+    val info by produceState<SongInfo?>(null, song, retry) {
+        value = null
+        value = SongInfoRepository.load(song)
+    }
+    val context = LocalContext.current
+    var copied by remember { mutableStateOf(false) }
+    LaunchedEffect(copied) {
+        if (copied) {
+            kotlinx.coroutines.delay(1500)
+            copied = false
+        }
+    }
+
+    AudioPopupCard(
+        hazeState = hazeState,
+        title = stringResource(R.string.song_info),
+        subtitle = listOf(song.title, song.artist).filter { it.isNotBlank() }.joinToString("\n"),
+        doneLabel = stringResource(R.string.done),
+        onDismiss = onDismiss,
+    ) {
+        // The card is always dark, whatever the app theme says.
+        MaterialTheme(
+            colorScheme = MaterialTheme.colorScheme.copy(onSurface = androidx.compose.ui.graphics.Color.White),
+        ) {
+            Column(Modifier.fillMaxWidth()) {
+                PipelineRule(Modifier)
+                val unavailable = stringResource(R.string.song_info_unavailable)
+                val rows = listOf(
+                    R.string.song_info_album to (info?.album ?: song.albumName),
+                    R.string.song_info_release_date to (info?.releaseDate?.let(::localizedReleaseDate) ?: info?.releaseYear),
+                    R.string.song_info_views to info?.views?.let(::compactCount),
+                    R.string.song_info_likes to info?.likes,
+                    R.string.song_info_comments to info?.comments,
+                )
+                rows.forEachIndexed { index, (label, value) ->
+                    if (index > 0) PipelineRule(Modifier.padding(start = 16.dp))
+                    SongInfoRow(
+                        label = stringResource(label),
+                        value = value ?: unavailable.takeIf { info != null },
+                    )
+                }
+                info?.credits.orEmpty().forEach { credit ->
+                    PipelineRule(Modifier.padding(horizontal = 16.dp))
+                    SongCreditBlock(
+                        label = stringResource(creditLabel(credit.kind)),
+                        text = credit.names.joinToString(if (credit.kind == CreditKind.SAMPLE) "; " else ", ") + ".",
+                    )
+                }
+                if (info?.failed == true) {
+                    PipelineRule(Modifier)
+                    PipelineDoneAction(label = stringResource(R.string.song_info_retry), onClick = { retry++ })
+                }
+                PipelineRule(Modifier)
+                PipelineDoneAction(
+                    label = stringResource(if (copied) R.string.song_info_copied else R.string.song_info_copy),
+                    onClick = {
+                        val album = (info?.album ?: song.albumName).orEmpty()
+                        val text = "Judul: ${song.title}\nArtis: ${song.artist}\nAlbum: $album" +
+                            ArtistPageSnapshot.lines(song.artist) +
+                            ArtistPageSnapshot.albumLines(album)
+                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                        clipboard?.setPrimaryClip(ClipData.newPlainText("song_info", text))
+                        copied = true
+                    },
+                )
+            }
+        }
+    }
+}
+
 private fun creditLabel(kind: CreditKind): Int = when (kind) {
     CreditKind.WRITERS -> R.string.song_info_writers
     CreditKind.PRODUCERS -> R.string.song_info_producers

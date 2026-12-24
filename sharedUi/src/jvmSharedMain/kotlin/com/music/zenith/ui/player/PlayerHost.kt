@@ -135,6 +135,10 @@ interface PlayerHost {
     @Composable
     fun AudioPipelineDialog(hazeState: HazeState, isPlaying: Boolean, onDismiss: () -> Unit)
 
+    /** Song info drawn inside the player, on the same glass as the readout above. */
+    @Composable
+    fun SongInfoPopup(hazeState: HazeState, song: Song, onDismiss: () -> Unit)
+
     /** Casting to a network receiver. Absent, and so never drawn, where the platform has none. */
     val castState: StateFlow<CastUi> get() = NoCast
 
@@ -590,3 +594,8 @@ internal fun rememberRemoteArtworkUrl(song: Song?): String? =
 @Composable
 internal fun AudioPipelineDialog(hazeState: HazeState, isPlaying: Boolean, onDismiss: () -> Unit) =
     PlayerPlatform.host.AudioPipelineDialog(hazeState, isPlaying, onDismiss)
+
+/** The track whose info the open player should show; set by the ⋯ menu. */
+object PlayerSongInfoRequest {
+    val target = androidx.compose.runtime.mutableStateOf<Song?>(null)
+}

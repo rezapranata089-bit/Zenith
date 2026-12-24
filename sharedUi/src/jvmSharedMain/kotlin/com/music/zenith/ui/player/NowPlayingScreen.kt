@@ -1793,7 +1793,8 @@ fun NowPlayingScreen(
         derivedStateOf {
             currentMenuOpen() || showAudioPipeline || showCast || showAudioOutput || showVideoQuality ||
                 qualityDetail.open ||
-                showLyricsProviders || showListenTogetherMembers || lyricsShare != null || currentLyricsOffsetOpen
+                showLyricsProviders || showListenTogetherMembers || lyricsShare != null || currentLyricsOffsetOpen ||
+                PlayerSongInfoRequest.target.value != null
         }
     }
     val lyricsShareEnabled = lyricsShareAvailable
@@ -2649,6 +2650,16 @@ fun NowPlayingScreen(
                 songArtist = song.artist,
                 manualState = manualLyricsState,
                 onManualSearch = onSearchLyricsManually,
+            )
+        }
+        androidx.compose.runtime.DisposableEffect(Unit) {
+            onDispose { PlayerSongInfoRequest.target.value = null }
+        }
+        PlayerSongInfoRequest.target.value?.let { info ->
+            PlayerPlatform.host.SongInfoPopup(
+                hazeState = playerHaze,
+                song = info,
+                onDismiss = { PlayerSongInfoRequest.target.value = null },
             )
         }
         if (showAudioPipeline) {
