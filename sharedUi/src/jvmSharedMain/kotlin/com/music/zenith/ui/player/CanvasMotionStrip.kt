@@ -70,8 +70,9 @@ fun heroProgressiveBlurEffect(
     heightPx: Float,
     artHeightPx: Float,
     density: Density,
+    strength: Float = 1f,
 ): androidx.compose.ui.graphics.RenderEffect? =
-    AppleMotionEngines.current?.heroProgressiveBlur(widthPx, heightPx, artHeightPx, density)
+    AppleMotionEngines.current?.heroProgressiveBlur(widthPx, heightPx, artHeightPx, density, strength)
 
 /** Menggambar mesh sutra kartu Replay. False bila modul privat tidak ada. */
 fun DrawScope.drawReplayMesh(phase: Float): Boolean {

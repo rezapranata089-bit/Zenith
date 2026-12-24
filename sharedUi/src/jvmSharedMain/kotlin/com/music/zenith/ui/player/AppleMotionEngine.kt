@@ -129,6 +129,7 @@ interface AppleMotionEngine {
         heightPx: Float,
         artHeightPx: Float,
         density: Density,
+        strength: Float,
     ): androidx.compose.ui.graphics.RenderEffect? = null
 
     /**
