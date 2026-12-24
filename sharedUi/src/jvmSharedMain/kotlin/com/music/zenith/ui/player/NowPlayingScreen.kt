@@ -2461,8 +2461,10 @@ fun NowPlayingScreen(
     // Canvas gaya Apple Music: video tidak dipudarkan, blur ditumpuk di atasnya.
     // Gaya lain: cover memudar ke backdrop-nya (mesh legacy / blur default) seperti
     // cover biasa, jadi setelan blur benar-benar mengubah tampilan di bawah canvas.
-    val appleCanvasHero = canvas != null && heroMode && canvas.source != CanvasSource.SPOTIFY &&
-        appleDock
+    // Also true for a still sleeve shown full screen, so it gets the same blur
+    // continuation under its foot as a clip does.
+    val appleCanvasHero = heroMode && appleDock && canvas?.source != CanvasSource.SPOTIFY &&
+        (canvas != null || fullBleedArt)
     heroClipGeometry.fade = when {
         appleCanvasHero -> 0f
         clipPortrait -> clipFadeFraction
@@ -2818,7 +2820,8 @@ fun NowPlayingScreen(
     remember(canvas == null) {
         val had = extensionHadCanvas[0]
         extensionHadCanvas[0] = canvas != null
-        val leaving = canvas == null && had && appleDock && !liveReduceMotion &&
+        // With full screen covers on, the blur stays and blends to the still sleeve.
+        val leaving = canvas == null && had && appleDock && !fullBleedArt && !liveReduceMotion &&
             !lyricsOpen && !queueOpen && extensionHasStrip
         extensionLeaving.value = leaving
         true
@@ -2886,7 +2889,7 @@ fun NowPlayingScreen(
     })
     // Strip hanya dibangun kalau memang ada klip yang sedang tampil; lagu tanpa
     // klip tetap memakai swirl/blur diam seperti sebelumnya.
-    val washClip = canvas != null && appleDock
+    val washClip = appleDock && (canvas != null || fullBleedArt)
     // Selama mix dengan hold, sambungan blur menuju frame awal klip tujuan, bukan cover diam.
     val mixWashSource = remember {
         derivedStateOf<ImageBitmap?> { mixTargetFrame ?: currentFullArtworkSourceImage.value }
