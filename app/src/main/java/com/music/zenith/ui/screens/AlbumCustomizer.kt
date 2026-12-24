@@ -1124,10 +1124,12 @@ internal fun CustomAlbumLogo(
     }
 }
 
-/** "Positions" -> "Positions.zenithdesign", with characters a file name can't hold dropped. */
-private fun designFileName(title: String): String {
+/** "Positions" -> "Positions.zenithdesign", or "Positions [3D].zenithdesign" when the 3D effect is used. */
+private fun designFileName(context: android.content.Context, id: String, title: String): String {
     val clean = title.replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), "").trim().take(60).trim()
-    return "${clean.ifEmpty { "album-design" }}.zenithdesign"
+    val parallax = ParallaxStore.get(context, id)
+    val tag = if (parallax.on && parallax.layers.isNotEmpty()) " [3D]" else ""
+    return "${clean.ifEmpty { "album-design" }}$tag.zenithdesign"
 }
 
 @Composable
@@ -1396,12 +1398,16 @@ internal fun AlbumCustomizerHost(browseId: String, title: String = "") {
                     onClick = { importer.launch(arrayOf("*/*")) },
                 ) { Text("Import") }
                 PanelPill(
-                    onClick = { exporter.launch(designFileName(title)) },
+                    onClick = { exporter.launch(designFileName(context, browseId, title)) },
                 ) { Text("Export") }
                 PanelPill(
                     onClick = {
                         scope.launch {
-                            val ok = AlbumCustomizer.shareDesign(context, AlbumCustomizer.draft, designFileName(title))
+                            val ok = AlbumCustomizer.shareDesign(
+                                context,
+                                AlbumCustomizer.draft,
+                                designFileName(context, browseId, title),
+                            )
                             if (!ok) {
                                 android.widget.Toast.makeText(
                                     context,
