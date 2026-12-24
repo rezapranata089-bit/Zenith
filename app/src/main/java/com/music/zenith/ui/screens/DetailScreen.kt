@@ -1600,7 +1600,7 @@ private fun ReleaseHeader(
                 )
             }
         } else Box(
-            modifier = logoHandle.anchor.then(logoHandle.press),
+            modifier = logoHandle.anchor.then(logoHandle.press).logoParallax(custom),
             contentAlignment = Alignment.Center,
         ) {
             if (titleLogo != null) {

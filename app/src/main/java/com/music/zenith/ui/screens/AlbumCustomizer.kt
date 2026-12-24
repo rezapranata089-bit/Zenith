@@ -111,7 +111,30 @@ internal data class AlbumCustom(
     val videoScale: Float = 1f,
     val videoX: Float = 0f,
     val videoY: Float = 0f,
+    /** Subtle tilt parallax on the logo; [logoFlip] moves it with the tilt instead of against it. */
+    val logo3d: Boolean = false,
+    val logoFlip: Boolean = false,
 )
+
+private val LOGO_PARALLAX_X = 10.dp
+private const val LOGO_PARALLAX_Z = 0.05f
+
+/** Hard-coded on purpose: only sideways movement and a slight push towards the viewer. */
+@Composable
+internal fun Modifier.logoParallax(data: AlbumCustom?): Modifier {
+    val reduce by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val on = data?.logo3d == true && !reduce
+    val tilt = rememberTilt(on)
+    if (!on) return this
+    val direction = if (data?.logoFlip == true) 1f else -1f
+    return graphicsLayer {
+        val (tx, ty) = tilt.value
+        translationX = direction * tx * LOGO_PARALLAX_X.toPx()
+        val zoom = 1f + kotlin.math.hypot(tx, ty).coerceAtMost(1f) * LOGO_PARALLAX_Z
+        scaleX = zoom
+        scaleY = zoom
+    }
+}
 
 /** Carries the uploaded header video and its placement over to another design. */
 internal fun AlbumCustom.keepingVideoOf(o: AlbumCustom) =
@@ -165,13 +188,18 @@ object AlbumCustomizer {
         if (library.none { it.album == id }) return false
         val current = saved[id] ?: AlbumCustom()
         val currentName = current.logo?.let { File(it).name }
-        val first = if (current.logo == null) current else AlbumCustom().keepingVideoOf(current)
+        val first = if (current.logo == null) {
+            current
+        } else {
+            AlbumCustom(logo3d = current.logo3d, logoFlip = current.logoFlip).keepingVideoOf(current)
+        }
         val logos = library.filter { it.album == id }.map { e ->
             if (File(e.path).name == currentName) {
                 current
             } else {
                 AlbumCustom(e.path, e.removeBg, e.strength, e.scale, e.x, e.y, e.iconColor, e.pageColor)
                     .keepingVideoOf(current)
+                    .copy(logo3d = current.logo3d, logoFlip = current.logoFlip)
             }
         }
         val items = listOf(first) + logos
@@ -205,6 +233,8 @@ object AlbumCustomizer {
                     iconColor = if (o.has("icon")) o.getInt("icon") else null,
                     pageColor = if (o.has("page")) o.getInt("page") else null,
                     video = o.optString("video").takeIf { it.isNotBlank() && File(it).isFile },
+                    logo3d = o.optBoolean("logo3d"),
+                    logoFlip = o.optBoolean("logoFlip"),
                     videoScale = o.optDouble("vScale", 1.0).toFloat(),
                     videoX = o.optDouble("vX", 0.0).toFloat(),
                     videoY = o.optDouble("vY", 0.0).toFloat(),
@@ -277,6 +307,7 @@ object AlbumCustomizer {
             d.logo?.let { o.put("logo", it) }
             d.iconColor?.let { o.put("icon", it) }
             d.pageColor?.let { o.put("page", it) }
+            o.put("logo3d", d.logo3d).put("logoFlip", d.logoFlip)
             d.video?.let {
                 o.put("video", it)
                     .put("vScale", d.videoScale.toDouble())
@@ -453,6 +484,8 @@ object AlbumCustomizer {
                     .put("scale", d.scale.toDouble())
                     .put("x", d.x.toDouble())
                     .put("y", d.y.toDouble())
+                    .put("logo3d", d.logo3d)
+                    .put("logoFlip", d.logoFlip)
                 d.iconColor?.let { json.put("icon", it) }
                 d.pageColor?.let { json.put("page", it) }
                 json.put("hasVideo", videoFile != null)
@@ -574,6 +607,8 @@ object AlbumCustomizer {
                     iconColor = if (o.has("icon")) o.getInt("icon") else null,
                     pageColor = if (o.has("page")) o.getInt("page") else null,
                     video = videoPath,
+                    logo3d = o.optBoolean("logo3d"),
+                    logoFlip = o.optBoolean("logoFlip"),
                     videoScale = o.optDouble("vScale", 1.0).toFloat().coerceIn(0.5f, 3f),
                     videoX = o.optDouble("vX", 0.0).toFloat().coerceIn(-200f, 200f),
                     videoY = o.optDouble("vY", 0.0).toFloat().coerceIn(-300f, 300f),
@@ -1112,6 +1147,7 @@ internal fun CustomAlbumLogo(
                 modifier = Modifier
                     .fillMaxWidth(0.7f)
                     .fillMaxHeight()
+                    .logoParallax(data)
                     .graphicsLayer {
                         scaleX = data.scale
                         scaleY = data.scale
@@ -1328,6 +1364,7 @@ internal fun AlbumCustomizerHost(browseId: String, title: String = "") {
                         }
                     }
                     SavedLogoRow(d)
+                    LogoMotionRow(d)
                     if (d.logo != null) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("Auto remove background", color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f))
@@ -1512,6 +1549,49 @@ private fun PanelPill(
             ) {
                 content()
             }
+        }
+    }
+}
+
+@Composable
+private fun LogoMotionRow(d: AlbumCustom) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color.White.copy(alpha = 0.08f))
+            .padding(start = 14.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("3D logo", color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f))
+        if (d.logo3d) {
+            Row(
+                Modifier
+                    .padding(end = 10.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.08f))
+                    .padding(2.dp),
+            ) {
+                listOf(false to "−X", true to "+X").forEach { (flip, label) ->
+                    Box(
+                        Modifier
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = if (d.logoFlip == flip) 0.24f else 0f))
+                            .clickable { AlbumCustomizer.draft = AlbumCustomizer.draft.copy(logoFlip = flip) }
+                            .padding(horizontal = 12.dp, vertical = 5.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(label, color = Color.White, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+        val toggle: (Boolean) -> Unit = { AlbumCustomizer.draft = AlbumCustomizer.draft.copy(logo3d = it) }
+        if (glassOn()) {
+            IosSwitch(checked = d.logo3d, onCheckedChange = toggle)
+        } else {
+            Switch(checked = d.logo3d, onCheckedChange = toggle)
         }
     }
 }

@@ -278,7 +278,7 @@ internal object ParallaxStore {
 
 /** Device tilt in -1..1, slowly re-centred on however the phone is being held. */
 @Composable
-private fun rememberTilt(enabled: Boolean): State<Pair<Float, Float>> {
+internal fun rememberTilt(enabled: Boolean): State<Pair<Float, Float>> {
     val context = LocalContext.current
     val tilt = remember { mutableStateOf(0f to 0f) }
     val active = enabled && rememberIsForeground()
