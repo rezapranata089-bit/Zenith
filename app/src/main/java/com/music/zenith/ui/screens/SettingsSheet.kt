@@ -1865,22 +1865,7 @@ fun SettingsScreen(
                     onClick = { exportPicker.launch(Backup.suggestedName()) },
                 )
             }
-            val copySettingsTitle = stringResource(R.string.copy_settings)
-            row(copySettingsTitle, "backup", "copy") {
-                SettingsRow(
-                    icon = SfIcons.FileUpload,
-                    title = copySettingsTitle,
-                    subtitle = stringResource(R.string.copy_settings_subtitle),
-                    onClick = {
-                        val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
-                            as android.content.ClipboardManager
-                        clipboard.setPrimaryClip(
-                            android.content.ClipData.newPlainText("Zenith settings", Backup.settingsSnapshot()),
-                        )
-                        Toast.makeText(context, context.getString(R.string.settings_copied), Toast.LENGTH_SHORT).show()
-                    },
-                )
-            }
+
             val importDataTitle = stringResource(R.string.import_data)
             row(importDataTitle, "backup", "restore") {
                 SettingsRow(

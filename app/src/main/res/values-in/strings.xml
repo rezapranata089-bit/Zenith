@@ -147,9 +147,7 @@
     <string name="work_out_genres">Hitung genre</string>
     <string name="export_data">Ekspor data</string>
     <string name="export_data_subtitle">Pengaturan dan riwayat mendengarkan, sebagai satu file JSON</string>
-    <string name="copy_settings">Salin setelan</string>
-    <string name="copy_settings_subtitle">Hanya setelan aplikasi, tanpa akun dan riwayat</string>
-    <string name="settings_copied">Setelan disalin</string>
+
     <string name="import_data">Impor data</string>
     <string name="import_data_subtitle">Mengganti pengaturan dan riwayat di perangkat ini</string>
     <string name="import_backup_title">Impor cadangan?</string>
