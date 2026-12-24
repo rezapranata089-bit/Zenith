@@ -34,7 +34,7 @@
   .feed::-webkit-scrollbar { display: none; }
   .slide { height: 100%; scroll-snap-align: start; scroll-snap-stop: always; position: relative; display: grid; place-items: center; background: #000; }
   .slide::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 34%; background: linear-gradient(to top, rgba(0,0,0,0.7), transparent); pointer-events: none; }
-  .slide video { width: min(calc(100% - 24px), calc(100dvh - 200px)); aspect-ratio: 1 / 1; object-fit: cover; background: #111; border-radius: 18px; }
+  .slide video { width: min(calc(100% - 24px), calc((100dvh - 200px) * 0.75)); aspect-ratio: 3 / 4; object-fit: contain; background: #111; border-radius: 18px; }
   .meta { position: absolute; z-index: 2; left: 18px; right: 84px; bottom: 24px; display: grid; gap: 2px; text-shadow: 0 1px 8px rgba(0,0,0,0.8); }
   .meta b { font-size: 17px; font-weight: 600; }
   .meta span { color: #d4d4de; font-size: 14px; }
@@ -64,7 +64,7 @@
   .navBtn { width: 38px; height: 38px; padding: 0; display: grid; place-items: center; border-radius: 50%; color: var(--text); background: rgba(60,60,67,0.55); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); }
   .upTitle { margin: 0 0 18px 2px; font-size: 28px; font-weight: 700; letter-spacing: -0.4px; }
   .upBody { width: 100%; max-width: 560px; margin: 0 auto; padding: calc(60px + env(safe-area-inset-top, 0px)) 16px calc(110px + env(safe-area-inset-bottom, 0px)); }
-  .drop { position: relative; display: grid; place-items: center; width: min(70%, 260px); aspect-ratio: 1 / 1; margin: 0 auto 12px; border: 1.5px dashed rgba(255,255,255,0.22); border-radius: 18px; background: var(--card); overflow: hidden; cursor: pointer; }
+  .drop { position: relative; display: grid; place-items: center; width: min(62%, 240px); aspect-ratio: 3 / 4; margin: 0 auto 12px; border: 1.5px dashed rgba(255,255,255,0.22); border-radius: 18px; background: var(--card); overflow: hidden; cursor: pointer; }
   .drop:has(video:not([hidden])) { border: 0; }
   .drop video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; }
   .dropHint { display: grid; justify-items: center; gap: 4px; padding: 16px; text-align: center; }
@@ -630,12 +630,12 @@
   <div class="popCard" role="dialog" aria-modal="true" aria-labelledby="rulesTitle">
     <h3 id="rulesTitle">Video requirements</h3>
     <div class="popRow"><span>Format</span><b>MP4</b></div>
-    <div class="popRow"><span>Shape</span><b>Square (1:1), width equals height</b></div>
-    <div class="popRow"><span>Resolution</span><b>720 to 1280 px, e.g. 720, 1024, 1080, 1280</b></div>
+    <div class="popRow"><span>Shape</span><b>Portrait (3:4)</b></div>
+    <div class="popRow"><span>Resolution</span><b>720×960 to 1080×1440, e.g. 900×1200</b></div>
     <div class="popRow"><span>Duration</span><b>3 to 8 seconds</b></div>
     <div class="popRow"><span>Audio</span><b>No audio</b></div>
     <div class="popRow"><span>File size</span><b>Max 1 MB</b></div>
-    <p class="popNote">Non-square videos (like 9:16) are rejected because they would be cropped in the app.</p>
+    <p class="popNote">Other shapes (square or 9:16) are rejected. 3:4 fills the phone player like Apple Music.</p>
     <button id="rulesClose" class="primary" type="button">Got it</button>
   </div>
 </div>
@@ -703,7 +703,7 @@
 </div>
 
 <script type="module">
-const RULES = { minSide: 720, maxSide: 1280, minSec: 3, maxSec: 8, maxBytes: 1024 * 1024 };
+const RULES = { minWidth: 720, maxWidth: 1080, minSec: 3, maxSec: 8, maxBytes: 1024 * 1024 };
 
 const $ = (id) => document.getElementById(id);
 
@@ -2917,8 +2917,8 @@ function makeThumb(file) {
     video.onseeked = () => {
       const canvas = document.createElement("canvas");
       canvas.width = 240;
-      canvas.height = 240;
-      canvas.getContext("2d").drawImage(video, 0, 0, 240, 240);
+      canvas.height = 320;
+      canvas.getContext("2d").drawImage(video, 0, 0, 240, 320);
       canvas.toBlob(done, "image/jpeg", 0.7);
     };
     video.onerror = () => done(null);
@@ -2982,7 +2982,7 @@ $("file").onchange = async () => {
   }
   const checks = [
     ["Format MP4", file.type === "video/mp4"],
-    ["Size " + meta.width + "x" + meta.height + " (must be square, 720 to 1280 px)", meta.width === meta.height && meta.width >= RULES.minSide && meta.width <= RULES.maxSide],
+    ["Size " + meta.width + "x" + meta.height + " (must be 3:4, width 720 to 1080 px)", meta.width * 4 === meta.height * 3 && meta.width >= RULES.minWidth && meta.width <= RULES.maxWidth],
     ["Duration " + meta.duration + " seconds (3 to 8)", meta.duration >= RULES.minSec && meta.duration <= RULES.maxSec],
     ["File " + sizeText(meta.size) + " (max 1 MB)", meta.size <= RULES.maxBytes]
   ];
