@@ -847,7 +847,7 @@ internal fun CircleGlyph(
     popOnActive: Boolean = false,
 ) {
     val haptics = rememberHaptics()
-    val ringColor = LocalPlayerTint.current
+    val ringColor = Color.White
     val pop = remember { Animatable(1f) }
     val tilt = remember { Animatable(0f) }
     val burst = remember { Animatable(0f) }
@@ -911,7 +911,7 @@ internal fun CircleGlyph(
             Icon(
                 imageVector = glyph,
                 contentDescription = contentDescription,
-                tint = LocalPlayerTint.current,
+                tint = Color.White,
                 modifier = Modifier
                     .size(26.dp)
                     .graphicsLayer {

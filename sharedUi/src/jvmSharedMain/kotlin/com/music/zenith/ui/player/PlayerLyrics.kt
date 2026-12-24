@@ -1657,10 +1657,10 @@ internal fun TranslationToggleButton(
     hazeState: HazeState? = null,
 ) {
     val active = showingTranslation || state is LyricsTranslationUiState.Loading
-    val tint = when {
-        !enabled || state is LyricsTranslationUiState.SameLanguage -> LocalPlayerTint.current.copy(alpha = 0.42f)
-        active -> LocalPlayerTint.current
-        else -> LocalPlayerTint.current.copy(alpha = 0.78f)
+    val tint = if (!enabled || state is LyricsTranslationUiState.SameLanguage) {
+        Color.White.copy(alpha = 0.42f)
+    } else {
+        Color.White
     }
     val glassInteraction = remember { MutableInteractionSource() }
     Box(
@@ -1725,11 +1725,11 @@ internal fun RomanizationToggleButton(
     val loading = state is LyricsTranslationUiState.Loading
     val romanizeActive = showingRomanization || loading
     val globeActive = expanded || romanizeActive || (popoverMode && menu?.open == true)
-    val globeTint = if (globeActive) LocalPlayerTint.current else LocalPlayerTint.current.copy(alpha = 0.78f)
-    val romanizeTint = when {
-        !enabled || state is LyricsTranslationUiState.SameLanguage -> LocalPlayerTint.current.copy(alpha = 0.42f)
-        romanizeActive -> LocalPlayerTint.current
-        else -> LocalPlayerTint.current.copy(alpha = 0.78f)
+    val globeTint = Color.White
+    val romanizeTint = if (!enabled || state is LyricsTranslationUiState.SameLanguage) {
+        Color.White.copy(alpha = 0.42f)
+    } else {
+        Color.White
     }
     val globeInteraction = remember { MutableInteractionSource() }
     val romanizeInteraction = remember { MutableInteractionSource() }
@@ -1820,7 +1820,7 @@ internal fun RomanizationToggleButton(
                     Icon(
                         imageVector = Icons.Rounded.SwapHoriz,
                         contentDescription = stringResource(Res.string.lyrics_provider_current),
-                        tint = LocalPlayerTint.current.copy(alpha = 0.78f),
+                        tint = Color.White,
                         modifier = Modifier.size(19.dp),
                     )
                 }
