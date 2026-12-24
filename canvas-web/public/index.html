@@ -3010,17 +3010,43 @@ async function compressVideo(file, meta, bitrate, width, onProgress) {
     });
     encoder.configure(config);
     const duration = video.duration || meta.duration;
-    const frames = Math.floor(duration * fps);
-    for (let i = 0; i < frames; i++) {
-      await next("seeked", () => { video.currentTime = Math.min((i + 0.5) / fps, duration - 0.001); });
-      if (failed) throw failed;
-      ctx.drawImage(video, 0, 0, width, height);
-      const frame = new VideoFrame(canvas, { timestamp: Math.round((i * 1e6) / fps), duration: Math.round(1e6 / fps) });
-      encoder.encode(frame, { keyFrame: i % (fps * 2) === 0 });
-      frame.close();
-      onProgress((i + 1) / frames);
-      while (encoder.encodeQueueSize > 8 && !failed) await new Promise((r) => setTimeout(r, 10));
-    }
+    // Frames are taken while the clip plays: far quicker than seeking to each one.
+    await new Promise((resolve, reject) => {
+      let due = 0;
+      let count = 0;
+      let settled = false;
+      const stop = (error) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        video.pause();
+        if (error) reject(error);
+        else resolve();
+      };
+      const timer = setTimeout(() => stop(new Error("playback timeout")), duration * 1000 + 10000);
+      const schedule = () => {
+        if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(onFrame);
+        else requestAnimationFrame(() => onFrame());
+      };
+      const onFrame = (now, info) => {
+        if (settled) return;
+        if (failed) { stop(failed); return; }
+        const time = info ? info.mediaTime : video.currentTime;
+        if (time >= due && encoder.encodeQueueSize <= 30) {
+          ctx.drawImage(video, 0, 0, width, height);
+          const frame = new VideoFrame(canvas, { timestamp: Math.round(time * 1e6), duration: Math.round(1e6 / fps) });
+          encoder.encode(frame, { keyFrame: count % (fps * 2) === 0 });
+          frame.close();
+          count++;
+          due = (Math.floor(time * fps) + 1) / fps;
+          onProgress(Math.min(time / duration, 1));
+        }
+        schedule();
+      };
+      video.onended = () => stop();
+      schedule();
+      video.play().catch(stop);
+    });
     await encoder.flush();
     muxer.finalize();
     return new Blob([muxer.target.buffer], { type: "video/mp4" });
@@ -3074,7 +3100,7 @@ $("file").onchange = async () => {
     let best = null;
     $("prog").hidden = false;
     $("prog").scrollIntoView({ block: "nearest" });
-    for (let attempt = 1; attempt <= 4; attempt++) {
+    for (let attempt = 1; attempt <= 3; attempt++) {
       // Only drop the resolution when nothing has fitted after two tries.
       const width = !best && attempt >= 3 ? 720 : meta.width;
       const progress = (ratio) => {
@@ -3092,7 +3118,7 @@ $("file").onchange = async () => {
           best = small;
           dims = { ...meta, width, height: (width * 4) / 3 };
         }
-        if (small.size >= RULES.targetBytes * 0.88) break;
+        if (small.size >= 750 * 1024) break;
       }
       bitrate = Math.round(bitrate * (goal / small.size));
     }
