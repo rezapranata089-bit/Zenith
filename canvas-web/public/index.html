@@ -432,7 +432,7 @@
         <div id="dropHint" class="dropHint">
           <div class="plusBig">+</div>
           <b>Choose Video</b>
-          <span>Tap to choose from your gallery</span>
+          <span>3:4 video: 720×960, 900×1200 or 1080×1440</span>
         </div>
         <span class="swap">Change video</span>
       </label>
@@ -631,7 +631,7 @@
     <h3 id="rulesTitle">Video requirements</h3>
     <div class="popRow"><span>Format</span><b>MP4</b></div>
     <div class="popRow"><span>Shape</span><b>Portrait (3:4)</b></div>
-    <div class="popRow"><span>Resolution</span><b>720×960 to 1080×1440, e.g. 900×1200</b></div>
+    <div class="popRow"><span>Resolution</span><b>720×960, 900×1200 or 1080×1440 (other exact 3:4 sizes in this range also work)</b></div>
     <div class="popRow"><span>Duration</span><b>3 to 8 seconds</b></div>
     <div class="popRow"><span>Audio</span><b>No audio</b></div>
     <div class="popRow"><span>File size</span><b>Max 3 MB, compressed automatically</b></div>
@@ -3044,7 +3044,7 @@ $("file").onchange = async () => {
   }
   const checks = [
     ["Format MP4", file.type === "video/mp4"],
-    ["Size " + meta.width + "x" + meta.height + " (must be 3:4, width 720 to 1080 px)", meta.width * 4 === meta.height * 3 && meta.width >= RULES.minWidth && meta.width <= RULES.maxWidth],
+    ["Size " + meta.width + "x" + meta.height + " (accepted 3:4: 720×960, 900×1200, 1080×1440)", meta.width * 4 === meta.height * 3 && meta.width >= RULES.minWidth && meta.width <= RULES.maxWidth],
     ["Duration " + meta.duration + " seconds (3 to 8)", meta.duration >= RULES.minSec && meta.duration <= RULES.maxSec],
     ["File " + sizeText(meta.size) + " (max 3 MB)", meta.size <= RULES.maxBytes]
   ];
