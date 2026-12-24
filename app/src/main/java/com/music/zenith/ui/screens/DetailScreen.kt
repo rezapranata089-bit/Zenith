@@ -2241,44 +2241,9 @@ private fun gifVisibleRows(bitmap: androidx.compose.ui.graphics.ImageBitmap): Pa
     return if (bottom - top < 0.15f) null else top to bottom
 }
 
-/** Title logo colours already read, so a revisited album starts tinted. */
-private val LogoColors = androidx.compose.runtime.mutableStateMapOf<String, Color>()
-
-/** The manual accent set on the web when present, else the colour read from the logo. */
+/** Only a colour picked by hand (on the web) tints the page; nothing is read from the logo. */
 private fun logoInkOf(logo: AlbumLogo): Color? =
-    logo.accent?.let { Color(it) } ?: LogoColors[logo.imageUrl]
-
-/**
- * The dominant ink of a logo, favouring saturated colours over its white or
- * black trim. Null when that ink is too dark to fill a button on a dark page.
- */
-private fun logoColorOf(bitmap: androidx.compose.ui.graphics.ImageBitmap): Color? {
-    val pixels = bitmap.toPixelMap()
-    val step = (maxOf(pixels.width, pixels.height) / 160).coerceAtLeast(1)
-    val buckets = HashMap<Int, MutableList<Color>>()
-    for (y in 0 until pixels.height step step) {
-        for (x in 0 until pixels.width step step) {
-            val color = pixels[x, y]
-            if (color.alpha < 0.9f) continue
-            val key = ((color.red * 15).toInt() shl 8) or
-                ((color.green * 15).toInt() shl 4) or
-                (color.blue * 15).toInt()
-            buckets.getOrPut(key) { mutableListOf() }.add(color)
-        }
-    }
-    val best = buckets.values.maxByOrNull { colors ->
-        val first = colors.first()
-        val chroma = maxOf(first.red, first.green, first.blue) -
-            minOf(first.red, first.green, first.blue)
-        colors.size * (0.25f + chroma)
-    } ?: return null
-    val ink = Color(
-        red = best.map { it.red }.average().toFloat(),
-        green = best.map { it.green }.average().toFloat(),
-        blue = best.map { it.blue }.average().toFloat(),
-    )
-    return ink.takeIf { it.luminance() >= 0.08f }
-}
+    logo.accent?.let { Color(it) }
 
 /**
  * An album's title logo in place of its name. Vectors are tinted with the
@@ -2346,13 +2311,7 @@ private fun AlbumTitleLogo(
             onColor(Color(logo.accent))
             return@LaunchedEffect
         }
-        // A vector is drawn in the page's text colour, so it has none of its own.
-        if (isSvg) return@LaunchedEffect
-        val color = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-            logoColorOf(image.toImageBitmap())
-        }
-        if (color != null) LogoColors[logo.imageUrl] = color
-        onColor(color)
+
     }
     AsyncImage(
         model = request,
