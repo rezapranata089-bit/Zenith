@@ -1023,9 +1023,10 @@ internal fun Modifier.alertSurface(
 internal fun GlassAlertDialog(
     onDismiss: () -> Unit,
     dismissible: Boolean = true,
+    /** Diisi pemanggil yang ingin menutup dialog dengan animasi keluar. */
+    motion: MacOSPopupState = rememberMacOSPopupState(onClosed = onDismiss),
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val motion = rememberMacOSPopupState(onClosed = onDismiss)
     Dialog(
         onDismissRequest = { if (dismissible) motion.requestClose() },
         properties = DialogProperties(

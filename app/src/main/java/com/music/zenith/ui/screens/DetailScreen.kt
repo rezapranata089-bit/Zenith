@@ -24,6 +24,13 @@ import com.music.zenith.ui.components.GLASS_JELLY_PRESS_WIDE
 import com.music.zenith.ui.components.PageChromeAccent
 import com.music.zenith.ui.theme.legibleOn
 import com.music.zenith.ui.components.PageChromeTint
+import com.music.zenith.ui.components.GlassAlertDialog
+import com.music.zenith.ui.components.AlertAction
+import com.music.zenith.ui.components.AlertRule
+import com.music.zenith.ui.components.rememberMacOSPopupState
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import com.music.zenith.ui.components.glassJelly
 import com.music.zenith.ui.components.liquidGlassRim
 import com.music.zenith.ui.components.LocalLiquidGlassEnabled
@@ -671,6 +678,17 @@ fun DetailScreen(
     }
     BackHandler(enabled = folderState?.selecting == true) { folderState?.clear() }
 
+    // Popup "Tentang artis", dibuka dari tombol i di baris aksi.
+    var showArtistInfo by remember(page.browseId) { mutableStateOf(false) }
+    if (isArtist && showArtistInfo) {
+        ArtistInfoPopup(
+            page = page,
+            palette = palette,
+            onShuffle = { onShuffle(songs) },
+            onDismiss = { showArtistInfo = false },
+        )
+    }
+
     // What marks a row as already downloaded, tinted from the sleeve like the
     // rest of the page. Null on any page that is itself a reading of this
     // device — the Downloads folder, one downloaded playlist — where every row
@@ -916,7 +934,7 @@ fun DetailScreen(
                     Column(arriveFade()) {
                     ActionRow(
                         onPlay = { onPlay(songs) },
-                        onShuffle = { onShuffle(songs) },
+                        onInfo = { showArtistInfo = true },
                         subscription = page.subscription?.takeIf { onToggleSubscription != null },
                         onToggleSubscription = onToggleSubscription,
                         bottomSpace = 22.dp,
@@ -1268,7 +1286,19 @@ fun DetailScreen(
                     }
                 }
             }
-            if (isArtist) aboutItem()
+            // Teks dan statistik artis sudah pindah ke popup; kaki halaman hanya signature.
+            if (isArtist && aboutSignature != null) {
+                item(key = "about-signature") {
+                    Box(Modifier.padding(top = 28.dp)) {
+                        AboutSignature(
+                            signature = aboutSignature,
+                            name = page.title,
+                            palette = palette,
+                            horizontalPadding = ARTIST_CONTENT_GUTTER,
+                        )
+                    }
+                }
+            }
         }
 
                 if (folder != null && folderState != null && folderState.selecting) {
@@ -2725,7 +2755,7 @@ private fun SwapArt(url: String?, modifier: Modifier = Modifier) {
 }
 
 /**
- * Shuffle • Play • Star — the artist page's action row, as Apple Music lays
+ * Info • Play • Star — the artist page's action row, as Apple Music lays
  * it out: a large Play circle with a small glass circle either side.
  *
  * The star is the page's existing subscribe toggle. Where the page offers none
@@ -2734,7 +2764,7 @@ private fun SwapArt(url: String?, modifier: Modifier = Modifier) {
 @Composable
 private fun ActionRow(
     onPlay: () -> Unit,
-    onShuffle: () -> Unit,
+    onInfo: () -> Unit,
     bottomSpace: Dp = 22.dp,
     /** The artist header's subscribe state, or null where it isn't offered. */
     subscription: SubscriptionState? = null,
@@ -2751,11 +2781,11 @@ private fun ActionRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CircleIconButton(
-            icon = ZenithIcons.Shuffle,
-            contentDescription = stringResource(R.string.shuffle),
-            onClick = onShuffle,
-            haptic = Haptic.Resume,
+            icon = ArtistInfoIcon,
+            contentDescription = stringResource(R.string.about_artist),
+            onClick = onInfo,
             size = ARTIST_SIDE_BUTTON,
+            iconScale = 0.64f,
             tint = playColor,
         )
 
@@ -2792,6 +2822,96 @@ private fun ActionRow(
         }
     }
     Spacer(Modifier.height(bottomSpace))
+}
+
+/** Huruf "i" polos berkait, seperti tombol info di halaman artis Apple Music. */
+private val ArtistInfoIcon: ImageVector by lazy {
+    ImageVector.Builder(
+        name = "ArtistInfo",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).addPath(
+        pathData = androidx.compose.ui.graphics.vector.addPathNodes(
+            "M12,3.2a2.3,2.3 0 1,1 0,4.6a2.3,2.3 0 1,1 0,-4.6Z " +
+                "M8.5,10H13.6V18.4H16V20.5H8V18.4H10.6V12H8.5Z",
+        ),
+        fill = androidx.compose.ui.graphics.SolidColor(Color.Black),
+    ).build()
+}
+
+/** Kartu kaca jelly ala macOS berisi teks "Tentang artis", statistik, dan tombol acak. */
+@Composable
+private fun ArtistInfoPopup(
+    page: DetailPage,
+    palette: ArtworkPalette,
+    onShuffle: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val motion = rememberMacOSPopupState(onClosed = onDismiss)
+    GlassAlertDialog(onDismiss = onDismiss, motion = motion) {
+        val onSurface = MaterialTheme.colorScheme.onSurface
+        val description = page.description?.takeIf { it.isNotBlank() }
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 19.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                text = page.title,
+                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp, fontWeight = FontWeight.W600),
+                color = onSurface,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                text = stringResource(R.string.about_artist),
+                modifier = Modifier.padding(top = 4.dp),
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
+                color = onSurface.copy(alpha = 0.6f),
+                textAlign = TextAlign.Center,
+            )
+        }
+        val hasStats = page.subscriberCountText != null || page.monthlyListenerCount != null
+        if (description != null || hasStats) {
+            AlertRule()
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 360.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(vertical = 12.dp),
+            ) {
+                if (description != null) {
+                    Text(
+                        text = linkedText(description, onSurface),
+                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, lineHeight = 20.sp),
+                        color = onSurface,
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                    )
+                }
+                if (hasStats) {
+                    ArtistStatsRow(
+                        subscriberCountText = page.subscriberCountText,
+                        monthlyListenerCount = page.monthlyListenerCount,
+                        palette = palette.copy(onBackground = onSurface),
+                    )
+                }
+            }
+        }
+        AlertRule()
+        AlertAction(
+            label = stringResource(R.string.shuffle),
+            emphasised = false,
+            onClick = {
+                onShuffle()
+                motion.requestClose()
+            },
+        )
+        AlertRule()
+        AlertAction(label = stringResource(R.string.done), emphasised = true, onClick = motion::requestClose)
+    }
 }
 
 /** "Zenith Music for <nama>"; nama buatan pengguna didahulukan, seperti di seluruh aplikasi. */
