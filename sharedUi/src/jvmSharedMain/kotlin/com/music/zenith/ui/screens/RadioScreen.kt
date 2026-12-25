@@ -682,6 +682,8 @@ private fun RadioCover(
     // Favicons are often tiny, so they sit inset on a white plate instead of
     // being stretched. The initial stays until the logo has really loaded.
     var loaded by remember(station.artworkUrl) { mutableStateOf(false) }
+    // SomaFM and podcast art is real cover art, so it fills the whole tile.
+    val fullBleed = station.id.startsWith("soma:") || station.id.startsWith("ep:")
     Box(
         modifier
             .fillMaxSize()
@@ -700,12 +702,16 @@ private fun RadioCover(
             AsyncImage(
                 model = station.artworkUrl,
                 contentDescription = null,
-                contentScale = ContentScale.Fit,
+                contentScale = if (fullBleed) ContentScale.Crop else ContentScale.Fit,
                 onSuccess = { loaded = true },
-                modifier = Modifier
-                    .fillMaxSize(0.58f)
-                    .clip(RadioLogoShape)
-                    .background(if (loaded) Color.White else Color.Transparent),
+                modifier = if (fullBleed) {
+                    Modifier.fillMaxSize()
+                } else {
+                    Modifier
+                        .fillMaxSize(0.58f)
+                        .clip(RadioLogoShape)
+                        .background(if (loaded) Color.White else Color.Transparent)
+                },
             )
         }
     }
