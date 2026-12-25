@@ -1624,6 +1624,14 @@ fun NowPlayingScreen(
     val scrub = rememberPlayerScrub(song.videoId, position, durationMs)
     // A live station (RadioBrowser.ID_PREFIX) has no length to seek in and no lyrics.
     val liveStream = song.videoId.startsWith("radio:") && !song.videoId.startsWith("radio:ep:")
+    val radioEpisode = song.videoId.startsWith("radio:ep:")
+    val seekBy: ((Long) -> Unit)? = if (radioEpisode) {
+        { delta: Long ->
+            if (durationMs > 0) onSeek((position.positionMs + delta).coerceIn(0L, durationMs))
+        }
+    } else {
+        null
+    }
     // Read by the scrubber itself — see [PlayerScrubber.shown].
     val shown: () -> Float = { scrub.shown(position.positionMs, durationMs) }
     // Back restarts the track rather than stepping back once it is a few
@@ -2600,7 +2608,7 @@ fun NowPlayingScreen(
             repeatMode = repeatMode,
             autoplayEnabled = autoplayEnabled,
             onToggleLyrics = toggleLyrics,
-            lyricsEnabled = !liveStream,
+            lyricsEnabled = !liveStream && !radioEpisode,
             onToggleQueue = toggleQueue,
             onToggleShuffle = onToggleShuffle,
             onCycleRepeat = onCycleRepeat,
@@ -3351,6 +3359,8 @@ fun NowPlayingScreen(
                             onPlayPause = onPlayPause,
                             onNext = skipNext,
                             compact = true,
+                            live = liveStream,
+                            onSeekBy = seekBy,
                         )
                     },
                 )
@@ -3636,6 +3646,8 @@ fun NowPlayingScreen(
                                     onPlayPause = onPlayPause,
                                     onNext = skipNext,
                                     compact = compact,
+                                    live = liveStream,
+                                    onSeekBy = seekBy,
                                 )
                             },
                             volume = if (hideVolumeBar) {
@@ -6882,7 +6894,7 @@ fun NowPlayingScreen(
                             // there's no account to record it against — except on a
                             // local file or a finished download, whose star is the
                             // device's own Liked playlist and needs no account.
-                            if (signedIn || song.localUri != null) {
+                            if ((signedIn || song.localUri != null) && !radioEpisode) {
                                 val liked = likeStatus == LikeStatus.LIKE
                                 CircleGlyph(
                                     icon = if (liked) ZenithIcons.StarFilled else ZenithIcons.Star,
@@ -7447,6 +7459,8 @@ Spacer(Modifier.width(12.dp))
                         onPrevious = skipPrevious,
                         onPlayPause = onPlayPause,
                         onNext = skipNext,
+                        live = liveStream,
+                        onSeekBy = seekBy,
                     )
 
                     // Keep the volume slot's full footprint when its contents are

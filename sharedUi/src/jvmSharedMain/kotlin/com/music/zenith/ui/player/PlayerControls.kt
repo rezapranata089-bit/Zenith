@@ -281,6 +281,10 @@ internal fun PlayerScrubber(
     live: Boolean = false,
     centerLabel: @Composable BoxScope.() -> Unit = {},
 ) {
+    if (live) {
+        LiveBar()
+        return
+    }
     val shown = shown()
     // Held as a State and read only inside the bar's draw: the blend republishes
     // every fade tick, and collecting it by value here would recompose the
@@ -578,7 +582,14 @@ internal fun TransportRow(
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
     compact: Boolean = false,
+    live: Boolean = false,
+    /** Set for a radio episode: jumps by this many milliseconds. */
+    onSeekBy: ((Long) -> Unit)? = null,
 ) {
+    if (live || onSeekBy != null) {
+        RadioTransport(isPlaying, onPlayPause, onSeekBy, compact)
+        return
+    }
     val playSize = if (compact) 58.dp else 78.dp
     val playTouch = if (compact) 76.dp else 84.dp
     val skipSize = if (compact) 44.dp else PLAYER_SKIP_ICON_SIZE
