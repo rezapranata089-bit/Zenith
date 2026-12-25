@@ -4179,6 +4179,9 @@ private fun ZenithApp(
                                 pullState = radioPull,
                                 contentPadding = listPadding,
                                 onStationClick = playStation,
+                                detailFrame = { onBack, content ->
+                                    com.music.zenith.ui.screens.RadioGlassFrame(onBack, content)
+                                },
                                 playingStationId = player.song?.videoId
                                     ?.takeIf { it.startsWith(com.music.zenith.data.radio.RadioBrowser.ID_PREFIX) }
                                     ?.removePrefix(com.music.zenith.data.radio.RadioBrowser.ID_PREFIX),
