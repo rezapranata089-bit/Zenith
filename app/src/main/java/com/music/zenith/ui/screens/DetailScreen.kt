@@ -682,19 +682,9 @@ fun DetailScreen(
     BackHandler(enabled = folderState?.selecting == true) { folderState?.clear() }
 
     // Popup "Tentang artis", dibuka dari tombol i di baris aksi.
-    var showArtistInfo by remember(page.browseId) { mutableStateOf(false) }
-    if (isArtist && showArtistInfo) {
-        ArtistInfoPopup(
-            page = page,
-            palette = palette,
-            photoUrl = page.thumbnailUrl ?: appleArt?.heroUrl,
-            signature = when {
-                signature?.framed == true -> signature?.companion
-                appleArt?.logoUrl != null -> signature
-                else -> null
-            },
-            onDismiss = { showArtistInfo = false },
-        )
+    // Popup digambar oleh [ArtistInfoOverlay]; tutup bila halaman ini ditinggalkan.
+    androidx.compose.runtime.DisposableEffect(page.browseId) {
+        onDispose { artistInfoRequest = null }
     }
 
     // What marks a row as already downloaded, tinted from the sleeve like the
@@ -942,7 +932,18 @@ fun DetailScreen(
                     Column(arriveFade()) {
                     ActionRow(
                         onPlay = { onPlay(songs) },
-                        onInfo = { showArtistInfo = true },
+                        onInfo = {
+                            artistInfoRequest = ArtistInfoRequest(
+                                page = page,
+                                palette = palette,
+                                photoUrl = page.thumbnailUrl ?: appleArt?.heroUrl,
+                                signature = when {
+                                    signature?.framed == true -> signature?.companion
+                                    appleArt?.logoUrl != null -> signature
+                                    else -> null
+                                },
+                            )
+                        },
                         subscription = page.subscription?.takeIf { onToggleSubscription != null },
                         onToggleSubscription = onToggleSubscription,
                         bottomSpace = 22.dp,
@@ -2862,9 +2863,38 @@ private fun artistStar(filled: Boolean): ImageVector =
         strokeLineJoin = androidx.compose.ui.graphics.StrokeJoin.Round,
     ).build()
 
+/** Isi popup artis yang diminta halaman, dipotret saat tombol i ditekan. */
+private data class ArtistInfoRequest(
+    val page: DetailPage,
+    val palette: ArtworkPalette,
+    val photoUrl: String?,
+    val signature: ArtistSignature?,
+)
+
+private var artistInfoRequest by mutableStateOf<ArtistInfoRequest?>(null)
+
+/** Dipasang di luar sumber haze, sejajar dengan alert lain di aplikasi. */
+@Composable
+internal fun ArtistInfoOverlay(hazeState: dev.chrisbanes.haze.HazeState) {
+    val request = artistInfoRequest ?: return
+    com.music.zenith.ui.theme.ArtistPageTheme(isArtist = true) {
+        androidx.compose.runtime.key(request.page.browseId) {
+            ArtistInfoPopup(
+                hazeState = hazeState,
+                page = request.page,
+                palette = request.palette,
+                photoUrl = request.photoUrl,
+                signature = request.signature,
+                onDismiss = { artistInfoRequest = null },
+            )
+        }
+    }
+}
+
 /** Kartu kaca jelly ala macOS: foto, genre, statistik, bio ringkas, dan signature artis. */
 @Composable
 private fun ArtistInfoPopup(
+    hazeState: dev.chrisbanes.haze.HazeState,
     page: DetailPage,
     palette: ArtworkPalette,
     photoUrl: String?,
@@ -2876,14 +2906,18 @@ private fun ArtistInfoPopup(
     LaunchedEffect(page.title) { ArtistFacts.noticed(page.title) }
     val factsRevision by ArtistFacts.revision.collectAsStateWithLifecycle()
     val genres = remember(page.title, factsRevision) { ArtistFacts.genresFor(page.title).take(3) }
-    GlassAlertDialog(onDismiss = onDismiss, motion = motion, width = 320.dp) {
+    com.music.zenith.ui.components.AlertScaffold(
+        hazeState = hazeState,
+        onDismiss = onDismiss,
+        motion = motion,
+        width = 320.dp,
+    ) {
         val onSurface = MaterialTheme.colorScheme.onSurface
         val description = page.description?.takeIf { it.isNotBlank() }
         var expanded by remember { mutableStateOf(false) }
         var clipped by remember { mutableStateOf(false) }
         val scroll = rememberScrollState()
-        // Warna aksen yang sama dengan tombol Done.
-        val accent = PageChromeAccent.active ?: MaterialTheme.colorScheme.primary
+
         Column(
             Modifier
                 .fillMaxWidth()
@@ -2903,7 +2937,8 @@ private fun ArtistInfoPopup(
                         )
                     }
                 }
-                .verticalScroll(scroll)
+                // Tanpa overscroll: isi dan latarnya tidak ikut tertarik ke bawah.
+                .verticalScroll(scroll, overscrollEffect = null)
                 .padding(vertical = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -2934,31 +2969,16 @@ private fun ArtistInfoPopup(
                         }
                         .blur(32.dp),
                 )
-                // Foto dengan cincin cahaya warna aksen.
-                Box(
+                AsyncImage(
+                    model = photoUrl.artworkAt(HEADER_ART_PX),
+                    contentDescription = page.title,
+                    contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .popupRise(0, fromScale = 0.8f)
-                        .size(128.dp)
-                        .background(
-                            Brush.radialGradient(
-                                0.65f to accent.copy(alpha = 0.55f),
-                                1f to Color.Transparent,
-                            ),
-                            CircleShape,
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    AsyncImage(
-                        model = photoUrl.artworkAt(HEADER_ART_PX),
-                        contentDescription = page.title,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(108.dp)
-                            .clip(CircleShape)
-                            .background(onSurface.copy(alpha = 0.08f))
-                            .border(2.dp, accent.copy(alpha = 0.9f), CircleShape),
-                    )
-                }
+                        .size(112.dp)
+                        .clip(CircleShape)
+                        .background(onSurface.copy(alpha = 0.08f)),
+                )
                 Spacer(Modifier.height(6.dp))
             }
             Text(

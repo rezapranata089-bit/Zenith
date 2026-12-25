@@ -396,6 +396,7 @@ import com.music.zenith.ui.replay.ReplayStories
 import com.music.zenith.ui.replay.ReplayStoryPage
 import com.music.zenith.ui.replay.rememberReplayState
 import com.music.zenith.ui.theme.ArtistPageTheme
+import com.music.zenith.ui.screens.ArtistInfoOverlay
 import com.music.zenith.ui.theme.ZenithTheme
 import com.music.zenith.ui.theme.rememberArtworkPalette
 import com.music.zenith.data.canvas.AppleArtistArtRepository
@@ -7635,6 +7636,9 @@ private fun ZenithApp(
                 onDismiss = { blockedAddonSong = null },
             )
         }
+
+        // Di jendela yang sama dengan halaman, supaya kaca popup memblur secara live.
+        ArtistInfoOverlay(hazeState = hazeState)
 
         addonLeftOutOfDownload?.let { (addon, why) ->
             // Dibuka dari player: kacanya harus melihat player, bukan halaman
