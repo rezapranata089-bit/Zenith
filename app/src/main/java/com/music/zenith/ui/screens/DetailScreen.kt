@@ -2989,46 +2989,27 @@ private fun ArtistInfoPopup(
                 modifier = Modifier.popupRise(1).padding(horizontal = 16.dp),
             )
             if (genres.isNotEmpty()) {
-                Row(
-                    modifier = Modifier.popupRise(2).padding(start = 16.dp, end = 16.dp, top = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    genres.forEach { genre ->
-                        Text(
-                            text = genre,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = onSurface.copy(alpha = 0.85f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier
-                                .weight(1f, fill = false)
-                                .clip(CircleShape)
-                                .background(onSurface.copy(alpha = 0.10f))
-                                .padding(horizontal = 10.dp, vertical = 5.dp),
-                        )
-                    }
-                }
+                Text(
+                    text = genres.joinToString(" · "),
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
+                    color = onSurface.copy(alpha = 0.6f),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.popupRise(2).padding(start = 16.dp, end = 16.dp, top = 4.dp),
+                )
             }
             val listeners = page.monthlyListenerCount
             val subscribers = page.subscriberCountText
             if (listeners != null || subscribers != null) {
-                Row(
-                    modifier = Modifier.popupRise(3).fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
+                // Baris daftar ala Apple Music: label di kiri, angka di kanan.
+                Column(Modifier.popupRise(3).fillMaxWidth().padding(start = 16.dp, top = 16.dp)) {
+                    AlertRule()
                     listeners?.let {
-                        ArtistStatCard(
-                            value = it.substringBefore(' '),
-                            label = stringResource(R.string.artist_stat_listeners),
-                            modifier = Modifier.weight(1f),
-                        )
+                        ArtistStatLine(stringResource(R.string.artist_stat_listeners), it.substringBefore(' '))
+                        AlertRule()
                     }
                     subscribers?.let {
-                        ArtistStatCard(
-                            value = it.substringBefore(' '),
-                            label = stringResource(R.string.artist_stat_subscribers),
-                            modifier = Modifier.weight(1f),
-                        )
+                        ArtistStatLine(stringResource(R.string.artist_stat_subscribers), it.substringBefore(' '))
+                        AlertRule()
                     }
                 }
             }
@@ -3115,40 +3096,25 @@ private fun countUp(value: String): String {
     return "%.${decimals.length}f".format(java.util.Locale.US, number.toFloat() * progress.value) + suffix
 }
 
-/** Satu angka statistik: besar di atas, labelnya kecil di bawah. */
+/** Satu baris statistik: label di kiri, angka tebal di kanan. */
 @Composable
-private fun ArtistStatCard(value: String, label: String, modifier: Modifier = Modifier) {
+private fun ArtistStatLine(label: String, value: String) {
     val onSurface = MaterialTheme.colorScheme.onSurface
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            // Kilau kaca: terang di atas, meredup ke bawah.
-            .background(
-                Brush.verticalGradient(
-                    listOf(onSurface.copy(alpha = 0.14f), onSurface.copy(alpha = 0.05f)),
-                ),
-            )
-            .border(
-                width = 0.8.dp,
-                brush = Brush.verticalGradient(
-                    listOf(onSurface.copy(alpha = 0.40f), onSurface.copy(alpha = 0.06f)),
-                ),
-                shape = RoundedCornerShape(16.dp),
-            )
-            .padding(horizontal = 8.dp, vertical = 12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = 11.dp, bottom = 11.dp, end = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp),
+            color = onSurface,
+            modifier = Modifier.weight(1f),
+        )
         Text(
             text = countUp(value),
             style = MaterialTheme.typography.bodyLarge.copy(fontSize = 22.sp, fontWeight = FontWeight.Bold),
             color = onSurface,
             maxLines = 1,
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = onSurface.copy(alpha = 0.6f),
-            textAlign = TextAlign.Center,
         )
     }
 }
