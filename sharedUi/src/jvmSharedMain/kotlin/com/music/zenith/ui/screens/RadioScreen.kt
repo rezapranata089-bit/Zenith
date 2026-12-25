@@ -459,7 +459,7 @@ private fun RadioShowAll(
             }
             items(shelf.more, key = { it.id }) { station ->
                 val active = station.id == playingStationId
-                Box(Modifier.padding(horizontal = PAGE_GUTTER, vertical = 5.dp)) {
+                Box(Modifier.padding(horizontal = PAGE_GUTTER, vertical = 3.dp)) {
                     if (shelf.kind == RadioShelfKind.EPISODES) {
                         RadioEpisodeRow(
                             episode = station,
@@ -491,35 +491,41 @@ private fun RadioListRow(
     onClick: () -> Unit,
 ) {
     val tone = remember(station.name) { radioTone(station.name) }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RadioTileShape)
-            .instantPressClickable(shape = RadioTileShape, onClick = onClick),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(60.dp).clip(RoundedCornerShape(10.dp))) {
-            RadioCover(station, tone, initialSize = 24)
+    Column {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RadioTileShape)
+                .instantPressClickable(shape = RadioTileShape, onClick = onClick),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(60.dp).clip(RoundedCornerShape(10.dp))) {
+                RadioCover(station, tone, initialSize = 24, plate = true)
+            }
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                Text(
+                    text = station.name,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = stationSubtitle(station),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (active) {
+                PlayDisc(playing = playing, size = 30.dp, tint = tone)
+            }
         }
-        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Text(
-                text = station.name,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = stationSubtitle(station),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        if (active) {
-            PlayDisc(playing = playing, size = 30.dp, tint = tone)
-        }
+        HorizontalDivider(
+            modifier = Modifier.padding(start = 72.dp, top = 6.dp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.25f),
+        )
     }
 }
 
@@ -711,6 +717,8 @@ private fun RadioCover(
     tone: Color,
     modifier: Modifier = Modifier,
     initialSize: Int = 44,
+    /** A plain light plate behind the logo, instead of the colour gradient. */
+    plate: Boolean = false,
 ) {
     // Favicons are often tiny, so they sit inset on a white plate instead of
     // being stretched. The initial stays until the logo has really loaded.
@@ -720,7 +728,13 @@ private fun RadioCover(
     Box(
         modifier
             .fillMaxSize()
-            .background(Brush.linearGradient(listOf(tone, lerp(tone, Color.Black, 0.55f)))),
+            .background(
+                if (plate) {
+                    Brush.linearGradient(listOf(Color(0xFFF5F5F7), Color(0xFFF5F5F7)))
+                } else {
+                    Brush.linearGradient(listOf(tone, lerp(tone, Color.Black, 0.55f)))
+                },
+            ),
         contentAlignment = Alignment.Center,
     ) {
         if (!loaded) {
@@ -728,7 +742,7 @@ private fun RadioCover(
                 text = station.name.take(1).uppercase(),
                 fontSize = initialSize.sp,
                 fontWeight = FontWeight.Black,
-                color = Color.White.copy(alpha = 0.92f),
+                color = if (plate) tone else Color.White.copy(alpha = 0.92f),
             )
         }
         if (station.artworkUrl != null) {
@@ -741,7 +755,7 @@ private fun RadioCover(
                     Modifier.fillMaxSize()
                 } else {
                     Modifier
-                        .fillMaxSize(0.58f)
+                        .fillMaxSize(if (plate) 0.76f else 0.58f)
                         .clip(RadioLogoShape)
                         .background(if (loaded) Color.White else Color.Transparent)
                 },
