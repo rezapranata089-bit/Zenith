@@ -5,6 +5,10 @@ const FS = "https://firestore.googleapis.com/v1/projects/" + PROJECT_ID + "/data
 const DOC_URL = FS + "/config/maintenance";
 const CACHE_MS = 5000;
 const STATE_CACHE_MS = 3000;
+// Jadwal tutup malam: bucket publik hanya dari PUBLIC_FROM_HOUR sampai PRIVATE_FROM_MINUTE.
+const UTC_OFFSET_HOURS = 8;
+const PRIVATE_FROM_MINUTE = 23 * 60;
+const PUBLIC_FROM_HOUR = 5;
 const TEST_URL = FS + "/config/testuser_";
 const testCache = new Map();
 const tokenCache = { value: "", exp: 0 };
@@ -130,6 +134,12 @@ async function setCanvasPublic(isPublic) {
   return results.every(Boolean);
 }
 
+function isScheduledPublic() {
+  const now = new Date();
+  const minute = (now.getUTCHours() * 60 + now.getUTCMinutes() + UTC_OFFSET_HOURS * 60) % 1440;
+  return minute >= PUBLIC_FROM_HOUR * 60 && minute < PRIVATE_FROM_MINUTE;
+}
+
 async function setMaintenance(on, message, by) {
   const token = await googleToken();
   const previous = await getMaintenance(true);
@@ -154,10 +164,13 @@ async function setMaintenance(on, message, by) {
   if (!res.ok) throw new Error("firestore patch " + res.status);
   const value = { on: !!on, message: cleanMessage, by: cleanBy };
   stateCache = { value, exp: Date.now() + STATE_CACHE_MS };
+  // Maintenance menutup bucket; saat dibuka lagi tetap mengikuti jadwal malam.
+  const bucketOk = await setCanvasPublic(!value.on && isScheduledPublic());
+  closedCache = { value: false, exp: 0 };
   if (previous.on !== value.on || (value.on && previous.message !== value.message)) {
     await notifyDiscord(value);
   }
-  return value;
+  return { ...value, bucketOk };
 }
 
 function readSession(req) {
@@ -348,4 +361,4 @@ async function isMaintenance(req) {
   return true;
 }
 
-module.exports = { googleToken, getMaintenance, setMaintenance, isMaintenance, readSession, isAdminUid, isTestUser, setTestUser, setCanvasPublic, notifyDiscord, isOwnerUid, isBucketClosed, signUrl, signForOwner, makeAppToken, readAppToken };
+module.exports = { googleToken, getMaintenance, setMaintenance, isMaintenance, readSession, isAdminUid, isTestUser, setTestUser, setCanvasPublic, notifyDiscord, isOwnerUid, isBucketClosed, signUrl, signForOwner, makeAppToken, readAppToken, isScheduledPublic, UTC_OFFSET_HOURS, PUBLIC_FROM_HOUR };

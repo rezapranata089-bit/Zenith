@@ -374,7 +374,8 @@ function maintenancePanel(state) {
   const text = (state.on
     ? "\uD83D\uDEE0 Zenith Canvas server: STOPPED\nVisitors only see the maintenance page. Admins can still use the website."
     : "\uD83D\uDEE0 Zenith Canvas server: RUNNING\nVisitors can use the website normally.") +
-    (state.by ? "\n\nLast change: " + state.by : "");
+    (state.by ? "\n\nLast change: " + state.by : "") +
+    (state.bucketOk === false ? "\n\n\u26A0\uFE0F Storage bucket visibility failed to update." : "");
   const button = state.on
     ? { text: "\u2705 Start server", callback_data: "mt:off" }
     : { text: "\u26D4 Stop server", callback_data: "mt:on" };
@@ -570,8 +571,9 @@ async function handleMenu(cb) {
   try {
     if (action === "srv") {
       const now = await getMaintenance(true);
-      await setMaintenance(!now.on, "", displayName(cb.from));
-      note = now.on ? "Server started." : "Server stopped.";
+      const result = await setMaintenance(!now.on, "", displayName(cb.from));
+      note = (now.on ? "Server started." : "Server stopped.") +
+        (result.bucketOk ? "" : " Bucket update failed.");
     } else if (action === "push") {
       const now = await getPushNotify();
       await setPushNotify(!now);
@@ -606,7 +608,7 @@ async function handleMaintenance(cb) {
   }
   const on = m[1] === "on";
   const state = await setMaintenance(on, "", displayName(cb.from));
-  await answer(on ? "Server stopped." : "Server started.");
+  await answer((on ? "Server stopped." : "Server started.") + (state.bucketOk ? "" : " Bucket update failed."));
   await tg("editMessageText", Object.assign({ chat_id: msg.chat.id, message_id: msg.message_id }, maintenancePanel(state)));
 }
 
