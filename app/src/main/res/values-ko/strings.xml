@@ -750,6 +750,8 @@
     <string name="recent_single">최신 싱글</string>
     <string name="recent_ep">최신 EP</string>
     <string name="about_album">앨범 정보</string>
+    <string name="artist_stat_listeners">월간 청취자</string>
+    <string name="artist_stat_subscribers">구독자</string>
     <string name="nothing_matches">“%1$s”에 해당하는 항목이 없어요</string>
     <string name="close_search">검색 닫기</string>
     <string name="less">간략히</string>

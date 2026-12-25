@@ -454,6 +454,8 @@
     <string name="who_can_see_it">Siapa yang dapat melihatnya</string>
     <string name="about_artist">Tentang artis</string>
     <string name="about_album">Tentang album</string>
+    <string name="artist_stat_listeners">Pendengar bulanan</string>
+    <string name="artist_stat_subscribers">Subscriber</string>
     <string name="nothing_matches">Tidak ada yang cocok dengan “%1$s”</string>
     <string name="close_search">Tutup pencarian</string>
     <string name="less">Lebih sedikit</string>

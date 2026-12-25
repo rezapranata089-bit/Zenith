@@ -868,6 +868,8 @@
     <string name="recent_single">Recent Single</string>
     <string name="recent_ep">Recent EP</string>
     <string name="about_album">About the album</string>
+    <string name="artist_stat_listeners">Monthly listeners</string>
+    <string name="artist_stat_subscribers">Subscribers</string>
     <string name="nothing_matches">Nothing here matches “%1$s”</string>
     <string name="close_search">Close search</string>
     <string name="less">Less</string>

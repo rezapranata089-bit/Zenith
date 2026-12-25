@@ -28,6 +28,7 @@ import com.music.zenith.ui.components.GlassAlertDialog
 import com.music.zenith.ui.components.AlertAction
 import com.music.zenith.ui.components.AlertRule
 import com.music.zenith.ui.components.rememberMacOSPopupState
+import com.music.zenith.data.stats.ArtistFacts
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -684,6 +685,12 @@ fun DetailScreen(
         ArtistInfoPopup(
             page = page,
             palette = palette,
+            photoUrl = page.thumbnailUrl ?: appleArt?.heroUrl,
+            signature = when {
+                signature?.framed == true -> signature?.companion
+                appleArt?.logoUrl != null -> signature
+                else -> null
+            },
             onDismiss = { showArtistInfo = false },
         )
     }
@@ -1282,19 +1289,6 @@ fun DetailScreen(
                                 modifier = Modifier.width(if (item.isVideo) VIDEO_CARD_WIDTH else SHELF_CARD_WIDTH),
                             )
                         }
-                    }
-                }
-            }
-            // Teks dan statistik artis sudah pindah ke popup; kaki halaman hanya signature.
-            if (isArtist && aboutSignature != null) {
-                item(key = "about-signature") {
-                    Box(Modifier.padding(top = 28.dp)) {
-                        AboutSignature(
-                            signature = aboutSignature,
-                            name = page.title,
-                            palette = palette,
-                            horizontalPadding = ARTIST_CONTENT_GUTTER,
-                        )
                     }
                 }
             }
@@ -2866,66 +2860,182 @@ private fun artistStar(filled: Boolean): ImageVector =
         strokeLineJoin = androidx.compose.ui.graphics.StrokeJoin.Round,
     ).build()
 
-/** Kartu kaca jelly ala macOS berisi teks "Tentang artis" dan statistik. */
+/** Kartu kaca jelly ala macOS: foto, genre, statistik, bio ringkas, dan signature artis. */
 @Composable
 private fun ArtistInfoPopup(
     page: DetailPage,
     palette: ArtworkPalette,
+    photoUrl: String?,
+    signature: ArtistSignature?,
     onDismiss: () -> Unit,
 ) {
     val motion = rememberMacOSPopupState(onClosed = onDismiss)
+    // Genre dicari di belakang layar; revision naik saat jawabannya datang.
+    LaunchedEffect(page.title) { ArtistFacts.noticed(page.title) }
+    val factsRevision by ArtistFacts.revision.collectAsStateWithLifecycle()
+    val genres = remember(page.title, factsRevision) { ArtistFacts.genresFor(page.title).take(3) }
     GlassAlertDialog(onDismiss = onDismiss, motion = motion, width = 320.dp) {
         val onSurface = MaterialTheme.colorScheme.onSurface
         val description = page.description?.takeIf { it.isNotBlank() }
+        var expanded by remember { mutableStateOf(false) }
+        var clipped by remember { mutableStateOf(false) }
+        val scroll = rememberScrollState()
         Column(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 19.dp),
+                .heightIn(max = 480.dp)
+                // Tepi bawah memudar selama masih ada isi di bawahnya.
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    if (scroll.canScrollForward) {
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                listOf(Color.Black, Color.Transparent),
+                                startY = size.height - 40.dp.toPx(),
+                                endY = size.height,
+                            ),
+                            blendMode = BlendMode.DstIn,
+                        )
+                    }
+                }
+                .verticalScroll(scroll)
+                .padding(vertical = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            if (photoUrl != null) {
+                AsyncImage(
+                    model = photoUrl.artworkAt(HEADER_ART_PX),
+                    contentDescription = page.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(112.dp)
+                        .clip(CircleShape)
+                        .background(onSurface.copy(alpha = 0.08f))
+                        .border(1.dp, onSurface.copy(alpha = 0.18f), CircleShape),
+                )
+                Spacer(Modifier.height(12.dp))
+            }
             Text(
                 text = page.title,
-                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp, fontWeight = FontWeight.W600),
+                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 22.sp, fontWeight = FontWeight.Bold),
                 color = onSurface,
                 textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 16.dp),
             )
-            Text(
-                text = stringResource(R.string.about_artist),
-                modifier = Modifier.padding(top = 4.dp),
-                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
-                color = onSurface.copy(alpha = 0.6f),
-                textAlign = TextAlign.Center,
-            )
-        }
-        val hasStats = page.subscriberCountText != null || page.monthlyListenerCount != null
-        if (description != null || hasStats) {
-            AlertRule()
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 360.dp)
-                    .verticalScroll(rememberScrollState())
-                    .padding(vertical = 12.dp),
-            ) {
-                if (description != null) {
+            if (genres.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    genres.forEach { genre ->
+                        Text(
+                            text = genre,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = onSurface.copy(alpha = 0.85f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .weight(1f, fill = false)
+                                .clip(CircleShape)
+                                .background(onSurface.copy(alpha = 0.10f))
+                                .padding(horizontal = 10.dp, vertical = 5.dp),
+                        )
+                    }
+                }
+            }
+            val listeners = page.monthlyListenerCount
+            val subscribers = page.subscriberCountText
+            if (listeners != null || subscribers != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    listeners?.let {
+                        ArtistStatCard(
+                            value = it.substringBefore(' '),
+                            label = stringResource(R.string.artist_stat_listeners),
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    subscribers?.let {
+                        ArtistStatCard(
+                            value = it.substringBefore(' '),
+                            label = stringResource(R.string.artist_stat_subscribers),
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+            if (description != null) {
+                Text(
+                    text = stringResource(R.string.about_artist),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = onSurface,
+                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 6.dp),
+                )
+                Text(
+                    text = linkedText(description, onSurface),
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp),
+                    color = onSurface.copy(alpha = 0.78f),
+                    maxLines = if (expanded) Int.MAX_VALUE else 5,
+                    overflow = TextOverflow.Ellipsis,
+                    onTextLayout = { result -> if (!expanded) clipped = result.hasVisualOverflow },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .animateContentSize()
+                        .padding(horizontal = 16.dp),
+                )
+                if (clipped || expanded) {
                     Text(
-                        text = linkedText(description, onSurface),
-                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, lineHeight = 20.sp),
+                        text = stringResource(if (expanded) R.string.less else R.string.more),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
                         color = onSurface,
-                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { expanded = !expanded }
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
                     )
                 }
-                if (hasStats) {
-                    ArtistStatsRow(
-                        subscriberCountText = page.subscriberCountText,
-                        monthlyListenerCount = page.monthlyListenerCount,
-                        palette = palette.copy(onBackground = onSurface),
-                    )
-                }
+            }
+            signature?.let {
+                AboutSignature(
+                    signature = it,
+                    name = page.title,
+                    palette = palette.copy(onBackground = onSurface),
+                    horizontalPadding = 16.dp,
+                )
             }
         }
         AlertRule()
         AlertAction(label = stringResource(R.string.done), emphasised = true, onClick = motion::requestClose)
+    }
+}
+
+/** Satu angka statistik: besar di atas, labelnya kecil di bawah. */
+@Composable
+private fun ArtistStatCard(value: String, label: String, modifier: Modifier = Modifier) {
+    val onSurface = MaterialTheme.colorScheme.onSurface
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(onSurface.copy(alpha = 0.08f))
+            .padding(horizontal = 8.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 22.sp, fontWeight = FontWeight.Bold),
+            color = onSurface,
+            maxLines = 1,
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = onSurface.copy(alpha = 0.6f),
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
