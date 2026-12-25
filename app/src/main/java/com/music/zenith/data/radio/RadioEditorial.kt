@@ -75,7 +75,7 @@ internal object RadioEditorial {
         val term = URLEncoder.encode(name, "UTF-8")
         val id = get("https://itunes.apple.com/search?media=podcast&entity=podcast&limit=1&term=$term")!!
             .getJSONArray("results").getJSONObject(0).getLong("collectionId")
-        val array = get("https://itunes.apple.com/lookup?id=$id&entity=podcastEpisode&limit=4")!!
+        val array = get("https://itunes.apple.com/lookup?id=$id&entity=podcastEpisode&limit=25")!!
             .getJSONArray("results")
         (0 until array.length()).mapNotNull { i ->
             val item = array.getJSONObject(i)

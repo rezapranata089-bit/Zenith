@@ -313,7 +313,8 @@ private fun RadioEpisodeShelf(
     onStationClick: (RadioStation) -> Unit,
     onShowAll: () -> Unit,
 ) {
-    val pages = remember(shelf.stations) { shelf.stations.chunked(3) }
+    // The row stays short; the arrow opens the full list.
+    val pages = remember(shelf.stations) { shelf.stations.take(12).chunked(3) }
     val pagerState = rememberPagerState { pages.size }
     Column(Modifier.padding(bottom = 26.dp)) {
         SectionHeader(shelf.title, onShowAll = onShowAll)
