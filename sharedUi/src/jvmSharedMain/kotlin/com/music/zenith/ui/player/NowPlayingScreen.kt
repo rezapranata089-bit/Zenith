@@ -1623,7 +1623,7 @@ fun NowPlayingScreen(
 
     val scrub = rememberPlayerScrub(song.videoId, position, durationMs)
     // A live station (RadioBrowser.ID_PREFIX) has no length to seek in and no lyrics.
-    val liveStream = song.videoId.startsWith("radio:")
+    val liveStream = song.videoId.startsWith("radio:") && !song.videoId.startsWith("radio:ep:")
     // Read by the scrubber itself — see [PlayerScrubber.shown].
     val shown: () -> Float = { scrub.shown(position.positionMs, durationMs) }
     // Back restarts the track rather than stepping back once it is a few

@@ -44,6 +44,7 @@ object RadioBrowser {
             val genres = GENRES.map { tag ->
                 tag to async { fetch("/json/stations/search?$base&tagExact=true&tag=${URLEncoder.encode(tag, "UTF-8")}") }
             }
+            val editorial = async { RadioEditorial.load() }
 
             val seen = HashSet<String>()
             val shelves = ArrayList<RadioShelf>()
@@ -61,6 +62,7 @@ object RadioBrowser {
                 val title = tag.split(' ').joinToString(" ") { word -> word.replaceFirstChar { it.uppercase() } }
                 add(title, RadioShelfKind.GENRE, request.await(), minimum = 3)
             }
+            shelves.addAll(0, editorial.await())
             shelves
         }
     }

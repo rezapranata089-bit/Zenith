@@ -46,6 +46,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import com.music.zenith.ui.player.PlayerBackHandler
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -203,6 +206,9 @@ private fun LazyListScope.radioShelves(
         item(key = "radio-empty") { MessageState(stringResource(Res.string.radio_unavailable)) }
         return
     }
+    if (shelves.first().kind == RadioShelfKind.LIVE) {
+        item(key = "radio-live-title") { SectionHeader(shelves.first().title) }
+    }
     item(key = "radio-grid") {
         RadioGrid(
             stations = first.take(RADIO_GRID_COUNT),
@@ -214,6 +220,12 @@ private fun LazyListScope.radioShelves(
     shelves.forEachIndexed { index, shelf ->
         val stations = if (index == 0) shelf.stations.drop(RADIO_GRID_COUNT) else shelf.stations
         if (stations.isEmpty()) return@forEachIndexed
+        if (shelf.kind == RadioShelfKind.EPISODES) {
+            item(key = "radio-episodes:$index") {
+                RadioEpisodeShelf(shelf, playingStationId, isPlaying, onStationClick)
+            }
+            return@forEachIndexed
+        }
         item(key = "radio-shelf:$index") {
             RadioShelfRow(
                 shelf = shelf,
@@ -224,7 +236,7 @@ private fun LazyListScope.radioShelves(
                 onStationClick = onStationClick,
                 wide = index == 0,
                 // Arrow only on Top and Local; genre rows stay plain.
-                onShowAll = if (shelf.kind == RadioShelfKind.GENRE) {
+                onShowAll = if (shelf.kind != RadioShelfKind.TOP && shelf.kind != RadioShelfKind.LOCAL) {
                     null
                 } else {
                     { onShowAll(shelf.kind) }
@@ -249,6 +261,7 @@ private fun RadioShelfRow(
         RadioShelfKind.TOP -> stringResource(Res.string.radio_top_stations)
         RadioShelfKind.LOCAL -> stringResource(Res.string.radio_local_stations)
         RadioShelfKind.GENRE -> stringResource(Res.string.radio_genre_stations, shelf.title)
+        RadioShelfKind.LIVE, RadioShelfKind.EPISODES -> shelf.title
     }
     val rowState = rememberShelfListState(rowKey)
     Column(Modifier.padding(bottom = 26.dp)) {
@@ -282,6 +295,106 @@ private fun RadioShelfRow(
                     }
                 }
             }
+        }
+    }
+}
+
+/** Three episodes per page, with the next page peeking in from the right. */
+@Composable
+private fun RadioEpisodeShelf(
+    shelf: RadioShelf,
+    playingStationId: String?,
+    isPlaying: Boolean,
+    onStationClick: (RadioStation) -> Unit,
+) {
+    val pages = remember(shelf.stations) { shelf.stations.chunked(3) }
+    val pagerState = rememberPagerState { pages.size }
+    Column(Modifier.padding(bottom = 26.dp)) {
+        SectionHeader(shelf.title)
+        HorizontalPager(
+            state = pagerState,
+            contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+            pageSpacing = 12.dp,
+            verticalAlignment = Alignment.Top,
+        ) { page ->
+            Column {
+                pages[page].forEachIndexed { index, episode ->
+                    val active = episode.id == playingStationId
+                    RadioEpisodeRow(
+                        episode = episode,
+                        active = active,
+                        playing = active && isPlaying,
+                        divider = index < pages[page].lastIndex,
+                        onClick = { onStationClick(episode) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RadioEpisodeRow(
+    episode: RadioStation,
+    active: Boolean,
+    playing: Boolean,
+    divider: Boolean,
+    onClick: () -> Unit,
+) {
+    val tone = remember(episode.name) { radioTone(episode.name) }
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .instantPressClickable(shape = RadioTileShape, onClick = onClick)
+            .padding(top = 6.dp),
+    ) {
+        Box(Modifier.size(110.dp).clip(RoundedCornerShape(6.dp))) {
+            RadioCover(episode, tone)
+            if (active) {
+                PlayDisc(
+                    playing = playing,
+                    size = 28.dp,
+                    tint = tone,
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp),
+                )
+            }
+        }
+        Column(Modifier.weight(1f).padding(start = 16.dp)) {
+            Column(Modifier.height(116.dp), verticalArrangement = Arrangement.Center) {
+                Text(episode.date, style = MaterialTheme.typography.labelMedium, color = muted, maxLines = 1)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = episode.name,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (episode.explicit) {
+                        Text(
+                            text = "E",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.background,
+                            modifier = Modifier
+                                .padding(start = 6.dp)
+                                .clip(RoundedCornerShape(3.dp))
+                                .background(muted)
+                                .padding(horizontal = 4.dp),
+                        )
+                    }
+                }
+                Text(
+                    text = episode.description,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = muted,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (divider) HorizontalDivider(color = muted.copy(alpha = 0.25f))
         }
     }
 }

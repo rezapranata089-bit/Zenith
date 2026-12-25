@@ -9,9 +9,13 @@ data class RadioStation(
     val country: String,
     val genre: String,
     val bitrate: Int,
+    /** Episode only: publish date, summary and explicit flag. */
+    val date: String = "",
+    val description: String = "",
+    val explicit: Boolean = false,
 )
 
-enum class RadioShelfKind { TOP, LOCAL, GENRE }
+enum class RadioShelfKind { TOP, LOCAL, GENRE, LIVE, EPISODES }
 
 /** One row of the Radio tab. [title] is only shown for [RadioShelfKind.GENRE]. */
 data class RadioShelf(
