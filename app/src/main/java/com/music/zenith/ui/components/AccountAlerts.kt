@@ -902,6 +902,8 @@ internal fun AlertScaffold(
      */
     motion: MacOSPopupState = rememberMacOSPopupState(onClosed = onDismiss),
     dismissible: Boolean = true,
+    /** Lebar kartu; bawaannya selebar alert biasa. */
+    width: androidx.compose.ui.unit.Dp = ALERT_WIDTH,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(ALERT_CORNER)
@@ -921,7 +923,7 @@ internal fun AlertScaffold(
     ) {
         Column(
             modifier = Modifier
-                .width(ALERT_WIDTH)
+                .width(width)
                 .macOSPopupMotion(motion)
                 .jellyPopIn(animateIn = false)
                 .iosMenuJelly(jelly, 0.5f, 0.5f)
@@ -1025,6 +1027,7 @@ internal fun GlassAlertDialog(
     dismissible: Boolean = true,
     /** Diisi pemanggil yang ingin menutup dialog dengan animasi keluar. */
     motion: MacOSPopupState = rememberMacOSPopupState(onClosed = onDismiss),
+    width: androidx.compose.ui.unit.Dp = ALERT_WIDTH,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Dialog(
@@ -1041,7 +1044,7 @@ internal fun GlassAlertDialog(
         SideEffect { window?.setDimAmount(0f) }
         // Without this the keyboard sits over the actions of an alert with a field.
         Box(Modifier.imePadding()) {
-            AlertScaffold(hazeState = null, onDismiss = onDismiss, frosted = false, motion = motion, dismissible = dismissible, content = content)
+            AlertScaffold(hazeState = null, onDismiss = onDismiss, frosted = false, motion = motion, dismissible = dismissible, width = width, content = content)
         }
     }
 }

@@ -684,7 +684,6 @@ fun DetailScreen(
         ArtistInfoPopup(
             page = page,
             palette = palette,
-            onShuffle = { onShuffle(songs) },
             onDismiss = { showArtistInfo = false },
         )
     }
@@ -2785,7 +2784,7 @@ private fun ActionRow(
             contentDescription = stringResource(R.string.about_artist),
             onClick = onInfo,
             size = ARTIST_SIDE_BUTTON,
-            iconScale = 0.64f,
+            iconScale = ARTIST_SIDE_ICON_SCALE,
             tint = playColor,
         )
 
@@ -2798,7 +2797,7 @@ private fun ActionRow(
 
         if (subscription != null) {
             CircleIconButton(
-                icon = if (subscription.subscribed) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                icon = if (subscription.subscribed) ArtistStarFilledIcon else ArtistStarIcon,
                 contentDescription = stringResource(
                     if (subscription.subscribed) R.string.unsubscribe else R.string.subscribe,
                 ),
@@ -2806,17 +2805,17 @@ private fun ActionRow(
                 haptic = if (subscription.subscribed) Haptic.ToggleOff else Haptic.ToggleOn,
                 active = subscription.subscribed,
                 size = ARTIST_SIDE_BUTTON,
-                iconScale = 0.64f,
+                iconScale = ARTIST_SIDE_ICON_SCALE,
                 tint = playColor,
             )
         } else {
             CircleIconButton(
-                icon = Icons.Rounded.StarBorder,
+                icon = ArtistStarIcon,
                 contentDescription = stringResource(R.string.subscribe),
                 onClick = {},
                 size = ARTIST_SIDE_BUTTON,
                 enabled = false,
-                iconScale = 0.64f,
+                iconScale = ARTIST_SIDE_ICON_SCALE,
                 tint = playColor,
             )
         }
@@ -2834,23 +2833,48 @@ private val ArtistInfoIcon: ImageVector by lazy {
         viewportHeight = 24f,
     ).addPath(
         pathData = androidx.compose.ui.graphics.vector.addPathNodes(
-            "M12,3.2a2.3,2.3 0 1,1 0,4.6a2.3,2.3 0 1,1 0,-4.6Z " +
-                "M8.5,10H13.6V18.4H16V20.5H8V18.4H10.6V12H8.5Z",
+            "M12,3.6a1.5,1.5 0 1,1 0,3a1.5,1.5 0 1,1 0,-3Z " +
+                "M9,9.4H12.9V18.8H15.6V20.5H8.6V18.8H11.1V11.1H9Z",
         ),
         fill = androidx.compose.ui.graphics.SolidColor(Color.Black),
     ).build()
 }
 
-/** Kartu kaca jelly ala macOS berisi teks "Tentang artis", statistik, dan tombol acak. */
+/** Ukuran glyph tombol samping artis, dibuat kecil dan ringan ala Apple Music. */
+private const val ARTIST_SIDE_ICON_SCALE = 0.48f
+
+private val ArtistStarIcon: ImageVector by lazy { artistStar(filled = false) }
+
+private val ArtistStarFilledIcon: ImageVector by lazy { artistStar(filled = true) }
+
+/** Bintang bergaris tipis; [filled] untuk artis yang sudah di-subscribe. */
+private fun artistStar(filled: Boolean): ImageVector =
+    ImageVector.Builder(
+        name = "ArtistStar",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).addPath(
+        pathData = androidx.compose.ui.graphics.vector.addPathNodes(
+            "M12,3.3L14.35,9.26L20.75,9.66L15.8,13.74L17.41,19.94" +
+                "L12,16.5L6.59,19.94L8.2,13.74L3.25,9.66L9.65,9.26Z",
+        ),
+        fill = if (filled) androidx.compose.ui.graphics.SolidColor(Color.Black) else null,
+        stroke = androidx.compose.ui.graphics.SolidColor(Color.Black),
+        strokeLineWidth = 1.4f,
+        strokeLineJoin = androidx.compose.ui.graphics.StrokeJoin.Round,
+    ).build()
+
+/** Kartu kaca jelly ala macOS berisi teks "Tentang artis" dan statistik. */
 @Composable
 private fun ArtistInfoPopup(
     page: DetailPage,
     palette: ArtworkPalette,
-    onShuffle: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val motion = rememberMacOSPopupState(onClosed = onDismiss)
-    GlassAlertDialog(onDismiss = onDismiss, motion = motion) {
+    GlassAlertDialog(onDismiss = onDismiss, motion = motion, width = 320.dp) {
         val onSurface = MaterialTheme.colorScheme.onSurface
         val description = page.description?.takeIf { it.isNotBlank() }
         Column(
@@ -2900,15 +2924,6 @@ private fun ArtistInfoPopup(
                 }
             }
         }
-        AlertRule()
-        AlertAction(
-            label = stringResource(R.string.shuffle),
-            emphasised = false,
-            onClick = {
-                onShuffle()
-                motion.requestClose()
-            },
-        )
         AlertRule()
         AlertAction(label = stringResource(R.string.done), emphasised = true, onClick = motion::requestClose)
     }
