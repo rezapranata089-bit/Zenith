@@ -785,7 +785,7 @@ internal fun LandscapeCredits(
         // Same gate as the portrait player's: no account to like against for a
         // guest — but a local file or a finished download is liked on the
         // device, which needs none.
-        if (signedIn || song.localUri != null) {
+        if ((signedIn || song.localUri != null) && !song.videoId.startsWith("radio:")) {
             val liked = likeStatus == LikeStatus.LIKE
             CircleGlyph(
                 icon = if (liked) ZenithIcons.StarFilled else ZenithIcons.Star,

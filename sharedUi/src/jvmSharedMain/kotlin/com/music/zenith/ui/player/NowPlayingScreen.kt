@@ -6569,7 +6569,8 @@ fun NowPlayingScreen(
                                     } else {
                                         Modifier.doubleTapToLike(
                                             state = doubleTapLike,
-                                            enabled = signedIn || song.localUri != null,
+                                            enabled = (signedIn || song.localUri != null) &&
+                                                !song.videoId.startsWith("radio:"),
                                         ) {
                                             // Hanya menyukai: ketuk dua kali pada lagu yang
                                             // sudah disukai tidak membatalkannya.
@@ -6894,7 +6895,7 @@ fun NowPlayingScreen(
                             // there's no account to record it against — except on a
                             // local file or a finished download, whose star is the
                             // device's own Liked playlist and needs no account.
-                            if ((signedIn || song.localUri != null) && !radioEpisode) {
+                            if ((signedIn || song.localUri != null) && !song.videoId.startsWith("radio:")) {
                                 val liked = likeStatus == LikeStatus.LIKE
                                 CircleGlyph(
                                     icon = if (liked) ZenithIcons.StarFilled else ZenithIcons.Star,
