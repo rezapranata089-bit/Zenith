@@ -29,6 +29,8 @@ import com.music.zenith.ui.components.AlertAction
 import com.music.zenith.ui.components.AlertRule
 import com.music.zenith.ui.components.rememberMacOSPopupState
 import com.music.zenith.data.stats.ArtistFacts
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -2880,10 +2882,12 @@ private fun ArtistInfoPopup(
         var expanded by remember { mutableStateOf(false) }
         var clipped by remember { mutableStateOf(false) }
         val scroll = rememberScrollState()
+        // Warna aksen yang sama dengan tombol Done.
+        val accent = PageChromeAccent.active ?: MaterialTheme.colorScheme.primary
         Column(
             Modifier
                 .fillMaxWidth()
-                .heightIn(max = 480.dp)
+                .heightIn(max = 540.dp)
                 // Tepi bawah memudar selama masih ada isi di bawahnya.
                 .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                 .drawWithContent {
@@ -2904,28 +2908,69 @@ private fun ArtistInfoPopup(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (photoUrl != null) {
+                // Latar warna dari foto: diambil kecil lalu diblur, memudar ke kaca.
+                // Tingginya dilaporkan nol supaya isi lain digambar di atasnya.
                 AsyncImage(
-                    model = photoUrl.artworkAt(HEADER_ART_PX),
-                    contentDescription = page.title,
+                    model = photoUrl.artworkAt(48),
+                    contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
-                        .size(112.dp)
-                        .clip(CircleShape)
-                        .background(onSurface.copy(alpha = 0.08f))
-                        .border(1.dp, onSurface.copy(alpha = 0.18f), CircleShape),
+                        .fillMaxWidth()
+                        .layout { measurable, constraints ->
+                            val placeable = measurable.measure(constraints)
+                            layout(placeable.width, 0) { placeable.place(0, -20.dp.roundToPx()) }
+                        }
+                        .height(250.dp)
+                        .graphicsLayer {
+                            alpha = 0.55f
+                            compositingStrategy = CompositingStrategy.Offscreen
+                        }
+                        .drawWithContent {
+                            drawContent()
+                            drawRect(
+                                brush = Brush.verticalGradient(listOf(Color.Black, Color.Transparent)),
+                                blendMode = BlendMode.DstIn,
+                            )
+                        }
+                        .blur(32.dp),
                 )
-                Spacer(Modifier.height(12.dp))
+                // Foto dengan cincin cahaya warna aksen.
+                Box(
+                    modifier = Modifier
+                        .popupRise(0, fromScale = 0.8f)
+                        .size(128.dp)
+                        .background(
+                            Brush.radialGradient(
+                                0.65f to accent.copy(alpha = 0.55f),
+                                1f to Color.Transparent,
+                            ),
+                            CircleShape,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AsyncImage(
+                        model = photoUrl.artworkAt(HEADER_ART_PX),
+                        contentDescription = page.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(108.dp)
+                            .clip(CircleShape)
+                            .background(onSurface.copy(alpha = 0.08f))
+                            .border(2.dp, accent.copy(alpha = 0.9f), CircleShape),
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
             }
             Text(
                 text = page.title,
                 style = MaterialTheme.typography.bodyLarge.copy(fontSize = 22.sp, fontWeight = FontWeight.Bold),
                 color = onSurface,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 16.dp),
+                modifier = Modifier.popupRise(1).padding(horizontal = 16.dp),
             )
             if (genres.isNotEmpty()) {
                 Row(
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp),
+                    modifier = Modifier.popupRise(2).padding(start = 16.dp, end = 16.dp, top = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     genres.forEach { genre ->
@@ -2948,7 +2993,7 @@ private fun ArtistInfoPopup(
             val subscribers = page.subscriberCountText
             if (listeners != null || subscribers != null) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp),
+                    modifier = Modifier.popupRise(3).fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     listeners?.let {
@@ -2972,16 +3017,17 @@ private fun ArtistInfoPopup(
                     text = stringResource(R.string.about_artist),
                     style = MaterialTheme.typography.titleMedium,
                     color = onSurface,
-                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 6.dp),
+                    modifier = Modifier.popupRise(4).fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 6.dp),
                 )
                 Text(
                     text = linkedText(description, onSurface),
                     style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp),
                     color = onSurface.copy(alpha = 0.78f),
-                    maxLines = if (expanded) Int.MAX_VALUE else 5,
+                    maxLines = if (expanded) Int.MAX_VALUE else 4,
                     overflow = TextOverflow.Ellipsis,
                     onTextLayout = { result -> if (!expanded) clipped = result.hasVisualOverflow },
                     modifier = Modifier
+                        .popupRise(5)
                         .fillMaxWidth()
                         .animateContentSize()
                         .padding(horizontal = 16.dp),
@@ -2993,6 +3039,7 @@ private fun ArtistInfoPopup(
                         fontWeight = FontWeight.Bold,
                         color = onSurface,
                         modifier = Modifier
+                            .popupRise(5)
                             .fillMaxWidth()
                             .clickable { expanded = !expanded }
                             .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -3013,6 +3060,41 @@ private fun ArtistInfoPopup(
     }
 }
 
+/** Muncul berurutan: memudar masuk sambil naik, [index] menentukan gilirannya. */
+@Composable
+private fun Modifier.popupRise(index: Int, fromScale: Float = 1f): Modifier {
+    val reduce by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val progress = remember { androidx.compose.animation.core.Animatable(if (reduce) 1f else 0f) }
+    LaunchedEffect(Unit) {
+        delay(120L + index * 70L)
+        progress.animateTo(1f, tween(360))
+    }
+    return graphicsLayer {
+        alpha = progress.value
+        translationY = (1f - progress.value) * 16.dp.toPx()
+        val scale = fromScale + (1f - fromScale) * progress.value
+        scaleX = scale
+        scaleY = scale
+    }
+}
+
+private val STAT_NUMBER = Regex("""^(\d+(?:\.(\d+))?)(\D*)$""")
+
+/** "139M" menghitung naik dari 0; format yang tidak dikenali ditampilkan apa adanya. */
+@Composable
+private fun countUp(value: String): String {
+    val reduce by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val match = remember(value) { STAT_NUMBER.find(value) } ?: return value
+    val progress = remember(value) { androidx.compose.animation.core.Animatable(if (reduce) 1f else 0f) }
+    LaunchedEffect(value) {
+        delay(300L)
+        progress.animateTo(1f, tween(900))
+    }
+    if (progress.value >= 1f) return value
+    val (number, decimals, suffix) = match.destructured
+    return "%.${decimals.length}f".format(java.util.Locale.US, number.toFloat() * progress.value) + suffix
+}
+
 /** Satu angka statistik: besar di atas, labelnya kecil di bawah. */
 @Composable
 private fun ArtistStatCard(value: String, label: String, modifier: Modifier = Modifier) {
@@ -3020,12 +3102,24 @@ private fun ArtistStatCard(value: String, label: String, modifier: Modifier = Mo
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
-            .background(onSurface.copy(alpha = 0.08f))
+            // Kilau kaca: terang di atas, meredup ke bawah.
+            .background(
+                Brush.verticalGradient(
+                    listOf(onSurface.copy(alpha = 0.14f), onSurface.copy(alpha = 0.05f)),
+                ),
+            )
+            .border(
+                width = 0.8.dp,
+                brush = Brush.verticalGradient(
+                    listOf(onSurface.copy(alpha = 0.40f), onSurface.copy(alpha = 0.06f)),
+                ),
+                shape = RoundedCornerShape(16.dp),
+            )
             .padding(horizontal = 8.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            text = value,
+            text = countUp(value),
             style = MaterialTheme.typography.bodyLarge.copy(fontSize = 22.sp, fontWeight = FontWeight.Bold),
             color = onSurface,
             maxLines = 1,
