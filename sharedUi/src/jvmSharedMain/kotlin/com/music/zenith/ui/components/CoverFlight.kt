@@ -799,6 +799,27 @@ private fun FlightLayer(flight: Flight) {
                 // Gambar terbang tetap utuh selama di udara; hanya memudar
                 // setelah mendarat (lihat [fade]), bukan bersilang dengan kartu.
                 alpha = fade.value
+            }
+            // On washed pages the foot turns transparent as the cover lands, so the
+            // hero's blur tail and the buttons under it carry on without a hard edge.
+            .graphicsLayer {
+                if (wash != Color.Unspecified) compositingStrategy = CompositingStrategy.Offscreen
+            }
+            .drawWithContent {
+                drawContent()
+                if (wash != Color.Unspecified) {
+                    val a = if (flight.reverse) flight.settled * (1f - progress.value) else progress.value
+                    drawRect(
+                        Brush.verticalGradient(
+                            0.62f to Color.Black,
+                            0.75f to Color.Black.copy(alpha = 1f - 0.15f * a),
+                            0.87f to Color.Black.copy(alpha = 1f - 0.65f * a),
+                            0.95f to Color.Black.copy(alpha = 1f - 0.93f * a),
+                            1.00f to Color.Black.copy(alpha = 1f - a),
+                        ),
+                        blendMode = BlendMode.DstIn,
+                    )
+                }
             },
         // The picture is a square of the card's size inside a frame that grows
         // past it: left to the corner it sat up-left of the frame's centre and
