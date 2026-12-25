@@ -15,14 +15,23 @@ import java.util.Locale
 
 /** Curated covers: SomaFM for live channels, Apple's public podcast lookup for episodes. */
 internal object RadioEditorial {
-    private val LIVE = listOf("groovesalad", "indiepop", "poptron", "u80s", "beatblender", "lush")
-    private val LATEST = listOf("All Songs Considered", "Song Exploder", "Switched on Pop")
-    private val TAKEOVER = listOf("Broken Record", "Tape Notes", "And The Writer Is")
+    private val LATEST = listOf(
+        "All Songs Considered", "Song Exploder", "Switched on Pop",
+        "Popcast", "Dissect", "Sound Opinions",
+    )
+    private val TAKEOVER = listOf(
+        "Broken Record", "Tape Notes", "And The Writer Is",
+        "Questlove Supreme", "Talkhouse Podcast", "Life of the Record",
+    )
+
+    /** Keeps repeated refreshes under Apple's per-minute request limit. */
+    private const val CACHE_MS = 60 * 60 * 1000L
+    private val cache = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, List<Pair<String, RadioStation>>>>()
 
     suspend fun load(): List<RadioShelf> = coroutineScope {
         val live = async { live() }
-        val latest = async { episodes(LATEST) }
-        val takeover = async { episodes(TAKEOVER) }
+        val latest = async { episodes(LATEST.shuffled().take(3)) }
+        val takeover = async { episodes(TAKEOVER.shuffled().take(3)) }
         listOf(
             RadioShelf("On Air Now", live.await(), RadioShelfKind.LIVE),
             RadioShelf("Latest Radio Episodes", latest.await(), RadioShelfKind.EPISODES),
@@ -32,9 +41,9 @@ internal object RadioEditorial {
 
     private fun live(): List<RadioStation> = runCatching {
         val array = get("https://api.somafm.com/channels.json")!!.getJSONArray("channels")
-        val byId = (0 until array.length()).map { array.getJSONObject(it) }.associateBy { it.optString("id") }
-        LIVE.mapNotNull { id ->
-            val item = byId[id] ?: return@mapNotNull null
+        val picked = (0 until array.length()).map { array.getJSONObject(it) }.shuffled().take(6)
+        picked.map { item ->
+            val id = item.getString("id")
             RadioStation(
                 id = "soma:$id",
                 name = item.optString("title"),
@@ -49,10 +58,16 @@ internal object RadioEditorial {
     }.getOrDefault(emptyList())
 
     private suspend fun episodes(shows: List<String>): List<RadioStation> = coroutineScope {
-        shows.map { async { show(it) } }.awaitAll()
+        shows.map { async { cachedShow(it) } }.awaitAll()
             .flatten()
             .sortedByDescending { it.first }
             .map { it.second }
+    }
+
+    private fun cachedShow(name: String): List<Pair<String, RadioStation>> {
+        val now = System.currentTimeMillis()
+        cache[name]?.let { (at, list) -> if (now - at < CACHE_MS) return list }
+        return show(name).also { if (it.isNotEmpty()) cache[name] = now to it }
     }
 
     /** Pairs of ISO release date and episode, so the shelf can sort by date. */
