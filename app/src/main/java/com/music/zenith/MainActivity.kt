@@ -4594,8 +4594,16 @@ private fun ZenithApp(
                             results != null && searchSuggestions.isEmpty()
                     }
                 }
+                // New, Radio and Library headings sit under the bar just like Home's.
+                val tabHeadingListState = when (selectedTab) {
+                    TAB_EXPLORE -> exploreListState
+                    TAB_RADIO -> radioListState
+                    TAB_LIBRARY -> libraryListState
+                    else -> null
+                }?.takeIf { route == null && detail == null }
                 val headerListState = artistListState
                     ?: homeListState.takeIf { homeHeadingVisible }
+                    ?: tabHeadingListState
                     ?: replayListState.takeIf { route == AppRoute.Replay }
                 // Header (foto profil + pill) turun/naik antara posisi Home dan tab lain
                 // dengan spring sedikit membal, bukan loncat saat tab berpindah.
