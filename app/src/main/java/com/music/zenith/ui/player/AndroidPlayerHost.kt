@@ -38,6 +38,7 @@ import com.music.zenith.ui.components.isGlassSupported
 import com.music.zenith.ui.components.liquidGlassRim
 import com.music.zenith.ui.components.liquidGlass
 import com.music.zenith.ui.components.navGlassTint
+import androidx.compose.ui.graphics.luminance
 import com.music.zenith.ui.components.popupGlassCustom
 import com.music.zenith.ui.components.popupGlassClarity
 import com.music.zenith.data.settings.GlassBarMetrics
@@ -425,7 +426,7 @@ private class BackdropPlayerFrost(private val backdrop: LayerBackdrop) : PlayerF
     @Composable
     override fun Modifier.frostPanel(shape: Shape, fill: Color): Modifier =
         if (shape is androidx.compose.foundation.shape.CornerBasedShape) {
-            navStyleGlass(shape)
+            navStyleGlass(shape, fill)
         } else {
             menuBackdropFrost(backdrop, shape, fill)
         }
@@ -433,20 +434,26 @@ private class BackdropPlayerFrost(private val backdrop: LayerBackdrop) : PlayerF
     @Composable
     override fun Modifier.frostPanel(shape: Shape, fill: Color, saturation: Float): Modifier =
         if (shape is androidx.compose.foundation.shape.CornerBasedShape) {
-            navStyleGlass(shape)
+            navStyleGlass(shape, fill)
         } else {
             menuBackdropFrost(backdrop, shape, fill, saturation)
         }
 
     /** Resep kaca nav bar, dengan clarity dan blur khusus popup. */
     @Composable
-    private fun Modifier.navStyleGlass(shape: androidx.compose.foundation.shape.CornerBasedShape): Modifier =
-        liquidGlass(
+    private fun Modifier.navStyleGlass(
+        shape: androidx.compose.foundation.shape.CornerBasedShape,
+        fill: Color,
+    ): Modifier {
+        // Only a light popup passes a light fill; drawers stay dark.
+        val dark = fill.luminance() < 0.5f
+        return liquidGlass(
             shape = shape,
-            surfaceTint = navGlassTint(dark = true),
+            surfaceTint = navGlassTint(dark = dark),
             source = backdrop,
-            clarityOverride = popupGlassClarity(),
-            customOverride = popupGlassCustom(),
+            clarityOverride = popupGlassClarity(dark),
+            customOverride = popupGlassCustom(dark),
             edgeDepth = GlassBarMetrics.layout.edgeDepth,
         )
+    }
 }

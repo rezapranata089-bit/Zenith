@@ -268,9 +268,14 @@ internal fun PlayerPopup(
                         else -> Modifier.liveMenuFrost(hazeState, glassFill.copy(alpha = 1f), glassFill.alpha)
                     },
                 )
-                .playerPopupShade()
+                // Setengah kekuatan di tema terang supaya teks gelap tetap terbaca.
+                .then(if (light) Modifier.popupShade(0.5f) else Modifier.playerPopupShade())
                 .then(frost?.let { with(it) { Modifier.frostRim(POPUP_SHAPE) } } ?: Modifier)
-                .border(0.5.dp, Color.White.copy(alpha = if (frost == null) 0.10f else 0f), POPUP_SHAPE)
+                .border(
+                    0.5.dp,
+                    (if (light) Color.Black else Color.White).copy(alpha = if (frost == null) 0.10f else 0f),
+                    POPUP_SHAPE,
+                )
                 .onSizeChanged { cardSize = it }
                 .pointerInput(Unit) {
                     awaitPointerEventScope {
