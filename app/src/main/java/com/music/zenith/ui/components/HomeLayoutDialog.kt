@@ -87,6 +87,7 @@ fun HomeLayoutDialog(
     val layout by AppSettings.homeLayout.collectAsStateWithLifecycle()
     val shape = RoundedCornerShape(ALERT_CORNER)
     val motion = rememberMacOSPopupState(onClosed = onDismiss)
+    val jelly = rememberJellyMenuTouch()
 
     // 0 = Home, 1 = Library.
     var tab by remember { mutableIntStateOf(0) }
@@ -176,6 +177,9 @@ fun HomeLayoutDialog(
             modifier = Modifier
                 .width(ALERT_WIDTH)
                 .macOSPopupMotion(motion)
+                .jellyPopIn(animateIn = false)
+                .iosMenuJelly(jelly, 0.5f, 0.5f)
+                .iosMenuTouchHost(jelly, androidx.compose.ui.graphics.Color.Transparent, swallowDrag = false)
                 .clip(shape)
                 .alertSurface(hazeState, frosted = true, shape = shape)
                 .clickable(
