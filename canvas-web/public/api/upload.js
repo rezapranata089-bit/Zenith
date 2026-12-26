@@ -765,7 +765,7 @@ async function artworkAction(body, session, used, res, role, limit, credits) {
       if (!(await releaseUpload(token, "artworks", docId, session.uid, paidCredit))) throw error;
     }
     await notifyArtwork(docId, { kind, artist, album, url: readUrl, accent, pageColor, style: logoStyle ? "logo" : "", width: dims.width, height: dims.height, uname: session.name });
-    await notifyShexii({ kind, style: logoStyle ? "logo" : "", artist, album, uname: session.name, uid: session.uid });
+    await notifyShexii({ id: docId, coll: "artworks", kind, style: logoStyle ? "logo" : "", artist, album, uname: session.name, uid: session.uid });
     res.status(200).json({ ok: true });
     return;
   }
@@ -936,7 +936,7 @@ module.exports = async (req, res) => {
         if (!(await releaseUpload(token, "canvases", docId, session.uid, false))) throw error;
       }
       await notifyGroup(docId, { song, artist, album, url: readUrl, duration, uname: session.name });
-      await notifyShexii({ kind: "canvas", song, artist, album, uname: session.name, uid: session.uid });
+      await notifyShexii({ id: docId, coll: "canvases", kind: "canvas", song, artist, album, uname: session.name, uid: session.uid });
       res.status(200).json({ ok: true });
       return;
     }

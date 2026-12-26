@@ -1,6 +1,36 @@
 const crypto = require("crypto");
 const { guard } = require("./_guard");
 const { googleToken, readSession, isAdminUid, signForOwner } = require("./_maintenance");
+const { reviewItem, notifyReviewed } = require("./_review");
+
+async function botReview(req, res) {
+  const want = Buffer.from(String(process.env.SHEXII_NOTIFY_SECRET || ""));
+  const got = Buffer.from(String(req.headers["x-notify-secret"] || ""));
+  if (!want.length || got.length !== want.length || !crypto.timingSafeEqual(got, want)) {
+    res.status(403).json({ error: "forbidden" });
+    return;
+  }
+  const body = req.body && typeof req.body === "object" ? req.body : {};
+  const id = String(body.id || "");
+  const coll = body.coll === "artworks" ? "artworks" : "canvases";
+  const approve = body.approve === true;
+  if (!/^[A-Za-z0-9]{10,40}$/.test(id)) {
+    res.status(400).json({ error: "bad_id" });
+    return;
+  }
+  try {
+    const result = await reviewItem(coll, id, approve, "Zee via Xii");
+    if (result.error) {
+      res.status(result.error === "not_found" ? 404 : 409).json(result);
+      return;
+    }
+    await notifyReviewed(id, coll, result.fields, approve, String(body.reason || "").slice(0, 200));
+    res.status(200).json({ ok: true });
+  } catch (error) {
+    console.error("bot review", error);
+    res.status(502).json({ error: "server_error" });
+  }
+}
 
 const PROJECT_ID = "zenith-canvas-17133";
 const FS = "https://firestore.googleapis.com/v1/projects/" + PROJECT_ID + "/databases/(default)/documents";
@@ -15,6 +45,10 @@ function signed(id, sig) {
 module.exports = async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   if (!guard(req, res, "review", 30, 60 * 1000)) return;
+  if (req.method === "POST") {
+    await botReview(req, res);
+    return;
+  }
   if (req.method !== "GET") {
     res.status(405).json({ error: "method_not_allowed" });
     return;

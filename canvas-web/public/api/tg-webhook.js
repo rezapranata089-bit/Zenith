@@ -1,5 +1,6 @@
 const crypto = require("crypto");
 const { googleToken, getMaintenance, setMaintenance, isTestUser, setTestUser } = require("./_maintenance");
+const { notifyReviewed } = require("./_review");
 
 const PROJECT_ID = "zenith-canvas-17133";
 const FS = "https://firestore.googleapis.com/v1/projects/" + PROJECT_ID + "/databases/(default)/documents";
@@ -211,6 +212,7 @@ async function handle(cb) {
   }
   await answer(approve ? "Canvas approved." : "Canvas rejected.");
   await edit((approve ? "\u2705 Approved by " : "\u274C Rejected by ") + by, approve && coll === "artworks" ? bestKeyboard : []);
+  await notifyReviewed(id, coll, doc.fields || {}, approve, "");
 }
 
 function dayKey(offsetDays) {
