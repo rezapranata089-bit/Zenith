@@ -39,6 +39,12 @@ async function weeklyRecap() {
     canvases: canvases.length,
     artworks: artworks.length,
     top: [...users.values()].sort((a, b) => b.count - a.count).slice(0, 3),
+    topLogos: [...artworks.reduce((map, f) => {
+      const uid = text(f, "uid");
+      const user = map.get(uid) || { uid, name: text(f, "uname"), count: 0 };
+      user.count += 1;
+      return map.set(uid, user);
+    }, new Map()).values()].sort((a, b) => b.count - a.count).slice(0, 3),
     best: best ? { song: text(best, "song"), artist: text(best, "artist"), uid: text(best, "uid"), uname: text(best, "uname"), likes: likes(best) } : null
   };
 }
