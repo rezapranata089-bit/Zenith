@@ -337,6 +337,23 @@ async function notifyGroup(docId, item) {
   } catch (error) {}
 }
 
+async function notifyShexii(item) {
+  const url = process.env.SHEXII_NOTIFY_URL;
+  const secret = process.env.SHEXII_NOTIFY_SECRET;
+  if (!url || !secret) return;
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Notify-Secret": secret },
+      body: JSON.stringify(item),
+      signal: AbortSignal.timeout(8000)
+    });
+    if (!res.ok) console.error("shexii notify", res.status);
+  } catch (error) {
+    console.error("shexii notify", error);
+  }
+}
+
 const ART_BUCKET = "artwork";
 const ART_MAX_BYTES = 1024 * 1024;
 const ART_GIF_MAX_BYTES = 3 * 1024 * 1024;
@@ -748,6 +765,7 @@ async function artworkAction(body, session, used, res, role, limit, credits) {
       if (!(await releaseUpload(token, "artworks", docId, session.uid, paidCredit))) throw error;
     }
     await notifyArtwork(docId, { kind, artist, album, url: readUrl, accent, pageColor, style: logoStyle ? "logo" : "", width: dims.width, height: dims.height, uname: session.name });
+    await notifyShexii({ kind, style: logoStyle ? "logo" : "", artist, album, uname: session.name, uid: session.uid });
     res.status(200).json({ ok: true });
     return;
   }
@@ -918,6 +936,7 @@ module.exports = async (req, res) => {
         if (!(await releaseUpload(token, "canvases", docId, session.uid, false))) throw error;
       }
       await notifyGroup(docId, { song, artist, album, url: readUrl, duration, uname: session.name });
+      await notifyShexii({ kind: "canvas", song, artist, album, uname: session.name, uid: session.uid });
       res.status(200).json({ ok: true });
       return;
     }
