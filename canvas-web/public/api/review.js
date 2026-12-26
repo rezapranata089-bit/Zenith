@@ -3,6 +3,46 @@ const { guard } = require("./_guard");
 const { googleToken, readSession, isAdminUid, signForOwner } = require("./_maintenance");
 const { reviewItem, notifyReviewed } = require("./_review");
 
+async function weeklyRecap() {
+  const headers = { Authorization: "Bearer " + (await googleToken()), "Content-Type": "application/json" };
+  const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+  const load = async (coll) => {
+    const res = await fetch(FS + ":runQuery", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        structuredQuery: {
+          from: [{ collectionId: coll }],
+          where: { fieldFilter: { field: { fieldPath: "createdAt" }, op: "GREATER_THAN_OR_EQUAL", value: { timestampValue: since } } },
+          limit: 1000
+        }
+      }),
+      signal: AbortSignal.timeout(8000)
+    });
+    if (!res.ok) throw new Error("firestore query " + res.status);
+    return (await res.json())
+      .map((row) => row.document && row.document.fields)
+      .filter((f) => f && f.status && f.status.stringValue === "approved");
+  };
+  const [canvases, artworks] = await Promise.all([load("canvases"), load("artworks")]);
+  const text = (f, key) => (f[key] && f[key].stringValue) || "";
+  const likes = (f) => Number((f.likes && f.likes.integerValue) || 0);
+  const users = new Map();
+  for (const f of canvases.concat(artworks)) {
+    const uid = text(f, "uid");
+    const user = users.get(uid) || { uid, name: text(f, "uname"), count: 0 };
+    user.count += 1;
+    users.set(uid, user);
+  }
+  const best = canvases.filter((f) => likes(f) > 0).sort((a, b) => likes(b) - likes(a))[0];
+  return {
+    canvases: canvases.length,
+    artworks: artworks.length,
+    top: [...users.values()].sort((a, b) => b.count - a.count).slice(0, 3),
+    best: best ? { song: text(best, "song"), artist: text(best, "artist"), uid: text(best, "uid"), uname: text(best, "uname"), likes: likes(best) } : null
+  };
+}
+
 async function botReview(req, res) {
   const want = Buffer.from(String(process.env.SHEXII_NOTIFY_SECRET || ""));
   const got = Buffer.from(String(req.headers["x-notify-secret"] || ""));
@@ -11,6 +51,15 @@ async function botReview(req, res) {
     return;
   }
   const body = req.body && typeof req.body === "object" ? req.body : {};
+  if (body.action === "recap") {
+    try {
+      res.status(200).json(await weeklyRecap());
+    } catch (error) {
+      console.error("weekly recap", error);
+      res.status(502).json({ error: "server_error" });
+    }
+    return;
+  }
   const id = String(body.id || "");
   const coll = body.coll === "artworks" ? "artworks" : "canvases";
   const approve = body.approve === true;
