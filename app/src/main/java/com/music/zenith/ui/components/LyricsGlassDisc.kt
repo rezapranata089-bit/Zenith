@@ -2,6 +2,7 @@ package com.music.zenith.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
@@ -60,18 +61,27 @@ fun lyricsGlassDiscSurface(active: Boolean, source: Backdrop): Modifier? {
     val shape = CircleShape
     // Tint putih tipis, sama dengan disc fallback, supaya tombol tidak menghitam di atas player.
     val tintAlpha = (0.14f + 0.10f * lift).coerceIn(0f, 1f)
-    return Modifier
-        .glassJelly()
-        .clip(shape)
-        .liquidGlass(
+    val tint = Color.White.copy(alpha = tintAlpha)
+    // Glasmio dipaksa gelap: ikon tombol putih dan latar player selalu gelap,
+    // jadi kaca terang di mode light membuat ikonnya tenggelam.
+    val material = if (canUseGlasmioPlate(source)) {
+        Modifier
+            .glasmioGlass(source, shape, dark = true)
+            .background(tint, shape)
+    } else {
+        Modifier.liquidGlass(
             shape = shape,
-            surfaceTint = Color.White.copy(alpha = tintAlpha),
+            surfaceTint = tint,
             source = source,
             clarityOverride = lyricsClarity,
             customOverride = lyricsCustom,
-            // null di mode glass baru supaya liquidGlass menyerahkannya ke Glasmio.
-            frostedOverride = if (canUseGlasmioPlate(source)) null else false,
+            frostedOverride = false,
         )
+    }
+    return Modifier
+        .glassJelly()
+        .clip(shape)
+        .then(material)
         .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
         .glasmioPressLight()
 }
