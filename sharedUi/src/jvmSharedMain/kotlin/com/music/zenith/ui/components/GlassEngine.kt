@@ -36,6 +36,10 @@ interface GlassEngine {
     @Composable
     fun Plate(source: GlassSource, corner: Dp, modifier: Modifier)
 
+    /** Kaca yang sama dengan pill mini player, dengan bentuk yang bisa berubah. */
+    @Composable
+    fun PillSurface(source: GlassSource, shape: androidx.compose.foundation.shape.RoundedCornerShape, modifier: Modifier)
+
     @Composable
     fun pressLight(modifier: Modifier, enabled: Boolean): Modifier
 

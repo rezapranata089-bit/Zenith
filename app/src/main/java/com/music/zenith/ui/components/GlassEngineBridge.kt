@@ -68,6 +68,18 @@ internal fun GlasmioPlate(backdrop: Backdrop, corner: Dp, modifier: Modifier = M
     engine.Plate(source, corner, modifier)
 }
 
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+@Composable
+internal fun GlasmioPillSurface(
+    backdrop: Backdrop,
+    shape: androidx.compose.foundation.shape.RoundedCornerShape,
+    modifier: Modifier = Modifier,
+) {
+    val engine = GlassEngines.current ?: return
+    val source = remember(backdrop) { AppGlassSource(backdrop) }
+    engine.PillSurface(source, shape, modifier)
+}
+
 @Composable
 fun Modifier.glasmioPressLight(enabled: Boolean = true): Modifier {
     val reduceMotion by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
