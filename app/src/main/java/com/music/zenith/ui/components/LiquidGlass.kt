@@ -445,6 +445,11 @@ fun Modifier.liquidGlass(
     }
     val backdrop = source ?: LocalAppBackdrop.current
     val exportedBackdrop = if (source == null) LocalGlassExport.current else null
+    // Mode glass baru: serahkan ke Glasmio. Permukaan yang merekam kacanya sendiri tetap glass lama.
+    if (exportedBackdrop == null && canUseGlasmioPlate(backdrop)) {
+        val glasmio = glasmioGlass(backdrop, shape)
+        return if (surfaceTint != null) glasmio.background(surfaceTint, shape) else glasmio
+    }
     val density = LocalDensity.current
     val resolution = (clarity.resolutionScale * custom.quality).coerceIn(0.2f, 1f)
     val blurPx = with(density) { BLUR_RADIUS_DP.dp.toPx() } * resolution * clarity.blurScale * custom.blur
