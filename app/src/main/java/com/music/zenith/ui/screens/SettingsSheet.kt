@@ -275,6 +275,9 @@ fun SettingsScreen(
     val liquidGlass by AppSettings.liquidGlass.collectAsStateWithLifecycle()
     val glassOutsideNavBar by AppSettings.glassOutsideNavBar.collectAsStateWithLifecycle()
     val liquidGlassSupported = isGlassSupported()
+    val newGlass by AppSettings.newGlass.collectAsStateWithLifecycle()
+    val newGlassAvailable = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
+        com.music.zenith.ui.components.GlassEngines.hasNewGlass
     val lyricsBlur by AppSettings.lyricsBlur.collectAsStateWithLifecycle()
     val liquidFlow by AppSettings.liquidFlow.collectAsStateWithLifecycle()
     val glowWave by AppSettings.glowWave.collectAsStateWithLifecycle()
@@ -1404,7 +1407,27 @@ fun SettingsScreen(
             // Liquid Glass is on: it qualifies the glass rather than standing on
             // its own. Its own switch because it costs frames of its own. Reduce
             // dynamic blur turns it off.
-            if ((liquidGlass || glassOutsideNavBar) && liquidGlassSupported) {
+            if ((liquidGlass || glassOutsideNavBar) && newGlassAvailable) {
+                val glassModeTitle = stringResource(R.string.glass_mode)
+                row(glassModeTitle, "glass", "liquid", "kaca", "lama", "baru", "classic", "new") {
+                    SettingsRow(
+                        icon = SfIcons.AutoAwesome,
+                        title = glassModeTitle,
+                        subtitle = stringResource(R.string.glass_mode_subtitle),
+                    )
+                    GlassSegmentedControl(
+                        options = listOf(
+                            stringResource(R.string.glass_mode_classic),
+                            stringResource(R.string.glass_mode_new),
+                        ),
+                        selectedIndex = if (newGlass) 1 else 0,
+                        onSelect = { AppSettings.setNewGlass(it == 1) },
+                        modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                    )
+                }
+            }
+            // Halaman setelan glass hanya berlaku untuk glass lama.
+            if ((liquidGlass || glassOutsideNavBar) && liquidGlassSupported && !(newGlass && newGlassAvailable)) {
                 val glassSettingsTitle = stringResource(R.string.glass_settings)
                 row(
                     glassSettingsTitle,

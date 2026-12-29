@@ -999,6 +999,9 @@ object AppSettings {
      */
     val glassOutsideNavBar = MutableStateFlow(false)
 
+    /** Glass terbaru (Android 13+); mati = glass lama beserta halaman setelannya. */
+    val newGlass = MutableStateFlow(true)
+
     /**
      * Menurunkan Liquid Glass menjadi frosted glass: tetap blur + tint + rim,
      * tetapi tanpa lensa refraksi, chromatic aberration, dan shadow. Jauh lebih
@@ -1817,6 +1820,8 @@ object AppSettings {
         }
         reduceDynamicBlur.value = prefs.getBoolean(KEY_REDUCE_BLUR, false)
         liquidGlass.value = prefs.getBoolean(KEY_LIQUID_GLASS, true)
+        newGlass.value = prefs.getBoolean(KEY_NEW_GLASS, true)
+        com.music.zenith.ui.components.GlassEngines.useNewGlass = newGlass.value
         glassOutsideNavBar.value = prefs.getBoolean(KEY_GLASS_OUTSIDE_NAV_BAR, true)
         frostedGlass.value = prefs.getBoolean(KEY_FROSTED_GLASS, false)
         popupGlassClarityLevel.value = prefs.getFloat(KEY_POPUP_GLASS_CLARITY, POPUP_CLARITY_DEFAULT)
@@ -2886,6 +2891,12 @@ object AppSettings {
     fun setLiquidGlass(value: Boolean) {
         liquidGlass.value = value
         prefs.edit().putBoolean(KEY_LIQUID_GLASS, value).apply()
+    }
+
+    fun setNewGlass(value: Boolean) {
+        newGlass.value = value
+        com.music.zenith.ui.components.GlassEngines.useNewGlass = value
+        prefs.edit().putBoolean(KEY_NEW_GLASS, value).apply()
     }
 
     fun setGlassOutsideNavBar(value: Boolean) {
@@ -4408,6 +4419,7 @@ object AppSettings {
     private const val KEY_LIBRARY_LAYOUT = "library_layout"
     private const val KEY_REDUCE_BLUR = "reduce_dynamic_blur"
     private const val KEY_LIQUID_GLASS = "liquid_glass"
+    private const val KEY_NEW_GLASS = "new_glass"
     private const val KEY_GLASS_OUTSIDE_NAV_BAR = "glass_outside_nav_bar"
     private const val KEY_FROSTED_GLASS = "frosted_glass"
     private const val KEY_GLASS_CLARITY = "glass_clarity"

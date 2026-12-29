@@ -1,6 +1,9 @@
 package com.music.zenith.ui.components
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.Shape
@@ -81,9 +84,17 @@ interface GlassEngine {
 object GlassEngines {
     private const val IMPLEMENTATION = "com.music.zenith.applemusicblur.GlassEngineImpl"
 
-    val current: GlassEngine? by lazy {
+    private val engine: GlassEngine? by lazy {
         runCatching {
             Class.forName(IMPLEMENTATION).getDeclaredConstructor().newInstance() as GlassEngine
         }.getOrNull()
     }
+
+    /** Pilihan pengguna: true = glass terbaru, false = glass lama. */
+    var useNewGlass by mutableStateOf(true)
+
+    val hasNewGlass: Boolean get() = engine != null
+
+    /** Null saat glass lama dipilih, sehingga semua permukaan memakai glass lama. */
+    val current: GlassEngine? get() = if (useNewGlass) engine else null
 }

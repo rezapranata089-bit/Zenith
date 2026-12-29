@@ -1010,6 +1010,10 @@
     <string name="liquid_glass_subtitle">Efek kaca pada bilah navigasi. Khusus Android 12+.</string>
     <string name="glass_outside_nav_bar">Kaca di Luar Bilah Navigasi</string>
     <string name="glass_outside_nav_bar_subtitle">Efek kaca tetap dipakai di semua tampilan kecuali bilah navigasi dan mini player. Khusus Android 12+.</string>
+    <string name="glass_mode">Gaya Kaca</string>
+    <string name="glass_mode_subtitle">Kaca baru tidak punya setelan tambahan. Pilih Lama untuk mengaturnya.</string>
+    <string name="glass_mode_classic">Lama</string>
+    <string name="glass_mode_new">Baru</string>
 
     <string name="liquid_glass_unavailable">Memerlukan Android 12 atau yang lebih baru</string>
 
