@@ -808,6 +808,8 @@ private fun <T : Any> IosMenuPopoverImpl(
             ) {
                 if (glasmioPlate && backdrop != null) {
                     GlasmioPlate(backdrop, 30.dp, Modifier.matchParentSize())
+                    // Lapisan gelap yang sama dengan menu urutkan.
+                    Box(Modifier.matchParentSize().popupShade(if (iosMenuColors().dark) 1f else 0.5f))
                 }
                 // The rows in a layer of their own. The frost under them is
                 // drawn again on every frame of the growth — it holds the

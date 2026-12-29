@@ -113,6 +113,7 @@ internal fun IosStackedSubmenu(
             ) {
                 if (glasmioPlate && backdrop != null) {
                     GlasmioPlate(backdrop, 24.dp, Modifier.matchParentSize())
+                    Box(Modifier.matchParentSize().popupShade(if (colors.dark) 1f else 0.5f))
                 }
                 Column(Modifier.fillMaxWidth().padding(vertical = 6.dp), content = child)
             }
