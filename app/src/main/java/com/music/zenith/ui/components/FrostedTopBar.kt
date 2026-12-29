@@ -681,6 +681,7 @@ private fun artworkPageSurface(
                 Modifier.border(GLASS_EDGE_WIDTH, navEdgeColor(), shape)
             },
         )
+        .glasmioPressLight(useLiquidGlass)
 }
 
 /**

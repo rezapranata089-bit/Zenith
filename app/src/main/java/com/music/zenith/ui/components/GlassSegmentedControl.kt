@@ -1,10 +1,21 @@
 package com.music.zenith.ui.components
 
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import android.os.Build
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.music.zenith.data.settings.AppSettings
+
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -57,6 +68,44 @@ fun GlassSegmentedControl(
                 maxLines = 1,
                 softWrap = false,
             )
+        }
+        // Kaca Glasmio seperti Meilo, termasuk saat label tidak muat (bisa digeser).
+        val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+        val engine = GlassEngines.current
+        if (engine != null && isGlassSupported() && !reduceDynamicBlur && LocalLiquidGlassEnabled.current &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+        ) {
+            val scrollable = widest * options.size > room
+            val scrollState = rememberScrollState()
+            val viewport = constraints.maxWidth
+            // Segmen terpilih digeser ke tengah.
+            LaunchedEffect(selectedIndex, scrollable, widest, viewport) {
+                if (scrollable && selectedIndex in options.indices) {
+                    val target = widest * (selectedIndex + 0.5f) - viewport / 2f
+                    scrollState.animateScrollTo(target.toInt().coerceAtLeast(0))
+                }
+            }
+            val controlModifier = if (scrollable) {
+                Modifier.width(with(density) { (widest * options.size).toDp() })
+            } else {
+                Modifier.fillMaxWidth()
+            }
+            Box(
+                if (scrollable) {
+                    Modifier.fillMaxWidth().horizontalScroll(scrollState)
+                } else {
+                    Modifier.fillMaxWidth()
+                },
+            ) {
+                engine.SegmentedControl(
+                    options = options,
+                    selectedIndex = selectedIndex.takeIf { it in options.indices },
+                    onSelect = onSelect,
+                    modifier = controlModifier,
+                    enabled = enabled,
+                )
+            }
+            return@BoxWithConstraints
         }
         if (widest * options.size > room) {
             // Tidak muat sama lebar: tetap liquid, tapi track-nya bisa digeser.

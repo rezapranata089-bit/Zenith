@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import android.os.Build
+import androidx.compose.runtime.CompositionLocalProvider
+
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -83,6 +86,29 @@ fun IosSlider(
     val thumbWidthPx = with(density) { SliderThumbWidth.toPx() }
     val scope = rememberCoroutineScope()
     val latestOnValueChange by rememberUpdatedState(onValueChange)
+
+    // Kaca Glasmio seperti Meilo.
+    val engine = GlassEngines.current
+    if (engine != null && glassOk && span > 0f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        engine.Slider(
+            value = value.coerceIn(rangeStart, rangeEnd),
+            onValueChange = { next ->
+                val snapped = if (steps > 0) {
+                    val stops = steps + 1
+                    val fraction = (next - rangeStart) / span
+                    rangeStart + span * ((fraction * stops).roundToInt() / stops.toFloat())
+                } else {
+                    next
+                }
+                latestOnValueChange(snapped)
+            },
+            valueRange = valueRange,
+            modifier = modifier,
+            enabled = enabled,
+            activeColor = active,
+        )
+        return
+    }
 
     var widthPx by remember { mutableFloatStateOf(0f) }
     var didDrag by remember { mutableStateOf(false) }

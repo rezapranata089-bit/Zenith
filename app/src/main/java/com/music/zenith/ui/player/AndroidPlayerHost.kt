@@ -35,7 +35,11 @@ import com.music.zenith.ui.components.backdrop.backdrops.LayerBackdrop
 import com.music.zenith.ui.components.backdrop.backdrops.layerBackdrop
 import com.music.zenith.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.music.zenith.ui.components.isGlassSupported
+import com.music.zenith.ui.components.canUseGlasmioPlate
+import com.music.zenith.ui.components.glasmioGlass
 import com.music.zenith.ui.components.liquidGlassRim
+import com.music.zenith.ui.components.canUseGlasmioPlate
+import com.music.zenith.ui.components.glasmioGlass
 import com.music.zenith.ui.components.liquidGlass
 import com.music.zenith.ui.components.navGlassTint
 import androidx.compose.ui.graphics.luminance
@@ -447,6 +451,7 @@ private class BackdropPlayerFrost(private val backdrop: LayerBackdrop) : PlayerF
     ): Modifier {
         // Only a light popup passes a light fill; drawers stay dark.
         val dark = fill.luminance() < 0.5f
+        if (canUseGlasmioPlate(backdrop)) return glasmioGlass(backdrop, shape, dark)
         return liquidGlass(
             shape = shape,
             surfaceTint = navGlassTint(dark = dark),

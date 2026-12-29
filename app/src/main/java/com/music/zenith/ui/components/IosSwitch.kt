@@ -18,6 +18,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SwitchColors
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import android.os.Build
+import androidx.compose.runtime.CompositionLocalProvider
+
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -151,6 +154,13 @@ fun IosSwitch(
         // Dibalik oleh barisnya: thumb terangkat selama menempuh jarak.
         if (anim.requestedValue != target) anim.animateToValue(target)
         settled = true
+    }
+
+    // Kaca Glasmio seperti Meilo; read-out (onCheckedChange null) tetap memakai gambar lama.
+    val engine = GlassEngines.current
+    if (engine != null && glassOk && onCheckedChange != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        engine.Switch(checked, onCheckedChange, modifier.minimumInteractiveComponentSize(), enabled)
+        return
     }
 
     val trackBackdrop = rememberLayerBackdrop()

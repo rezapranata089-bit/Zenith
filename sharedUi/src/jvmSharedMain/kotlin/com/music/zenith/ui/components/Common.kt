@@ -1623,10 +1623,25 @@ fun MessageState(
             textAlign = TextAlign.Center,
         )
         if (actionLabel != null && onAction != null) {
-            Button(onClick = onAction) { Text(actionLabel) }
+            Button(
+                onClick = onAction,
+                modifier = Modifier
+                    .height(40.dp)
+                    .then(LocalButtonRim.current?.invoke() ?: Modifier),
+            ) {
+                Text(actionLabel)
+            }
         }
     }
 }
+
+/** Tepi kaca untuk tombol bergaris di kode bersama; dipasang oleh platform. */
+val LocalButtonRim =
+    androidx.compose.runtime.staticCompositionLocalOf<(@Composable () -> Modifier)?> { null }
+
+/** Permukaan [PillTextField] yang bisa diganti oleh platform, misalnya dengan kaca. */
+val LocalPillFieldSurface =
+    androidx.compose.runtime.staticCompositionLocalOf<(@Composable (Color) -> Modifier)?> { null }
 
 /**
  * The narrow, pill-shaped text field this app uses instead of Material's
@@ -1664,7 +1679,10 @@ fun PillTextField(
         modifier = modifier
             .fillMaxWidth()
             .height(40.dp)
-            .background(container, RoundedCornerShape(11.dp))
+            .then(
+                LocalPillFieldSurface.current?.invoke(container)
+                    ?: Modifier.background(container, RoundedCornerShape(11.dp)),
+            )
             .padding(horizontal = 12.dp),
         contentAlignment = Alignment.CenterStart,
     ) {

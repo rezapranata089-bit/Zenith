@@ -96,6 +96,8 @@ import com.music.zenith.ui.components.isGlassSupported
 import com.music.zenith.ui.components.LocalLiquidGlassEnabled
 import com.music.zenith.ui.components.liquidGlassRim
 import com.music.zenith.ui.components.menuBackdropFrost
+import com.music.zenith.ui.components.canUseGlasmioPlate
+import com.music.zenith.ui.components.glasmioGlass
 import com.music.zenith.ui.components.rememberJellyMenuTouch
 import com.music.zenith.ui.components.touchGlow
 import com.music.zenith.ui.icons.SfIcons
@@ -239,6 +241,7 @@ internal fun ReplayPeriodDropdown(
     val frostSource: Backdrop? = if (still != null && still.hasStill) backdrop else glassSource ?: backdrop
     val frost = frostSource != null && !reduceDynamicBlur && isGlassSupported() &&
         (frostSource !== backdrop || still == null || still.hasStill)
+    val glasmio = canUseGlasmioPlate(frostSource)
     val density = LocalDensity.current
     val progress by animateFloatAsState(
         targetValue = if (expanded) 1f else 0f,
@@ -302,7 +305,9 @@ internal fun ReplayPeriodDropdown(
                     // Pill dan popup: blur saja tanpa lensa, rim tetap.
                     Modifier
                         .then(
-                            if (frost && frostSource != null) {
+                            if (glasmio) {
+                                Modifier.glasmioGlass(frostSource!!, shape)
+                            } else if (frost && frostSource != null) {
                                 Modifier.menuBackdropFrost(frostSource, shape, fill)
                             } else {
                                 Modifier.background(fill, shape)
@@ -317,9 +322,9 @@ internal fun ReplayPeriodDropdown(
                             ),
                             shape,
                         )
-                        .border(0.5.dp, edge, shape)
+                        .border(0.5.dp, if (glasmio) Color.Transparent else edge, shape)
                         .then(
-                            if (useGlass) {
+                            if (useGlass && !glasmio) {
                                 // Rim yang sama dengan tombol back.
                                 Modifier
                                     .liquidGlassRim(shape)

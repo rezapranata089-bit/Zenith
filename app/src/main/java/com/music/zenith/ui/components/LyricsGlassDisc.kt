@@ -72,6 +72,7 @@ fun lyricsGlassDiscSurface(active: Boolean, source: Backdrop): Modifier? {
             frostedOverride = false,
         )
         .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
+        .glasmioPressLight()
 }
 
 /**

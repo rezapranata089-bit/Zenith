@@ -30,6 +30,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -209,8 +210,9 @@ fun SongActionsMenu(
     var showingSongInfo by remember(song.videoId) { mutableStateOf(false) }
     var pickingSleepTimer by remember { mutableStateOf(false) }
     var pickingSpeed by remember { mutableStateOf(false) }
-    // The rarer rows live on a second page, swapped in place by "More".
-    var showingMore by remember(song.videoId) { mutableStateOf(false) }
+    // The rarer rows live on a second page, stacked over the first by "More".
+    var moreOpen by remember(song.videoId) { mutableStateOf(false) }
+    var lastPickerWasSpeed by remember { mutableStateOf(false) }
     // A menu has no pages to swap, so Song Info opens as a dialog.
     if (showingSongInfo) SongInfoDialog(song) { showingSongInfo = false }
     // Neutral rather than the sleeve's colours: the panel floats over the page
@@ -223,7 +225,7 @@ fun SongActionsMenu(
     // rate, save, queue into a playlist, fetch again, or share a link for.
     val isOffline = song.localUri != null
 
-    val rows: @Composable ColumnScope.() -> Unit = {
+    val rows: @Composable ColumnScope.(Boolean) -> Unit = { showingMore ->
         // Groups are drawn as they turn out to have something in them, and the
         // separator goes *before* a group, never after — so a menu whose last
         // group is empty doesn't end on a stray line.
@@ -243,7 +245,7 @@ fun SongActionsMenu(
                 icon = SfIcons.ArrowBack,
                 label = stringResource(R.string.back),
                 accent = palette.accent,
-            ) { showingMore = false }
+            ) { moreOpen = false }
         }
 
         // Leads with the actions it is opened for most, as tiles: the rating
@@ -473,7 +475,7 @@ fun SongActionsMenu(
                 icon = SfIcons.Sliders,
                 label = stringResource(R.string.more),
                 accent = palette.accent,
-            ) { showingMore = true }
+            ) { moreOpen = true }
         }
         }
 
@@ -566,19 +568,31 @@ fun SongActionsMenu(
 
     CompositionLocalProvider(LocalActionRowStyle provides ActionRowStyle.Menu) {
         Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-            // The player's menu has the sleep timer, and swaps its rows for
-            // the picker in place.
-            if (pickingSleepTimer) {
-                Column(Modifier.fillMaxWidth().jellyPopIn(startAt = 0.4f)) {
-                    SleepTimerPicker(palette = palette, onBack = { pickingSleepTimer = false })
-                }
-            } else if (pickingSpeed) {
-                Column(Modifier.fillMaxWidth().jellyPopIn(startAt = 0.4f)) {
-                    PlaybackSpeedPage(palette = palette, onBack = { pickingSpeed = false })
-                }
-            } else {
-                rows()
+            val pickerOpen = pickingSleepTimer || pickingSpeed
+            if (pickerOpen) SideEffect { lastPickerWasSpeed = pickingSpeed }
+            val closePicker = {
+                pickingSleepTimer = false
+                pickingSpeed = false
             }
+            IosStackedSubmenu(
+                open = pickerOpen,
+                onBack = closePicker,
+                parent = {
+                    IosStackedSubmenu(
+                        open = moreOpen,
+                        onBack = { moreOpen = false },
+                        parent = { rows(false) },
+                        child = { rows(true) },
+                    )
+                },
+                child = {
+                    if (pickingSpeed || (!pickingSleepTimer && lastPickerWasSpeed)) {
+                        PlaybackSpeedPage(palette = palette, onBack = closePicker)
+                    } else {
+                        SleepTimerPicker(palette = palette, onBack = closePicker)
+                    }
+                },
+            )
         }
     }
 }

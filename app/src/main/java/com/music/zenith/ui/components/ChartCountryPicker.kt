@@ -126,6 +126,7 @@ fun ChartCountryDropdown(
     var collapsedWidth by remember(label) { mutableStateOf(0.dp) }
     // Radius 26dp is clamped to a full capsule while the box is one button tall.
     val shape = remember { RoundedCornerShape(26.dp) }
+    val glasmio = canUseGlasmioPlate(backdrop) && p > 0f
     val slab = if (frost) navGlassTint(colors.dark) else colors.fill
     val fill = lerpColor(content.copy(alpha = 0.08f), slab, p)
     val widthModifier = if (collapsedWidth > 0.dp) {
@@ -140,14 +141,23 @@ fun ChartCountryDropdown(
             .shadow(lerpDp(0.dp, 20.dp, p), shape, clip = false)
             .clip(shape)
             .then(
-                if (frost && p > 0f && backdrop != null) {
+                if (glasmio) {
+                    Modifier.glasmioGlass(backdrop!!, shape)
+                } else if (frost && p > 0f && backdrop != null) {
                     Modifier.menuBackdropFrost(backdrop, shape, fill)
                 } else {
                     Modifier.background(fill, shape)
                 },
             )
-            .liquidGlassRim(shape)
-            .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
+            .then(
+                if (glasmio) {
+                    Modifier
+                } else {
+                    Modifier
+                        .liquidGlassRim(shape)
+                        .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
+                },
+            )
             .touchGlow()
             .iosMenuTouchHost(touch, colors.pressed),
     ) {

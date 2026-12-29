@@ -238,6 +238,9 @@ fun DownloadManagerPage(
                     )
                     if (session.busy) {
                         TextButton(
+                            modifier = Modifier
+                                .height(40.dp)
+                                .liquidGlassRim(CircleShape),
                             onClick = {
                                 // Only what is still going. Cancelling a finished
                                 // row would drop it from the list, which is the
@@ -250,6 +253,9 @@ fun DownloadManagerPage(
                         }
                     } else {
                         TextButton(
+                            modifier = Modifier
+                                .height(40.dp)
+                                .liquidGlassRim(CircleShape),
                             onClick = {
                                 DownloadSession.clear()
                                 onCleared()

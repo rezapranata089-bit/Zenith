@@ -1,6 +1,7 @@
 package com.music.zenith.ui.components
 
 import com.music.zenith.ui.icons.ZenithIcons
+import android.os.Build
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import com.music.zenith.ui.player.LyricsMenuEntry
@@ -321,6 +322,8 @@ fun GlassSearchBar(
     }
 
     val shape = remember { RoundedCornerShape(percent = 50) }
+    val fieldBackdrop = LocalAppBackdrop.current
+    val glasmio = glass && canUseGlasmioPlate(fieldBackdrop)
     val contentColor = glassContentColor()
     val tint = contentColor.copy(alpha = 0.88f)
     // Source picker: the same globe popover as the lyrics controls, anchored to this button.
@@ -432,7 +435,9 @@ fun GlassSearchBar(
                     scaleY = 1f - 0.35f * f
                 }
                 .then(
-                    if (glass) {
+                    if (glasmio && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        Modifier.glasmioGlass(fieldBackdrop, shape)
+                    } else if (glass) {
                         Modifier.liquidGlass(shape = shape, edgeDepth = barLayout.edgeDepth)
                     } else {
                         navFrostModifier(shape, hazeState)
@@ -523,7 +528,9 @@ fun GlassSearchBar(
                     height = { rowHeight(progress()) },
                 )
                 .then(
-                    if (glass) {
+                    if (glasmio && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        Modifier.glasmioGlass(fieldBackdrop, shape)
+                    } else if (glass) {
                         Modifier.liquidGlass(shape = shape, edgeDepth = barLayout.edgeDepth)
                     } else {
                         navFrostModifier(shape, hazeState)

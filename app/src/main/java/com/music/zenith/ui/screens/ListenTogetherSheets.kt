@@ -27,6 +27,8 @@ import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import com.music.zenith.ui.components.SheetGlassButton
+import com.music.zenith.ui.components.liquidGlassRim
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -236,7 +238,10 @@ internal fun PartyLanding(
             onClick = onCreate,
             enabled = enabled,
             shape = RoundedCornerShape(percent = 50),
-            modifier = Modifier.fillMaxWidth().height(52.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp)
+                .liquidGlassRim(RoundedCornerShape(percent = 50)),
         ) {
             Text(
                 text = stringResource(R.string.listen_together_create_action),
@@ -380,10 +385,9 @@ internal fun CreatePartySheet(
             }
         }
         Spacer(Modifier.height(24.dp))
-        Button(
+        SheetGlassButton(
             onClick = onCreate,
             enabled = enabled && !busy,
-            shape = RoundedCornerShape(percent = 50),
             modifier = Modifier.fillMaxWidth().height(52.dp),
         ) {
             Text(
@@ -464,10 +468,9 @@ internal fun JoinPartySheet(
             onSubmit = onSubmit,
         )
         Spacer(Modifier.height(20.dp))
-        Button(
+        SheetGlassButton(
             onClick = onSubmit,
             enabled = enabled && !busy && code.length == ListenTogether.CODE_LENGTH,
-            shape = RoundedCornerShape(percent = 50),
             modifier = Modifier.fillMaxWidth().height(52.dp),
         ) {
             Text(
@@ -622,10 +625,9 @@ internal fun JoinConfirmSheet(
             )
         }
         Spacer(Modifier.height(20.dp))
-        Button(
+        SheetGlassButton(
             onClick = onJoin,
             enabled = !busy && !preview.isFull,
-            shape = RoundedCornerShape(percent = 50),
             modifier = Modifier.fillMaxWidth().height(52.dp),
         ) {
             Text(
@@ -684,9 +686,8 @@ internal fun InviteSheet(
     ) {
         SheetHeader(title = stringResource(R.string.listen_together_invite_title))
         Spacer(Modifier.height(20.dp))
-        Button(
+        SheetGlassButton(
             onClick = onShareLink,
-            shape = RoundedCornerShape(percent = 50),
             modifier = Modifier.fillMaxWidth().height(52.dp),
         ) {
             Icon(Icons.Rounded.Link, contentDescription = null, modifier = Modifier.size(20.dp))

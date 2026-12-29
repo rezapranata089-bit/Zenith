@@ -567,6 +567,17 @@ class FloatingTabBarScrollConnection(
     private var speedShrink = 0f
     private var lastScrollMs = 0L
 
+    /** 0..1: seberapa jauh geseran jari menuju mode inline; 0 lagi begitu jari dilepas. */
+    var scrollHint by androidx.compose.runtime.mutableFloatStateOf(0f)
+        private set
+
+    override suspend fun onPreFling(
+        available: androidx.compose.ui.unit.Velocity,
+    ): androidx.compose.ui.unit.Velocity {
+        scrollHint = 0f
+        return androidx.compose.ui.unit.Velocity.Zero
+    }
+
     /** Dipanggil bar setelah perubahan bentuk ditangani, supaya progres mulai dari nol lagi. */
     fun consumeCollapse() {
         collapseProgress = 0f
@@ -650,6 +661,11 @@ class FloatingTabBarScrollConnection(
 
         if (inlineBehavior == FloatingTabBarInlineBehavior.OnScrollDown && !isInline) {
             collapseProgress = if (accumulatedScroll < 0f) speedShrink else 0f
+        }
+        scrollHint = if (source == NestedScrollSource.UserInput && !isInline && accumulatedScroll < 0f) {
+            (-accumulatedScroll / scrollThresholdPx).coerceIn(0f, 1f)
+        } else {
+            0f
         }
 
         return Offset.Zero // Don't consume the scroll, let it pass through

@@ -154,13 +154,17 @@ fun PlaylistPickerSheet(
         }
     }
 
+    val backdrop = LocalAppBackdrop.current
+    val glass = canUseGlasmioPlate(backdrop)
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         // It reaches the top of the screen, where corners would only cut two
         // notches out of the status bar's background.
         shape = RectangleShape,
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = if (glass) Color.Transparent else MaterialTheme.colorScheme.background,
+        contentColor = MaterialTheme.colorScheme.onBackground,
         dragHandle = null,
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         // Back is this sheet's to carry out, below: left to M3 it closes the whole
@@ -174,6 +178,7 @@ fun PlaylistPickerSheet(
         Column(
             Modifier
                 .fillMaxSize()
+                .then(if (glass) Modifier.glasmioGlass(backdrop, RoundedCornerShape(0.dp)) else Modifier)
                 .statusBarsPadding(),
         ) {
             if (creating) {
@@ -277,9 +282,8 @@ fun PlaylistPickerSheet(
                         }
                         // Tombol di bawah: dekat jempol, muncul begitu ada yang dipilih.
                         if (selected.isNotEmpty()) {
-                            Button(
+                            SheetGlassButton(
                                 onClick = { closeAfter { onAdd(playlists.filter { it.playlistId in selected }) } },
-                                shape = RoundedCornerShape(26.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 22.dp, vertical = 12.dp)
@@ -299,6 +303,63 @@ fun PlaylistPickerSheet(
                     }
                 }
             }
+        }
+    }
+}
+
+/** Alas kaca bulat untuk tombol ikon di top bar sheet. */
+@Composable
+private fun Modifier.sheetGlassCircle(): Modifier {
+    val backdrop = LocalAppBackdrop.current
+    return if (canUseGlasmioPlate(backdrop)) {
+        glassJelly()
+            .clip(CircleShape)
+            .glasmioGlass(backdrop, CircleShape)
+    } else {
+        this
+    }
+}
+
+/** Tombol utama sheet: kaca berwarna aksen, atau tombol Material saat kaca mati. */
+@Composable
+internal fun SheetGlassButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val backdrop = LocalAppBackdrop.current
+    val shape = RoundedCornerShape(26.dp)
+    if (!canUseGlasmioPlate(backdrop)) {
+        Button(
+            onClick = onClick,
+            enabled = enabled,
+            shape = shape,
+            modifier = modifier,
+            content = content,
+        )
+        return
+    }
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = modifier
+            .glassJelly()
+            .clip(shape)
+            .glasmioGlass(backdrop, shape)
+            .background(scheme.primary.copy(alpha = if (enabled) 0.82f else 0.24f))
+            .clickable(
+                enabled = enabled,
+                role = androidx.compose.ui.semantics.Role.Button,
+                onClick = onClick,
+            ),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.material3.LocalContentColor provides
+                if (enabled) scheme.onPrimary else scheme.onSurfaceVariant,
+        ) {
+            content()
         }
     }
 }
@@ -324,7 +385,7 @@ private fun SheetTopBar(
             .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = onLeading) {
+        IconButton(onClick = onLeading, modifier = Modifier.sheetGlassCircle()) {
             Icon(
                 leadingIcon,
                 contentDescription = leadingDescription,
@@ -332,7 +393,11 @@ private fun SheetTopBar(
             )
         }
         title()
-        IconButton(onClick = onConfirm, enabled = confirmEnabled) {
+        IconButton(
+            onClick = onConfirm,
+            enabled = confirmEnabled,
+            modifier = Modifier.sheetGlassCircle(),
+        ) {
             Icon(
                 SfIcons.Check,
                 contentDescription = confirmDescription,
@@ -665,10 +730,9 @@ private fun NewPlaylistForm(
             }
         }
 
-        Button(
+        SheetGlassButton(
             onClick = submit,
             enabled = name.isNotBlank(),
-            shape = RoundedCornerShape(26.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 22.dp, vertical = 22.dp)

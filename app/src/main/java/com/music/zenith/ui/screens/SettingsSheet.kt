@@ -2735,12 +2735,10 @@ fun SettingsScreen(
             onDismissRequest = { showListenBrainzTokenDialog = false },
             title = { Text(stringResource(R.string.listenbrainz_token)) },
             text = {
-                OutlinedTextField(
+                com.music.zenith.ui.components.PillTextField(
                     value = tokenInput,
                     onValueChange = { tokenInput = it },
-                    label = { Text(stringResource(R.string.api_token)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = stringResource(R.string.api_token),
                 )
             },
             confirmButton = {
@@ -2777,20 +2775,17 @@ fun SettingsScreen(
                             modifier = Modifier.padding(bottom = 8.dp),
                         )
                     }
-                    OutlinedTextField(
+                    com.music.zenith.ui.components.PillTextField(
                         value = usernameInput,
                         onValueChange = { usernameInput = it },
-                        label = { Text(stringResource(R.string.username)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = stringResource(R.string.username),
                     )
                     Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
+                    com.music.zenith.ui.components.PillTextField(
                         value = passwordInput,
                         onValueChange = { passwordInput = it },
-                        label = { Text(stringResource(R.string.password)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = stringResource(R.string.password),
+                        isPassword = true,
                     )
                 }
             },
@@ -4492,12 +4487,10 @@ private fun LiquidGlassSettingsContent() {
             onDismissRequest = { showSavePresetDialog = false },
             title = { Text(stringResource(R.string.glass_preset_save_current)) },
             text = {
-                OutlinedTextField(
+                com.music.zenith.ui.components.PillTextField(
                     value = nameInput,
                     onValueChange = { nameInput = it.take(AppSettings.GLASS_USER_PRESET_NAME_MAX) },
-                    label = { Text(stringResource(R.string.glass_preset_name)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = stringResource(R.string.glass_preset_name),
                 )
             },
             confirmButton = {

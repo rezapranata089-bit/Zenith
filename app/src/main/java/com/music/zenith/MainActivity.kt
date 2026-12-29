@@ -270,6 +270,8 @@ import com.music.zenith.ui.components.BottomTab
 import com.music.zenith.ui.components.FLOATING_BAR_MAX_WIDTH
 import com.music.zenith.ui.components.GlassMiniPlayer
 import com.music.zenith.ui.components.GlassNavBar
+import com.music.zenith.ui.components.recordForGlasmio
+import com.music.zenith.ui.components.rememberGlasmioPageBackdrop
 import com.music.zenith.ui.components.GlassSearchBar
 import com.music.zenith.ui.components.searchMiniRise
 import com.music.zenith.ui.components.searchMiniHide
@@ -281,6 +283,9 @@ import com.music.zenith.ui.components.floatingtabbar.rememberFloatingTabBarScrol
 import com.music.zenith.ui.components.FrostedTopBar
 import com.music.zenith.ui.components.LastfmLoginAlert
 import com.music.zenith.ui.components.LocalAppBackdrop
+import com.music.zenith.ui.components.GlassModalBottomSheet
+import com.music.zenith.ui.components.GlassExpandedSheet
+import com.music.zenith.ui.components.LocalGlassSheet
 import com.music.zenith.ui.components.AppSegmentedControlStyle
 import com.music.zenith.ui.components.LocalLiquidGlassEnabled
 import com.music.zenith.ui.components.liquidGlassRim
@@ -524,6 +529,10 @@ class MainActivity : AppCompatActivity() {
                     LocalLiquidGlassEnabled provides (liquidGlassEnabled || glassOutsideNavBar),
                     com.music.zenith.ui.components.LocalNavBarGlass provides liquidGlassEnabled,
                     LocalSegmentedControlStyle provides AppSegmentedControlStyle,
+                    com.music.zenith.ui.components.LocalPillFieldSurface provides
+                        com.music.zenith.ui.components.PillFieldGlass,
+                    com.music.zenith.ui.components.LocalButtonRim provides
+                        com.music.zenith.ui.components.ButtonGlassRim,
                     LocalShareIcon provides SfIcons.Share,
                     LocalCloseIcon provides SfIcons.Close,
                     LocalMostPlayedArt provides { covers, motion, modifier ->
@@ -541,6 +550,7 @@ class MainActivity : AppCompatActivity() {
                         MixLoopVideo(title, playing, modifier)
                     },
                     LocalAppBackdrop provides appBackdrop,
+                    LocalGlassSheet provides { onDismiss, content -> GlassExpandedSheet(onDismiss, content) },
                     LocalLyricsGlassDisc provides { active -> lyricsGlassDiscSurface(active, lyricsBackdrop) },
                     LocalLyricsGlassSource provides { content -> lyricsGlassSource(content, lyricsBackdrop) },
                     LocalLyricsMenuPopover provides { open, anchor, onDismiss, entries, haze ->
@@ -781,6 +791,7 @@ private fun ZenithApp(
     // here, and only while the customizer is open: a layer clips what a bar paints
     // past its bounds, such as its shadow.
     val barsBackdrop = rememberLayerBackdrop()
+    val glasmioBackdrop = rememberGlasmioPageBackdrop(navGlass && !reduceDynamicBlur)
     val customizerOpen = com.music.zenith.ui.screens.AlbumCustomizer.panel != null
     val barsRecord = if (glassSamplesBackdrop && customizerOpen) {
         Modifier.layerBackdrop(barsBackdrop)
@@ -3369,6 +3380,7 @@ private fun ZenithApp(
                     Modifier
                         .fillMaxSize()
                         .hazeSource(hazeState)
+                        .recordForGlasmio(glasmioBackdrop)
                         .then(
                             if (glassActive && glassSamplesBackdrop) {
                                 Modifier.layerBackdrop(appBackdrop)
@@ -5506,6 +5518,7 @@ private fun ZenithApp(
                         searchSeparate = searchTabSeparate,
                         glass = navGlass,
                         hazeState = hazeState,
+                        glasmioBackdrop = glasmioBackdrop,
                         scrollConnection = navBarScroll,
                         song = player.song,
                         isPlaying = player.isPlaying,
@@ -6267,14 +6280,13 @@ private fun ZenithApp(
         // ---- Share the Replay ----
         if (showReplayShare) {
             replay.summary?.takeUnless { it.isEmpty }?.let { summary ->
-                ModalBottomSheet(
+                GlassModalBottomSheet(
                     onDismissRequest = { showReplayShare = false },
                     // Straight to full height. The sheet is a picture and two
                     // buttons, and half-open it showed the picture with both
                     // buttons below the fold — a sheet whose only two controls
                     // need a drag to reach.
                     sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-                    containerColor = MaterialTheme.colorScheme.background,
                 ) {
                     ReplayShareSheet(
                         summary = summary,
@@ -6931,13 +6943,12 @@ private fun ZenithApp(
             // floating over the page: the menu hands it on, and the form comes up
             // here on a sheet of its own.
             browseActions?.takeIf { browseRenameInSheet }?.let { target ->
-                ModalBottomSheet(
+                GlassModalBottomSheet(
                     onDismissRequest = { browseActions = null },
                     // Langsung tinggi penuh. Setengah terbuka, sheet berhenti di
                     // tengah layar dan bagian bawahnya (kolom nama + Save) berada
                     // di balik keyboard, tidak terjangkau oleh scroll form.
                     sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-                    containerColor = MaterialTheme.colorScheme.background,
                 ) {
                     browseMenuBody(target)
                 }

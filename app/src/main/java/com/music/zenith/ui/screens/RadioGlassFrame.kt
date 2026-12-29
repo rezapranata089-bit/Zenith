@@ -22,6 +22,7 @@ import com.music.zenith.ui.components.LocalLiquidGlassEnabled
 import com.music.zenith.ui.components.backdrop.backdrops.layerBackdrop
 import com.music.zenith.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.music.zenith.ui.components.glassContentColor
+import com.music.zenith.ui.components.glasmioPressLight
 import com.music.zenith.ui.components.glassJelly
 import com.music.zenith.ui.components.isGlassSupported
 import com.music.zenith.ui.components.liquidGlass
@@ -50,6 +51,7 @@ fun RadioGlassFrame(onBack: () -> Unit, content: @Composable () -> Unit) {
                 .size(44.dp)
                 .then(surface)
                 .clip(CircleShape)
+                .glasmioPressLight(useGlass)
                 .clickable(role = Role.Button, onClick = onBack),
             contentAlignment = Alignment.Center,
         ) {

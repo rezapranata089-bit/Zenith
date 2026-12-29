@@ -215,6 +215,8 @@ fun Modifier.iosMenuPanel(
             menuFrost(if (glassOn && fillOverride == null) fill else frostFill, alpha = fill.alpha)
         }
         shadowed.clip(IosMenuShape).optimizedHazeEffect(state = hazeState, style = style)
+    } else if (backdropFrost && canUseGlasmioPlate(backdrop)) {
+        glasmioGlass(backdrop!!, RoundedCornerShape(30.dp))
     } else if (backdropFrost) {
         // Resep kaca yang sama persis dengan nav bar, termasuk slider glass app.
         liquidGlass(
@@ -693,7 +695,11 @@ private fun <T : Any> IosMenuPopoverImpl(
     // The same window morph the alerts use: the panel grows out of the ⋮ or ⋯
     // that opened it and folds back into it.
     val morphSpec = remember(morphAlphaRamp) {
-        if (morphAlphaRamp == null) MacOSPopupSpec() else MacOSPopupSpec(alphaRamp = morphAlphaRamp)
+        val base = MacOSPopupSpec(
+            openSpring = spring(dampingRatio = 0.85f, stiffness = 246.7f, visibilityThreshold = 0.001f),
+            closeSpring = spring(dampingRatio = 1f, stiffness = 246.7f, visibilityThreshold = 0.004f),
+        )
+        if (morphAlphaRamp == null) base else base.copy(alphaRamp = morphAlphaRamp)
     }
     LaunchedEffect(open) {
         if (open) {
@@ -744,6 +750,7 @@ private fun <T : Any> IosMenuPopoverImpl(
     val pressedColor = iosMenuColors().pressed
     val insets = WindowInsets.safeDrawing
     var overlayOffset by remember { mutableStateOf(Offset.Zero) }
+    val glasmioPlate = canUseGlasmioPlate(backdrop)
 
     Layout(
         modifier = Modifier
@@ -779,19 +786,29 @@ private fun <T : Any> IosMenuPopoverImpl(
                 Modifier
                     // Taps between rows land on the panel, not the scrim under it.
                     .pointerInput(Unit) {}
-                    .iosMenuPanel(
-                        translucent = true,
-                        backdrop = backdrop,
-                        hazeState = hazeState,
-                        castsShadow = false,
-                        frostAlpha = frostAlpha,
-                        glassRim = glassRim,
-                        neutralTint = neutralTint,
-                        darkNeutral = darkNeutral,
+                    .then(
+                        if (glasmioPlate) {
+                            Modifier.clip(IosMenuShape)
+                        } else {
+                            Modifier
+                            .iosMenuPanel(
+                                translucent = true,
+                                backdrop = backdrop,
+                                hazeState = hazeState,
+                                castsShadow = false,
+                                frostAlpha = frostAlpha,
+                                glassRim = glassRim,
+                                neutralTint = neutralTint,
+                                darkNeutral = darkNeutral,
+                            )
+                        },
                     )
                     .touchGlow(),
                 propagateMinConstraints = true,
             ) {
+                if (glasmioPlate && backdrop != null) {
+                    GlasmioPlate(backdrop, 30.dp, Modifier.matchParentSize())
+                }
                 // The rows in a layer of their own. The frost under them is
                 // drawn again on every frame of the growth — it holds the
                 // still in place while the panel scales over it — and drawn

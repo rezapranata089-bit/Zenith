@@ -241,6 +241,7 @@ fun DacVolumeHud(hazeState: HazeState) {
                         },
                     )
                     .border(0.5.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(percent = 50))
+                    .liquidGlassRim(RoundedCornerShape(percent = 50))
                     .pointerInput(Unit) {
                         var start = 0f
                         var travelled = 0f

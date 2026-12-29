@@ -29,7 +29,7 @@ buildscript {
          * palette in place, which is why prod builds were fine and only dev
          * crashed. Removable once AGP itself bundles something past 8.11.32.
          */
-        classpath("com.android.tools:r8:8.13.23")
+        // No R8 override: AGP 9.1 already bundles a newer one.
     }
 }
 /*
@@ -66,8 +66,8 @@ extra["zenithVersionName"] = "16.3.5"
 extra["zenithBetaSuffix"] = ""
 
 plugins {
-    id("com.android.application") version "8.10.1" apply false
-    id("com.android.library") version "8.10.1" apply false
+    id("com.android.application") version "9.1.1" apply false
+    id("com.android.library") version "9.1.1" apply false
     id("org.jetbrains.kotlin.android") version "2.5.0" apply false
     id("org.jetbrains.kotlin.multiplatform") version "2.5.0" apply false
     id("org.jetbrains.kotlin.plugin.compose") version "2.5.0" apply false

@@ -969,7 +969,9 @@ internal fun Modifier.alertGlass(shape: RoundedCornerShape): Modifier {
     // tidak punya apa pun untuk diblur, jadi kartu memakai slab pekat ala navbar.
     val glassOn = LocalLiquidGlassEnabled.current && isGlassSupported()
     val backdrop = LocalMenuBackdrop.current ?: LocalAppBackdrop.current
-    return if (glassOn && !reduceDynamicBlur) {
+    return if (canUseGlasmioPlate(backdrop)) {
+        glasmioGlass(backdrop, shape)
+    } else if (glassOn && !reduceDynamicBlur) {
         // Resep kaca yang sama persis dengan nav bar.
         liquidGlass(
             shape = shape,
@@ -997,9 +999,10 @@ internal fun Modifier.alertSurface(
 ): Modifier {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val colors = iosMenuColors()
+    val useGlasmio = canUseGlasmioPlate(LocalMenuBackdrop.current ?: LocalAppBackdrop.current)
     val surface = when {
         reduceDynamicBlur -> background(colors.fill)
-        !frosted || hazeState == null -> alertGlass(shape)
+        !frosted || hazeState == null || useGlasmio -> alertGlass(shape)
         else -> {
             val tint = if (LocalLiquidGlassEnabled.current && isGlassSupported()) {
                 navGlassTint(colors.dark)
@@ -1011,7 +1014,7 @@ internal fun Modifier.alertSurface(
     }
     // Alert di jendela sendiri sudah membawa rimnya; jangan tambah rim yang mengikuti slider.
     val ownGlass = LocalLiquidGlassEnabled.current && isGlassSupported() &&
-        !reduceDynamicBlur && (!frosted || hazeState == null)
+        !reduceDynamicBlur && (!frosted || hazeState == null || useGlasmio)
     val shaded = surface.popupShade(if (colors.dark) 1f else 0.5f)
     return if (ownGlass) shaded.touchGlow() else shaded.alertRim(shape).touchGlow()
 }

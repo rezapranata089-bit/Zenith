@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import com.music.zenith.ui.components.liquidGlassRim
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -145,7 +146,10 @@ fun SpotifyLibraryScreen(
                                 containerColor = SpotifyGreen,
                                 contentColor = Color.Black,
                             ),
-                            modifier = Modifier.fillMaxWidth().height(52.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(52.dp)
+                                .liquidGlassRim(CircleShape),
                         ) {
                             Text(
                                 text = stringResource(R.string.spotify_sign_in),
@@ -156,7 +160,10 @@ fun SpotifyLibraryScreen(
                         OutlinedButton(
                             onClick = onOpenTokenSetup,
                             shape = CircleShape,
-                            modifier = Modifier.fillMaxWidth().height(52.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(52.dp)
+                                .liquidGlassRim(CircleShape),
                         ) {
                             Text(
                                 text = stringResource(R.string.spotify_use_spdc_token),

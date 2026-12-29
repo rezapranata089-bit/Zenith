@@ -1,5 +1,6 @@
 package com.music.zenith.ui.components
 
+import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -59,6 +60,8 @@ fun SearchBottomField(
 
     val shape = remember { RoundedCornerShape(percent = 50) }
     val glass = LocalLiquidGlassEnabled.current && isGlassSupported()
+    val fieldBackdrop = LocalAppBackdrop.current
+    val glasmio = glass && canUseGlasmioPlate(fieldBackdrop)
     val ime = WindowInsets.ime
 
     Box(
@@ -67,7 +70,9 @@ fun SearchBottomField(
             .padding(horizontal = NAV_BAR_GUTTER)
             .height(SEARCH_PILL_HEIGHT)
             .then(
-                if (glass) {
+                if (glasmio && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    Modifier.glasmioGlass(fieldBackdrop, shape)
+                } else if (glass) {
                     Modifier.liquidGlass(shape = shape)
                 } else {
                     Modifier

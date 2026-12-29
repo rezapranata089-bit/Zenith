@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import com.music.zenith.ui.components.glassJelly
+import com.music.zenith.ui.components.glasmioPressLight
 import com.music.zenith.ui.components.liquidGlassRim
 import com.music.zenith.ui.components.LocalLiquidGlassEnabled
 import com.music.zenith.ui.components.isGlassSupported
@@ -3196,6 +3197,7 @@ private fun MixButton(
             .background(fill, CircleShape)
             .liquidGlassRim(CircleShape)
             .border(1.dp, Color.White.copy(alpha = TOP_RELEASE_EDGE_ALPHA), CircleShape)
+            .glasmioPressLight()
             .clickable {
                 haptics.play(Haptic.Resume)
                 onClick()
@@ -3244,9 +3246,8 @@ private fun MixDescription(title: String, text: String, modifier: Modifier = Mod
         }
     }
     if (expanded) {
-        androidx.compose.material3.ModalBottomSheet(
+        com.music.zenith.ui.components.GlassModalBottomSheet(
             onDismissRequest = { expanded = false },
-            containerColor = MaterialTheme.colorScheme.background,
         ) {
             Column(
                 Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, bottom = 32.dp),
@@ -3312,6 +3313,7 @@ private fun ActionPill(
                         .border(1.dp, Color.White.copy(alpha = TOP_RELEASE_EDGE_ALPHA), CircleShape)
                 },
             )
+            .glasmioPressLight()
             .clickable {
                 haptics.play(Haptic.Resume)
                 onClick()
@@ -3445,6 +3447,7 @@ private fun CircleIconButton(
                     Modifier
                 },
             )
+            .glasmioPressLight(enabled)
             .clickable(enabled = enabled) {
                 haptics.play(haptic)
                 onClick()

@@ -129,10 +129,37 @@ fun GlassNavBar(
     /** The page's Haze source, sampled by the surfaces when [glass] is false. */
     hazeState: HazeState? = null,
     modifier: Modifier = Modifier,
+    /** Set on Android 13+ with glass on: the bar is then drawn by Glasmio. */
+    glasmioBackdrop: GlassPageBackdrop? = null,
 ) {
     // Held for the same reason [tabs] is. The glass factory below closes over
     // this shape, and a fresh RoundedCornerShape each pass means a fresh factory
     // lambda, which the tab bar sees as a changed argument and recomposes on.
+    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
+        glass && glasmioBackdrop != null
+    ) {
+        GlasmioNavBar(
+            tabs = tabs,
+            selectedIndex = selectedIndex,
+            onTabSelected = onTabSelected,
+            scrollConnection = scrollConnection,
+            song = song,
+            isPlaying = isPlaying,
+            isLoading = isLoading,
+            onPlayPause = onPlayPause,
+            onNext = onNext,
+            onPrevious = onPrevious,
+            onExpand = onExpand,
+            controlsLocked = controlsLocked,
+            onBlockedControl = onBlockedControl,
+            dock = dock,
+            pull = pull,
+            searchSeparate = searchSeparate,
+            backdrop = glasmioBackdrop,
+            modifier = modifier,
+        )
+        return
+    }
     val pillShape = remember { RoundedCornerShape(percent = 50) }
     val bar = GlassBarMetrics.layout
     // Popup di atas player (modul sharedUi) memakai tint nav bar versi gelap.
@@ -378,7 +405,7 @@ val haptics = rememberHaptics()
  * a surface you can push on is the whole point of the material.
  */
 @Composable
-private fun GlassNowPlaying(
+internal fun GlassNowPlaying(
     song: Song,
     isInline: Boolean,
     isPlaying: Boolean,

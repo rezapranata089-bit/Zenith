@@ -17,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -75,13 +76,22 @@ fun QueueActionNoticeHost(
                     .padding(bottom = 10.dp),
                 contentAlignment = androidx.compose.ui.Alignment.Center,
             ) {
+                val backdrop = LocalAppBackdrop.current
+                val glass = canUseGlasmioPlate(backdrop)
+                val shape = androidx.compose.foundation.shape.CircleShape
                 Surface(
-                    color = Color(0xEB2C2C2E),
-                    contentColor = Color.White,
-                    shape = androidx.compose.foundation.shape.CircleShape,
-                    shadowElevation = 12.dp,
-                    border = androidx.compose.foundation.BorderStroke(0.5.dp, Color.White.copy(alpha = 0.12f)),
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    color = if (glass) Color.Transparent else Color(0xEB2C2C2E),
+                    contentColor = if (glass) MaterialTheme.colorScheme.onSurface else Color.White,
+                    shape = shape,
+                    shadowElevation = if (glass) 0.dp else 12.dp,
+                    border = if (glass) {
+                        null
+                    } else {
+                        androidx.compose.foundation.BorderStroke(0.5.dp, Color.White.copy(alpha = 0.12f))
+                    },
+                    modifier = Modifier
+                        .then(if (glass) Modifier.clip(shape).glasmioGlass(backdrop, shape) else Modifier)
+                        .semantics { liveRegion = LiveRegionMode.Polite },
                 ) {
                     Text(
                         text = current.message,

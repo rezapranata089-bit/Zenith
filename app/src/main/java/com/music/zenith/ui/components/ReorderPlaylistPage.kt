@@ -125,6 +125,9 @@ fun ReorderPlaylistPage(
             // The page's filled pill — white with dark text, as its Play is.
             Button(
                 onClick = { onSave(order.toList()) },
+                modifier = Modifier
+                    .height(40.dp)
+                    .liquidGlassRim(androidx.compose.foundation.shape.CircleShape),
                 enabled = changed && !saving,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Color.White,

@@ -873,6 +873,9 @@ private fun TopResultCard(
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedButton(
                 onClick = onPlay,
+                modifier = Modifier
+                    .height(40.dp)
+                    .then(com.music.zenith.ui.components.LocalButtonRim.current?.invoke() ?: Modifier),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
             ) {
                 Icon(Icons.Rounded.PlayArrow, contentDescription = null)
@@ -881,6 +884,9 @@ private fun TopResultCard(
             }
             OutlinedButton(
                 onClick = onPlaylist,
+                modifier = Modifier
+                    .height(40.dp)
+                    .then(com.music.zenith.ui.components.LocalButtonRim.current?.invoke() ?: Modifier),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
             ) {
                 Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = null)
