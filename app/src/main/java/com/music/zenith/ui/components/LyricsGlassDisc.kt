@@ -69,7 +69,8 @@ fun lyricsGlassDiscSurface(active: Boolean, source: Backdrop): Modifier? {
             source = source,
             clarityOverride = lyricsClarity,
             customOverride = lyricsCustom,
-            frostedOverride = false,
+            // null di mode glass baru supaya liquidGlass menyerahkannya ke Glasmio.
+            frostedOverride = if (canUseGlasmioPlate(source)) null else false,
         )
         .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
         .glasmioPressLight()

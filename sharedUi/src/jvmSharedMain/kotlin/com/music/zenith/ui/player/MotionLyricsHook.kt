@@ -40,6 +40,11 @@ val LocalLyricsGlassSource = staticCompositionLocalOf<
     (@Composable (Modifier) -> Modifier)?
 > { null }
 
+/** Merekam background player, ditumpuk di bawah daftar lirik sebagai sumber kaca tombol. */
+val LocalLyricsGlassBackground = staticCompositionLocalOf<
+    (@Composable (Modifier) -> Modifier)?
+> { null }
+
 /** Satu baris pada popover menu globe di kontrol lirik. */
 class LyricsMenuEntry(
     val label: String,

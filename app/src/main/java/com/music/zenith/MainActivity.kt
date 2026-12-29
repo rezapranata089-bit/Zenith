@@ -524,6 +524,7 @@ class MainActivity : AppCompatActivity() {
                 val appBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
                 // Rekaman daftar lirik, yang dibiaskan tombol kaca di atas player.
                 val lyricsBackdrop = rememberLayerBackdrop()
+                val lyricsBackgroundBackdrop = rememberLayerBackdrop()
                 CompositionLocalProvider(
                     LocalOverscrollFactory provides iosOverscrollFactory,
                     LocalLiquidGlassEnabled provides (liquidGlassEnabled || glassOutsideNavBar),
@@ -551,7 +552,18 @@ class MainActivity : AppCompatActivity() {
                     },
                     LocalAppBackdrop provides appBackdrop,
                     LocalGlassSheet provides { onDismiss, content -> GlassExpandedSheet(onDismiss, content) },
-                    LocalLyricsGlassDisc provides { active -> lyricsGlassDiscSurface(active, lyricsBackdrop) },
+                    LocalLyricsGlassDisc provides { active ->
+                        lyricsGlassDiscSurface(
+                            active,
+                            com.music.zenith.ui.components.backdrop.backdrops.rememberStackedBackdrop(
+                                lyricsBackgroundBackdrop,
+                                lyricsBackdrop,
+                            ),
+                        )
+                    },
+                    com.music.zenith.ui.player.LocalLyricsGlassBackground provides { content ->
+                        lyricsGlassSource(content, lyricsBackgroundBackdrop)
+                    },
                     LocalLyricsGlassSource provides { content -> lyricsGlassSource(content, lyricsBackdrop) },
                     LocalLyricsMenuPopover provides { open, anchor, onDismiss, entries, haze ->
                         // Still seluruh player (mesh + lirik), sama seperti menu ⋯, supaya

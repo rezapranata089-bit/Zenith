@@ -3926,6 +3926,11 @@ fun NowPlayingScreen(
                     },
                     label = "fullArtworkBackdropCrossfade",
                 )
+                // Lapisan background dibungkus supaya bisa direkam untuk kaca tombol lirik.
+                Box(
+                    LocalLyricsGlassBackground.current?.invoke(Modifier.fillMaxSize())
+                        ?: Modifier.fillMaxSize(),
+                ) {
                 if (legacyMeshBackdrop) {
                     // v1.5's backdrop, restored verbatim: no seam, because the blobs
                     // are not anchored to anything on screen — they fill the player and
@@ -4014,6 +4019,7 @@ fun NowPlayingScreen(
                 fullArtworkBlurContent(
                     backdropDockFadeModifier.graphicsLayer { alpha = fullArtworkBackdropAlpha },
                 )
+                }
 
                 // Sambungan canvas: cerminan blur tepat di bawah video,
                 // di atas latar bersama. Satu lapisan yang
