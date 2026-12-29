@@ -640,6 +640,9 @@ fun <T : Any> IosMenuPopover(
     }
 }
 
+/** True untuk popup yang kacanya harus sama dengan tombol kontrol lirik. */
+internal val LocalMatchButtonGlass = androidx.compose.runtime.staticCompositionLocalOf { false }
+
 @Composable
 private fun <T : Any> IosMenuPopoverImpl(
     item: T?,
@@ -806,7 +809,16 @@ private fun <T : Any> IosMenuPopoverImpl(
                     .touchGlow(),
                 propagateMinConstraints = true,
             ) {
-                if (glasmioPlate && backdrop != null) {
+                if (LocalMatchButtonGlass.current && glasmioPlate && backdrop != null) {
+                    // Resep yang sama dengan lyricsGlassDiscSurface.
+                    Box(
+                        Modifier
+                            .matchParentSize()
+                            .glasmioGlass(backdrop, RoundedCornerShape(30.dp), dark = true)
+                            .background(Color.White.copy(alpha = 0.14f), RoundedCornerShape(30.dp))
+                            .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, RoundedCornerShape(30.dp)),
+                    )
+                } else if (glasmioPlate && backdrop != null) {
                     GlasmioPlate(backdrop, 30.dp, Modifier.matchParentSize())
                     // Lapisan gelap yang sama dengan menu urutkan.
                     Box(Modifier.matchParentSize().popupShade(if (iosMenuColors().dark) 1f else 0.5f))

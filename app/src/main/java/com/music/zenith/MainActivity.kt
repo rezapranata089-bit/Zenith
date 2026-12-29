@@ -585,6 +585,16 @@ class MainActivity : AppCompatActivity() {
                                 captured = false
                             }
                         }
+                        // Player selalu gelap: teks popup tetap putih juga di mode light.
+                        val menuScheme = MaterialTheme.colorScheme.copy(
+                            background = androidx.compose.ui.graphics.Color.Black,
+                            onBackground = androidx.compose.ui.graphics.Color.White,
+                            surface = androidx.compose.ui.graphics.Color(0xFF1C1C1E),
+                            onSurface = androidx.compose.ui.graphics.Color.White,
+                            onSurfaceVariant = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.6f),
+                        )
+                        MaterialTheme(colorScheme = menuScheme) {
+                        CompositionLocalProvider(com.music.zenith.ui.components.LocalMatchButtonGlass provides true) {
                         IosMenuPopover(
                             item = if (open) Unit else null,
                             anchor = anchor,
@@ -617,6 +627,8 @@ class MainActivity : AppCompatActivity() {
                                     }) else null,
                                 )
                             }
+                        }
+                        }
                         }
                     },
                     LocalQueueInfoPopover provides { open, anchor, atStart, onDismiss, title, body, haze ->
