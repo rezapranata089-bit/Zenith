@@ -566,25 +566,12 @@ class MainActivity : AppCompatActivity() {
                     },
                     LocalLyricsGlassSource provides { content -> lyricsGlassSource(content, lyricsBackdrop) },
                     LocalLyricsMenuPopover provides { open, anchor, onDismiss, entries, haze ->
-                        // Still seluruh player (mesh + lirik), sama seperti menu ⋯, supaya
-                        // panel benar-benar blur. Haze player tidak memuat teks lirik dan
-                        // menggambar background opak, jadi panelnya tampak solid.
-                        val playerFrost = LocalPlayerMenuBackdrop.current
-                        val reduceBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
-                        var captured by remember { mutableStateOf(false) }
-                        LaunchedEffect(open, reduceBlur, playerFrost) {
-                            val still = playerFrost as? SnapshotBackdrop ?: return@LaunchedEffect
-                            if (open && !reduceBlur) {
-                                // Always a fresh still, so a stale one without the
-                                // lyrics on screen now never stands in for it.
-                                still.capture()
-                                captured = true
-                            } else if (captured) {
-                                delay(SNAPSHOT_RELEASE_DELAY_MS)
-                                still.release()
-                                captured = false
-                            }
-                        }
+                        // Rekaman live (background + lirik), sama dengan tombolnya, supaya
+                        // blur ikut bergerak. Keduanya tidak memuat popup ini sendiri.
+                        val liveFrost = com.music.zenith.ui.components.backdrop.backdrops.rememberStackedBackdrop(
+                            lyricsBackgroundBackdrop,
+                            lyricsBackdrop,
+                        )
                         // Player selalu gelap: teks popup tetap putih juga di mode light.
                         val menuScheme = MaterialTheme.colorScheme.copy(
                             background = androidx.compose.ui.graphics.Color.Black,
@@ -602,7 +589,7 @@ class MainActivity : AppCompatActivity() {
                             // Saat Canvas live, playerFrost adalah LayerBackdrop yang merekam
                             // seluruh player, termasuk popover ini sendiri (dipasang di dalam
                             // lirik). Menggambar backdrop yang memuat dirinya = rekursi -> crash.
-                            backdrop = (playerFrost as? SnapshotBackdrop) ?: lyricsBackdrop,
+                            backdrop = liveFrost,
                             hazeState = haze,
                             placement = IosMenuPlacement.AboveStart,
                             dimBackground = false,
