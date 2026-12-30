@@ -409,6 +409,14 @@ fun FrostedTopBar(
     }
 }
 
+/** Latar untuk plate Glasmio di tombol atas; null kalau glass New tidak aktif. */
+@Composable
+private fun topPlateBackdrop(): com.music.zenith.ui.components.backdrop.Backdrop? {
+    if (!LocalLiquidGlassEnabled.current || LocalGlassExport.current != null) return null
+    val backdrop = LocalAppBackdrop.current
+    return backdrop.takeIf { canUseGlasmioPlate(it) }
+}
+
 /** Circular floating back affordance, material-matched to the navbar. */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
@@ -426,14 +434,26 @@ private fun ArtworkPageBackButton(
         MaterialTheme.colorScheme.onSurface
     }
 
+    val plate = topPlateBackdrop()
+
     Box(
         modifier = modifier
             .glassJelly()
             .size(TOP_CONTROL_SIZE)
-            .then(artworkPageSurface(shape = shape, hazeState = hazeState))
-            .clickable(role = Role.Button, onClick = onClick),
+            .then(if (plate != null) Modifier else artworkPageSurface(shape = shape, hazeState = hazeState))
+            // Tanpa clip supaya tepi Glasmio utuh, jadi ripple kotak dimatikan.
+            .then(
+                if (plate != null) {
+                    Modifier.clickable(interactionSource = null, indication = null, role = Role.Button, onClick = onClick)
+                } else {
+                    Modifier.clickable(role = Role.Button, onClick = onClick)
+                },
+            ),
         contentAlignment = Alignment.Center,
     ) {
+        if (plate != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            GlasmioPlate(plate, TOP_CONTROL_SIZE / 2, Modifier.matchParentSize())
+        }
         Icon(
             SfIcons.ArrowBack,
             contentDescription = stringResource(R.string.back),
@@ -490,10 +510,11 @@ private fun ArtworkPageActions(
     // has opened room beside it. Written by the pill's layout, read at draw time.
     val extraActions = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     val readExtraActions = remember { { extraActions.floatValue } }
-    ActionsRow(
+    val plate = topPlateBackdrop()
+    Box(
         modifier = modifier
             .glassJelly(GLASS_JELLY_PRESS_WIDE)
-            .then(artworkPageSurface(shape = CircleShape, hazeState = hazeState))
+            .then(if (plate != null) Modifier else artworkPageSurface(shape = CircleShape, hazeState = hazeState))
             // Keep the right edge fixed while a new action opens room to its
             // left. The surface itself therefore grows instead of jumping to
             // its new width in a single frame.
@@ -512,15 +533,21 @@ private fun ArtworkPageActions(
             // button's size. Once another action exists, Apple's inset opens at
             // both ends. This is layout padding inside the surface, not an
             // outer margin, so BAR_GUTTER remains unchanged.
-            .artworkActionEdgePadding { extraActions.floatValue = it },
+        ,
+        contentAlignment = Alignment.CenterEnd,
     ) {
-        // Apple's pill is as tall as its back button, 44pt, where the actions'
-        // own 48dp touch targets stood it 4dp taller than the circle beside it.
-        CompositionLocalProvider(
-            LocalMinimumInteractiveComponentSize provides TOP_CONTROL_SIZE,
-            LocalActionsExtraFraction provides readExtraActions,
-        ) {
-            content()
+        if (plate != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            GlasmioPlate(plate, TOP_CONTROL_SIZE / 2, Modifier.matchParentSize())
+        }
+        ActionsRow(modifier = Modifier.artworkActionEdgePadding { extraActions.floatValue = it }) {
+            // Apple's pill is as tall as its back button, 44pt, where the actions'
+            // own 48dp touch targets stood it 4dp taller than the circle beside it.
+            CompositionLocalProvider(
+                LocalMinimumInteractiveComponentSize provides TOP_CONTROL_SIZE,
+                LocalActionsExtraFraction provides readExtraActions,
+            ) {
+                content()
+            }
         }
     }
 }
