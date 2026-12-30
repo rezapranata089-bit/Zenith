@@ -3456,7 +3456,16 @@ fun NowPlayingScreen(
                     background = { backgroundModifier ->
                         // The whole screen is the sheets' frost source: there is
                         // no full-bleed banner here to be it instead.
-                        fullArtworkBlurContent(backgroundModifier.hazeSource(playerHaze))
+                        // Background juga direkam untuk kaca popup dan tombol lirik;
+                        // tanpa ini kaca baru membaca rekaman kosong atau basi.
+                        Box(backgroundModifier) {
+                            Box(
+                                LocalLyricsGlassBackground.current?.invoke(Modifier.fillMaxSize())
+                                    ?: Modifier.fillMaxSize(),
+                            ) {
+                                fullArtworkBlurContent(Modifier.fillMaxSize().hazeSource(playerHaze))
+                            }
+                        }
                     },
                     artwork = { artworkModifier ->
                         LandscapeArtwork(
