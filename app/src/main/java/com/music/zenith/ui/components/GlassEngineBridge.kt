@@ -38,6 +38,8 @@ private class AppGlassSource(private val source: Backdrop) : GlassSource {
     }
 }
 
+internal fun Backdrop.asGlassSource(): GlassSource = AppGlassSource(this)
+
 @Composable
 internal fun canUseGlasmioPlate(backdrop: Backdrop?): Boolean {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()

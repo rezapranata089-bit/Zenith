@@ -6086,7 +6086,8 @@ private fun ZenithApp(
             }
             val playerMenuUp = (songActions != null && songMenuOrigin == null && (menuFromPlayer || menuFromQueue)) ||
                 addSongsOpen || songInfoTarget != null || addonLeftOutOfDownload != null ||
-                artistPopup != null
+                artistPopup != null || playlistTarget != null || creatingPlaylist ||
+                offlinePlaylistTarget != null || creatingOfflinePlaylist
             androidx.compose.runtime.SideEffect {
                 com.music.zenith.ui.player.artistPopupOpen = artistPopup != null
             }
@@ -6417,6 +6418,21 @@ private fun ZenithApp(
             )
         }
 
+        // Dibuka dari player: kaca sheet harus melihat player, bukan halaman
+        // utama yang tertutup di bawahnya.
+        val pickerBackdrop = if (playerRaised && !reduceDynamicBlur) {
+            if (playerLiveCanvas) livePlayerBackdrop else playerBackdrop
+        } else {
+            null
+        }
+        val pickerOpen = playlistTarget != null || creatingPlaylist ||
+            offlinePlaylistTarget != null || creatingOfflinePlaylist
+        LaunchedEffect(pickerOpen) {
+            if (pickerOpen && pickerBackdrop === playerBackdrop && !playerBackdrop.hasStill) {
+                playerBackdrop.capture()
+            }
+        }
+
         // ---- Add to playlist / new playlist ----
         // One sheet for both, because they are one decision: the list of
         // playlists with a way to make another. `creatingPlaylist` opens it
@@ -6443,6 +6459,7 @@ private fun ZenithApp(
                 }
             }
             PlaylistPickerSheet(
+                backdrop = pickerBackdrop,
                 playlists = playlists + localChoices,
                 loading = playlistsLoading,
                 song = target,
@@ -6527,6 +6544,7 @@ private fun ZenithApp(
                 }
             }
             PlaylistPickerSheet(
+                backdrop = pickerBackdrop,
                 playlists = choices,
                 loading = false,
                 song = target,

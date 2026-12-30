@@ -1,5 +1,8 @@
 package com.music.zenith.ui.components
 
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +42,24 @@ interface GlassEngine {
     /** Kaca yang sama dengan pill mini player, dengan bentuk yang bisa berubah. */
     @Composable
     fun PillSurface(source: GlassSource, shape: androidx.compose.foundation.shape.RoundedCornerShape, modifier: Modifier)
+
+    /** Sheet penuh milik modul kaca: detent, gestur geser, dan toolbar menyatu. */
+    @Composable
+    fun Sheet(
+        source: GlassSource,
+        title: String,
+        startExpanded: Boolean,
+        expand: Boolean,
+        listState: LazyListState,
+        showToolbar: Boolean,
+        leading: @Composable () -> Unit,
+        onLeading: () -> Unit,
+        confirm: @Composable () -> Unit,
+        confirmEnabled: Boolean,
+        onConfirm: () -> Unit,
+        onDismiss: () -> Unit,
+        content: @Composable ColumnScope.(androidx.compose.ui.graphics.Color, PaddingValues, () -> Unit) -> Unit,
+    )
 
     @Composable
     fun pressLight(modifier: Modifier, enabled: Boolean): Modifier

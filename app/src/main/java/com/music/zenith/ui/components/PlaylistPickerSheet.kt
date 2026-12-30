@@ -43,6 +43,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
+import com.music.zenith.ui.components.backdrop.Backdrop
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.BottomSheetDefaults
@@ -139,6 +145,7 @@ fun PlaylistPickerSheet(
     startCreating: Boolean = false,
     offline: Boolean = false,
     onCreateMix: ((String, PlaylistPrivacy, Uri?) -> Unit)? = null,
+    backdrop: Backdrop? = null,
 ) {
     var creating by remember { mutableStateOf(startCreating) }
     // By id rather than by value: the list is re-fetched under an open sheet,
@@ -147,8 +154,13 @@ fun PlaylistPickerSheet(
 
     // Half height first, drag up for the rest; the form needs the full height.
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = startCreating)
-    LaunchedEffect(creating) { if (creating) sheetState.expand() }
+    val source = backdrop ?: LocalAppBackdrop.current
+    val glass = canUseGlasmioPlate(source)
+    val engine = GlassEngines.current.takeIf { glass }
+    LaunchedEffect(creating) { if (creating && engine == null) sheetState.expand() }
     val scope = rememberCoroutineScope()
+    val listState = rememberLazyListState()
+    val nativeClose = remember { arrayOfNulls<() -> Unit>(1) }
     // Once only: the sheet is still up, and tappable, while it slides away, and
     // a second tap on the tick would file the track a second time.
     var closing by remember { mutableStateOf(false) }
@@ -156,12 +168,145 @@ fun PlaylistPickerSheet(
         if (!closing) {
             closing = true
             action()
-            scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
+            if (engine != null) {
+                // Sheet memanggil onDismiss sendiri setelah animasinya selesai.
+                nativeClose[0]?.invoke()
+            } else {
+                scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
+            }
+        }
+    }
+    val title = stringResource(if (song != null) R.string.add_to_playlist else R.string.your_playlists)
+    val confirmDescription = if (selected.isEmpty()) {
+        stringResource(R.string.add_to_playlist)
+    } else {
+        pluralStringResource(R.plurals.add_to_playlists_count, selected.size, selected.size)
+    }
+    val confirm: () -> Unit = { closeAfter { onAdd(playlists.filter { it.playlistId in selected }) } }
+    val onBack: () -> Unit = { if (creating && !startCreating) creating = false else closeAfter {} }
+
+    val form: @Composable () -> Unit = {
+        NewPlaylistForm(
+            // Nowhere to go back to when the sheet opened straight onto
+            // the form, so that bar closes it instead.
+            onBack = if (startCreating) null else ({ creating = false }),
+            onClose = { closeAfter {} },
+            onCreate = { name, privacy, cover, mix ->
+                closeAfter {
+                    val createMix = onCreateMix
+                    if (mix && createMix != null) {
+                        createMix(name, privacy, cover)
+                    } else {
+                        onCreate(name, privacy, cover)
+                    }
+                }
+            },
+            offline = offline,
+            // Mix disembunyikan sementara: fitur ini masih banyak bug.
+            showMix = false,
+        )
+    }
+    val list: @Composable ColumnScope.(PaddingValues) -> Unit = { inset ->
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = inset.calculateTopPadding() + 8.dp,
+                bottom = inset.calculateBottomPadding() + 16.dp,
+            ),
+        ) {
+            item(key = "new_playlist") {
+                NewPlaylistRow(onClick = { creating = true })
+                Spacer(Modifier.height(16.dp))
+            }
+            when {
+                // Only while there is nothing to show: re-fetching under a
+                // list that is already up would replace it with a spinner.
+                loading && playlists.isEmpty() -> item(key = "loading") {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(120.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator(
+                            strokeWidth = 2.5.dp,
+                            modifier = Modifier.size(26.dp),
+                        )
+                    }
+                }
+
+                playlists.isEmpty() -> item(key = "empty") {
+                    Text(
+                        text = stringResource(R.string.no_playlists_yet),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    )
+                }
+
+                else -> itemsIndexed(playlists, key = { _, it -> it.playlistId }) { index, playlist ->
+                    val ticked = playlist.playlistId in selected
+                    PlaylistRow(
+                        playlist = playlist,
+                        selected = ticked,
+                        first = index == 0,
+                        last = index == playlists.lastIndex,
+                        onClick = {
+                            selected = if (ticked) selected - playlist.playlistId else selected + playlist.playlistId
+                        },
+                    )
+                }
+            }
         }
     }
 
-    val backdrop = LocalAppBackdrop.current
-    val glass = canUseGlasmioPlate(backdrop)
+    if (engine != null) {
+        engine.Sheet(
+            source = remember(source) { source.asGlassSource() },
+            title = title,
+            startExpanded = startCreating,
+            expand = creating,
+            listState = listState,
+            showToolbar = !creating,
+            leading = {
+                Icon(
+                    SfIcons.Close,
+                    contentDescription = stringResource(R.string.close),
+                    tint = MaterialTheme.colorScheme.onBackground,
+                )
+            },
+            onLeading = { closeAfter {} },
+            confirm = {
+                Icon(
+                    SfIcons.Check,
+                    contentDescription = confirmDescription,
+                    tint = if (selected.isNotEmpty()) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                    },
+                )
+            },
+            confirmEnabled = selected.isNotEmpty(),
+            onConfirm = confirm,
+            onDismiss = onDismiss,
+        ) { cell, inset, close ->
+            nativeClose[0] = close
+            BackHandler(onBack = onBack)
+            MaterialTheme(colorScheme = MaterialTheme.colorScheme.copy(surfaceVariant = cell)) {
+                CompositionLocalProvider(
+                    LocalPickerNativeSheet provides true,
+                    LocalContentColor provides MaterialTheme.colorScheme.onBackground,
+                ) {
+                    if (creating) form() else list(inset)
+                }
+            }
+        }
+        return
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -176,9 +321,7 @@ fun PlaylistPickerSheet(
         // sheet from either panel, and takes the ticks with it.
         properties = ModalBottomSheetProperties(shouldDismissOnBackPress = false),
     ) {
-        BackHandler {
-            if (creating && !startCreating) creating = false else closeAfter {}
-        }
+        BackHandler(onBack = onBack)
 
         Column(
             Modifier
@@ -188,7 +331,7 @@ fun PlaylistPickerSheet(
                 .clip(PickerSheetShape)
                 .then(
                     if (glass) {
-                        Modifier.glasmioGlass(backdrop, PickerSheetShape)
+                        Modifier.glasmioGlass(source, PickerSheetShape)
                     } else {
                         Modifier.background(MaterialTheme.colorScheme.background)
                     },
@@ -196,42 +339,18 @@ fun PlaylistPickerSheet(
         ) {
             BottomSheetDefaults.DragHandle(Modifier.align(Alignment.CenterHorizontally))
             if (creating) {
-                NewPlaylistForm(
-                    // Nowhere to go back to when the sheet opened straight onto
-                    // the form, so that bar closes it instead.
-                    onBack = if (startCreating) null else ({ creating = false }),
-                    onClose = { closeAfter {} },
-                    onCreate = { name, privacy, cover, mix ->
-                        closeAfter {
-                            val createMix = onCreateMix
-                            if (mix && createMix != null) {
-                                createMix(name, privacy, cover)
-                            } else {
-                                onCreate(name, privacy, cover)
-                            }
-                        }
-                    },
-                    offline = offline,
-                    // Mix disembunyikan sementara: fitur ini masih banyak bug.
-                    showMix = false,
-                )
+                form()
             } else {
                 SheetTopBar(
                     leadingIcon = SfIcons.Close,
                     leadingDescription = stringResource(R.string.close),
                     onLeading = { closeAfter {} },
-                    confirmDescription = if (selected.isEmpty()) {
-                        stringResource(R.string.add_to_playlist)
-                    } else {
-                        pluralStringResource(R.plurals.add_to_playlists_count, selected.size, selected.size)
-                    },
+                    confirmDescription = confirmDescription,
                     confirmEnabled = selected.isNotEmpty(),
-                    onConfirm = { closeAfter { onAdd(playlists.filter { it.playlistId in selected }) } },
+                    onConfirm = confirm,
                     title = {
                         Text(
-                            text = stringResource(
-                                if (song != null) R.string.add_to_playlist else R.string.your_playlists,
-                            ),
+                            text = title,
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onBackground,
                             textAlign = TextAlign.Center,
@@ -241,64 +360,22 @@ fun PlaylistPickerSheet(
                         )
                     },
                 )
-
-                LazyColumn(
-                    modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
-                ) {
-                    item(key = "new_playlist") {
-                        NewPlaylistRow(onClick = { creating = true })
-                        Spacer(Modifier.height(16.dp))
-                    }
-                    when {
-                        // Only while there is nothing to show: re-fetching under a
-                        // list that is already up would replace it with a spinner.
-                        loading && playlists.isEmpty() -> item(key = "loading") {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(120.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                CircularProgressIndicator(
-                                    strokeWidth = 2.5.dp,
-                                    modifier = Modifier.size(26.dp),
-                                )
-                            }
-                        }
-
-                        playlists.isEmpty() -> item(key = "empty") {
-                            Text(
-                                text = stringResource(R.string.no_playlists_yet),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                            )
-                        }
-
-                        else -> itemsIndexed(playlists, key = { _, it -> it.playlistId }) { index, playlist ->
-                            val ticked = playlist.playlistId in selected
-                            PlaylistRow(
-                                playlist = playlist,
-                                selected = ticked,
-                                first = index == 0,
-                                last = index == playlists.lastIndex,
-                                onClick = {
-                                    selected = if (ticked) selected - playlist.playlistId else selected + playlist.playlistId
-                                },
-                            )
-                        }
-                    }
-                }
+                list(PaddingValues())
                 Spacer(Modifier.navigationBarsPadding())
             }
         }
     }
 }
 
+/** True saat isi picker digambar di dalam sheet milik modul kaca. */
+private val LocalPickerNativeSheet = staticCompositionLocalOf { false }
+
 /** Alas kaca bulat untuk tombol ikon di top bar sheet. */
 @Composable
 private fun Modifier.sheetGlassCircle(): Modifier {
+    if (LocalPickerNativeSheet.current) {
+        return background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)
+    }
     val backdrop = LocalAppBackdrop.current
     return if (canUseGlasmioPlate(backdrop)) {
         glassJelly()
@@ -542,7 +619,8 @@ private fun NewPlaylistForm(
     Column(
         Modifier
             .fillMaxWidth()
-            .imePadding()
+            // Sheet milik modul kaca sudah menghindari keyboard sendiri.
+            .then(if (LocalPickerNativeSheet.current) Modifier else Modifier.imePadding())
             .verticalScroll(rememberScrollState()),
     ) {
         SheetTopBar(
