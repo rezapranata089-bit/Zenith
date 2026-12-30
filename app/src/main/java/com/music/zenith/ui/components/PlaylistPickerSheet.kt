@@ -396,7 +396,6 @@ private fun Modifier.sheetGlassCircle(): Modifier {
     val backdrop = LocalAppBackdrop.current
     return if (canUseGlasmioPlate(backdrop)) {
         glassJelly()
-            .clip(CircleShape)
             .glasmioGlass(backdrop, CircleShape)
     } else {
         this
@@ -427,8 +426,8 @@ internal fun SheetGlassButton(
     Row(
         modifier = modifier
             .glassJelly()
-            .clip(shape)
             .glasmioGlass(backdrop, shape)
+            .clip(shape)
             .background(scheme.primary.copy(alpha = if (enabled) 0.82f else 0.24f))
             .clickable(
                 enabled = enabled,
