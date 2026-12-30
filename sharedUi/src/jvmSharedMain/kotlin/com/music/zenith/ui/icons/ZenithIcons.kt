@@ -551,14 +551,13 @@ object ZenithIcons {
             defaultWidth = 24.dp, defaultHeight = 24.dp,
             viewportWidth = 24f, viewportHeight = 24f,
         ).apply {
-            // SF-style semibold star: wide body with softly rounded tips.
+            // Classic five-point star: slim arms, round joins at the tips.
             addPath(
                 pathData = androidx.compose.ui.graphics.vector.addPathNodes(
-                    "M11.69,3.74Q12.00,3.00 12.31,3.74L14.51,8.93Q14.65,9.26 15.00,9.29L20.62,9.77Q21.42,9.84 20.81,10.36L16.55,14.06Q16.28,14.29 16.36,14.63" +
-                        "L17.64,20.13Q17.82,20.91 17.13,20.50L12.30,17.59Q12.00,17.40 11.70,17.59L6.87,20.50Q6.18,20.91 6.36,20.13L7.64,14.63Q7.72,14.29 7.45,14.06L3.19,10.36Q2.58,9.84 3.38,9.77L9.00,9.29Q9.35,9.26 9.49,8.93Z",
+                    "M12.00,3.30L14.26,9.81L21.15,9.95L15.65,14.11L17.66,20.70L12.00,16.76L6.34,20.70L8.35,14.11L2.85,9.95L9.74,9.81Z",
                 ),
                 stroke = stroke,
-                strokeLineWidth = 1.9f,
+                strokeLineWidth = 1.77f,
                 strokeLineCap = StrokeCap.Round,
                 strokeLineJoin = StrokeJoin.Round,
                 fill = if (filled) stroke else null,
