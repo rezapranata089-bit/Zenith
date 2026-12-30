@@ -130,6 +130,9 @@ internal fun PlayerPopup(
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     val frost = LocalPlayerFrost.current
     val light = isLightPopup()
+    // Glass New menggambar tepi dan kontrasnya sendiri, jadi tidak perlu clip awal atau lapisan gelap.
+    val newGlass = com.music.zenith.ui.components.GlassEngines.current != null &&
+        frost != null && !reduceDynamicBlur
     val glassFill = if (light) {
         POPUP_LIGHT_GLASS.copy(alpha = POPUP_LIGHT_GLASS_ALPHA)
     } else {
@@ -252,7 +255,7 @@ internal fun PlayerPopup(
                     translationY += leanY * leanMax.toPx()
                     if (menuJelly) applyPopupJelly(jelly)
                 }
-                .clip(POPUP_SHAPE)
+                .then(if (newGlass) Modifier else Modifier.clip(POPUP_SHAPE))
                 .then(
                     // The same frost the drawers use, so the popup and the ⋯ menu
                     // read as one material over the player.
@@ -269,7 +272,14 @@ internal fun PlayerPopup(
                     },
                 )
                 // Setengah kekuatan di tema terang supaya teks gelap tetap terbaca.
-                .then(if (light) Modifier.popupShade(0.5f) else Modifier.playerPopupShade())
+                .then(
+                    when {
+                        newGlass -> Modifier
+                        light -> Modifier.popupShade(0.5f)
+                        else -> Modifier.playerPopupShade()
+                    },
+                )
+                .clip(POPUP_SHAPE)
                 .then(frost?.let { with(it) { Modifier.frostRim(POPUP_SHAPE) } } ?: Modifier)
                 .border(
                     0.5.dp,
