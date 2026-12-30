@@ -98,6 +98,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.music.zenith.R
@@ -185,8 +186,20 @@ fun PlaylistPickerSheet(
     val confirm: () -> Unit = { closeAfter { onAdd(playlists.filter { it.playlistId in selected }) } }
     val onBack: () -> Unit = { if (creating && !startCreating) creating = false else closeAfter {} }
 
-    val form: @Composable () -> Unit = {
+    var formReady by remember { mutableStateOf(false) }
+    val formSubmit = remember { arrayOfNulls<() -> Unit>(1) }
+    val formListState = rememberLazyListState()
+    val form: @Composable (PaddingValues) -> Unit = { inset ->
         NewPlaylistForm(
+            topInset = inset.calculateTopPadding(),
+            onToolbar = if (engine != null) {
+                { ready: Boolean, submit: () -> Unit ->
+                    formReady = ready
+                    formSubmit[0] = submit
+                }
+            } else {
+                null
+            },
             // Nowhere to go back to when the sheet opened straight onto
             // the form, so that bar closes it instead.
             onBack = if (startCreating) null else ({ creating = false }),
@@ -264,34 +277,38 @@ fun PlaylistPickerSheet(
     }
 
     if (engine != null) {
+        val canGoBack = creating && !startCreating
+        val canConfirm = if (creating) formReady else selected.isNotEmpty()
+        val createLabel = stringResource(R.string.create_playlist)
         engine.Sheet(
             source = remember(source) { source.asGlassSource() },
-            title = title,
+            title = if (creating) stringResource(R.string.new_playlist) else title,
             startExpanded = startCreating,
             expand = creating,
-            listState = listState,
-            showToolbar = !creating,
+            // Form memakai state kosong supaya blur toolbar tidak ikut posisi daftar.
+            listState = if (creating) formListState else listState,
+            showToolbar = true,
             leading = {
                 Icon(
-                    SfIcons.Close,
-                    contentDescription = stringResource(R.string.close),
+                    if (canGoBack) SfIcons.ArrowBack else SfIcons.Close,
+                    contentDescription = stringResource(if (canGoBack) R.string.back else R.string.close),
                     tint = MaterialTheme.colorScheme.onBackground,
                 )
             },
-            onLeading = { closeAfter {} },
+            onLeading = onBack,
             confirm = {
                 Icon(
                     SfIcons.Check,
-                    contentDescription = confirmDescription,
-                    tint = if (selected.isNotEmpty()) {
+                    contentDescription = if (creating) createLabel else confirmDescription,
+                    tint = if (canConfirm) {
                         MaterialTheme.colorScheme.primary
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
                     },
                 )
             },
-            confirmEnabled = selected.isNotEmpty(),
-            onConfirm = confirm,
+            confirmEnabled = canConfirm,
+            onConfirm = { if (creating) formSubmit[0]?.invoke() else confirm() },
             onDismiss = onDismiss,
         ) { cell, inset, close ->
             nativeClose[0] = close
@@ -301,7 +318,7 @@ fun PlaylistPickerSheet(
                     LocalPickerNativeSheet provides true,
                     LocalContentColor provides MaterialTheme.colorScheme.onBackground,
                 ) {
-                    if (creating) form() else list(inset)
+                    if (creating) form(inset) else list(inset)
                 }
             }
         }
@@ -339,7 +356,7 @@ fun PlaylistPickerSheet(
         ) {
             BottomSheetDefaults.DragHandle(Modifier.align(Alignment.CenterHorizontally))
             if (creating) {
-                form()
+                form(PaddingValues())
             } else {
                 SheetTopBar(
                     leadingIcon = SfIcons.Close,
@@ -593,6 +610,8 @@ private fun NewPlaylistForm(
     onCreate: (String, PlaylistPrivacy, Uri?, Boolean) -> Unit,
     offline: Boolean,
     showMix: Boolean = false,
+    topInset: Dp = 0.dp,
+    onToolbar: ((Boolean, () -> Unit) -> Unit)? = null,
 ) {
     var name by remember { mutableStateOf("") }
     var privacy by remember { mutableStateOf(PlaylistPrivacy.PRIVATE) }
@@ -623,28 +642,34 @@ private fun NewPlaylistForm(
             .then(if (LocalPickerNativeSheet.current) Modifier else Modifier.imePadding())
             .verticalScroll(rememberScrollState()),
     ) {
-        SheetTopBar(
-            leadingIcon = if (onBack != null) SfIcons.ArrowBack else SfIcons.Close,
-            leadingDescription = stringResource(if (onBack != null) R.string.back else R.string.close),
-            onLeading = {
-                focusManager.clearFocus()
-                (onBack ?: onClose)()
-            },
-            confirmDescription = stringResource(R.string.create_playlist),
-            confirmEnabled = name.isNotBlank(),
-            onConfirm = submit,
-            title = {
-                Text(
-                    text = stringResource(R.string.new_playlist),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-            },
-        )
+        if (onToolbar != null) {
+            // Toolbar milik sheet; form hanya melaporkan status tombol centang.
+            androidx.compose.runtime.SideEffect { onToolbar(name.isNotBlank(), submit) }
+            Spacer(Modifier.height(topInset))
+        } else {
+            SheetTopBar(
+                leadingIcon = if (onBack != null) SfIcons.ArrowBack else SfIcons.Close,
+                leadingDescription = stringResource(if (onBack != null) R.string.back else R.string.close),
+                onLeading = {
+                    focusManager.clearFocus()
+                    (onBack ?: onClose)()
+                },
+                confirmDescription = stringResource(R.string.create_playlist),
+                confirmEnabled = name.isNotBlank(),
+                onConfirm = submit,
+                title = {
+                    Text(
+                        text = stringResource(R.string.new_playlist),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                },
+            )
+        }
 
         // Cover dari galeri, dengan pratinjaunya langsung di kotak ini.
         if (!offline) {
@@ -782,8 +807,8 @@ private fun NewPlaylistForm(
         // A playlist on the device is seen by whoever holds the device.
         if (!offline) {
             Text(
-                text = stringResource(R.string.who_can_see_it).uppercase(Locale.getDefault()),
-                style = MaterialTheme.typography.labelMedium,
+                text = stringResource(R.string.who_can_see_it),
+                style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 36.dp, end = 36.dp, bottom = 8.dp),
             )
@@ -879,7 +904,7 @@ private fun PrivacyOptionRow(option: PlaylistPrivacy, selected: Boolean, onClick
             )
             Text(
                 text = stringResource(option.hint),
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
