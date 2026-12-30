@@ -36,6 +36,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import com.music.zenith.ui.components.glassJelly
 import com.music.zenith.ui.components.glasmioPressLight
+import com.music.zenith.ui.components.glasmioStaticGlass
 import com.music.zenith.ui.components.liquidGlassRim
 import com.music.zenith.ui.components.LocalLiquidGlassEnabled
 import com.music.zenith.ui.components.isGlassSupported
@@ -3194,9 +3195,13 @@ private fun MixButton(
             .glassJelly(GLASS_JELLY_PRESS_WIDE)
             .height(48.dp)
             .clip(CircleShape)
-            .background(fill, CircleShape)
-            .liquidGlassRim(CircleShape)
-            .border(1.dp, Color.White.copy(alpha = TOP_RELEASE_EDGE_ALPHA), CircleShape)
+            .then(
+                Modifier.glasmioStaticGlass(CircleShape, fill)
+                    ?: Modifier
+                        .background(fill, CircleShape)
+                        .liquidGlassRim(CircleShape)
+                        .border(1.dp, Color.White.copy(alpha = TOP_RELEASE_EDGE_ALPHA), CircleShape),
+            )
             .glasmioPressLight()
             .clickable {
                 haptics.play(Haptic.Resume)

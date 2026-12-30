@@ -80,6 +80,16 @@ internal fun GlasmioPillSurface(
     engine.PillSurface(source, shape, modifier)
 }
 
+/** Null bila glass baru tidak tersedia, sehingga pemanggil memakai glass lama. */
+@Composable
+fun Modifier.glasmioStaticGlass(shape: Shape, container: Color): Modifier? {
+    val glassOn = LocalLiquidGlassEnabled.current && isGlassSupported()
+    val engine = GlassEngines.current
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || engine == null || !glassOn) return null
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    return engine.staticGlass(this, shape, container, dark)
+}
+
 @Composable
 fun Modifier.glasmioPressLight(enabled: Boolean = true): Modifier {
     val reduceMotion by AppSettings.reduceAnimation.collectAsStateWithLifecycle()

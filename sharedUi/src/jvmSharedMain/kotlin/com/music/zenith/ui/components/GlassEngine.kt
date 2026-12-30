@@ -43,6 +43,15 @@ interface GlassEngine {
     @Composable
     fun pressLight(modifier: Modifier, enabled: Boolean): Modifier
 
+    /** Material kaca tanpa sampling latar, untuk tombol yang ikut di-scroll. */
+    @Composable
+    fun staticGlass(
+        modifier: Modifier,
+        shape: Shape,
+        container: androidx.compose.ui.graphics.Color,
+        dark: Boolean,
+    ): Modifier
+
     @Composable
     fun rememberPageBackdrop(): GlassPageBackdrop
 
