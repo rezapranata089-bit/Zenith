@@ -883,6 +883,19 @@ fun DetailScreen(
                     )
                 }
 
+                if (reorder == null && folder != null && folderState != null &&
+                    folderState.tab == LocalFolderTab.SONGS &&
+                    folder.viewType != LibraryViewType.GRID &&
+                    folderSort?.name?.startsWith("TITLE") == true
+                ) {
+                    com.music.zenith.ui.components.AlphabetIndex(
+                        songs = queue,
+                        listState = listState,
+                        topOffset = contentPadding.calculateTopPadding(),
+                        modifier = Modifier.align(Alignment.CenterEnd),
+                    )
+                }
+
                 if (reorder != null) {
                     reorder(palette)
                 } else LazyColumn(

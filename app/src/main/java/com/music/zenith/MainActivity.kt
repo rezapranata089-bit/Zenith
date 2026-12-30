@@ -2162,13 +2162,13 @@ private fun ZenithApp(
                     limit = INITIAL_RADIO_TRACKS,
                 ).getOrElse {
                     if (request == playRequestGeneration) {
-                        Toast.makeText(context, R.string.couldnt_load_tracks, Toast.LENGTH_SHORT).show()
+                        showQueueNotice(context.getString(R.string.couldnt_load_tracks))
                     }
                     return@launch
                 }
                 if (related.isEmpty()) {
                     if (request == playRequestGeneration) {
-                        Toast.makeText(context, R.string.couldnt_load_tracks, Toast.LENGTH_SHORT).show()
+                        showQueueNotice(context.getString(R.string.couldnt_load_tracks))
                     }
                     return@launch
                 }
@@ -2251,7 +2251,7 @@ private fun ZenithApp(
                 if (request != playRequestGeneration) return@launch
                 val activeController = controller ?: return@launch
                 if (songs.isEmpty()) {
-                    Toast.makeText(context, R.string.couldnt_load_tracks, Toast.LENGTH_SHORT).show()
+                    showQueueNotice(context.getString(R.string.couldnt_load_tracks))
                     return@launch
                 }
                 val sourceId = pick.watch?.playlistId ?: pick.mood?.name
@@ -2398,11 +2398,7 @@ private fun ZenithApp(
                 ?.firstOrNull()
                 ?.item
             if (hit == null) {
-                Toast.makeText(
-                    context,
-                    context.getString(R.string.couldnt_find, name),
-                    Toast.LENGTH_SHORT,
-                ).show()
+                showQueueNotice(context.getString(R.string.couldnt_find, name))
             } else {
                 viewModel.openDetail(
                     hit.browseId,
@@ -2506,11 +2502,7 @@ private fun ZenithApp(
             is LinkRequest.Track -> {
                 val song = YtMusicRepository.trackLinks(request.videoId).getOrNull()
                 if (song == null) {
-                    Toast.makeText(
-                        context,
-                        context.getString(R.string.couldnt_open_link),
-                        Toast.LENGTH_SHORT,
-                    ).show()
+                    showQueueNotice(context.getString(R.string.couldnt_open_link))
                 } else {
                     // A link is one song named on purpose, which is exactly the
                     // case [playRadio] exists for: play it and let AutoPlay
@@ -2669,13 +2661,13 @@ private fun ZenithApp(
         when {
             target.songs.isNotEmpty() -> stamp(target.songs)
             target.browseId == null ->
-                Toast.makeText(context, context.getString(R.string.no_tracks_here), Toast.LENGTH_SHORT).show()
+                showQueueNotice(context.getString(R.string.no_tracks_here))
             else -> viewModel.collectSongs(target.browseId, target.thumbnailUrl) { result ->
                 result.fold(
                     onSuccess = stamp,
                     onFailure = {
                         val message = it.message ?: context.getString(R.string.couldnt_load_tracks)
-                        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                        showQueueNotice(message)
                     },
                 )
             }
@@ -2727,7 +2719,7 @@ private fun ZenithApp(
             viewModel.reloadLocalDetail("local:downloads")
             viewModel.loadLibrarySongs()
         } else {
-            Toast.makeText(context, context.getString(R.string.storage_required_read), Toast.LENGTH_SHORT).show()
+            showQueueNotice(context.getString(R.string.storage_required_read))
         }
     }
     val mediaPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
