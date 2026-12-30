@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@raw/new_music_mix,@raw/heavy_rotation_mix,@raw/your_essentials_mix" />
