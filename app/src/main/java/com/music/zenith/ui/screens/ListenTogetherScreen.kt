@@ -3,7 +3,7 @@ package com.music.zenith.ui.screens
 import com.music.zenith.ui.icons.SfIcons
 import android.content.Intent
 import android.text.format.DateFormat
-import android.widget.Toast
+import com.music.zenith.ui.components.Toast
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode

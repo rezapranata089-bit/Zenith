@@ -1,6 +1,6 @@
 package com.music.zenith.ui.screens
 
-import android.widget.Toast
+import com.music.zenith.ui.components.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf

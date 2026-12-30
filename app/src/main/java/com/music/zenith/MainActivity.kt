@@ -10,7 +10,7 @@ import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.View
-import android.widget.Toast
+import com.music.zenith.ui.components.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -1516,6 +1516,7 @@ private fun ZenithApp(
     // control taken away — see [ListenTogether.State.controlsLocked].
     val hostOnlyMessage = stringResource(R.string.listen_together_host_only_notice)
     val showHostOnlyNotice: () -> Unit = { showQueueNotice(hostOnlyMessage) }
+    com.music.zenith.ui.components.Toast.Host()
 
     /**
      * Whether the host has taken the music, and say so if they have.

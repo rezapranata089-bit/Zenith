@@ -2,7 +2,7 @@ package com.music.zenith.ui.components
 
 import android.content.Intent
 import android.net.Uri
-import android.widget.Toast
+import com.music.zenith.ui.components.Toast
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
