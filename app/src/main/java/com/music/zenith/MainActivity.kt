@@ -5988,15 +5988,18 @@ private fun ZenithApp(
                             // one thing the system's own paste confirmation
                             // doesn't say, and an empty log is a real
                             // outcome worth seeing rather than a silent one.
-                            Toast.makeText(
-                                context,
-                                context.resources.getQuantityString(
-                                    R.plurals.log_copied_line_count,
-                                    text.lineSequence().count(),
-                                    text.lineSequence().count(),
-                                ),
-                                Toast.LENGTH_SHORT,
-                            ).show()
+                            // Android 13+ sudah menampilkan konfirmasi salin sendiri.
+                            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || text.isBlank()) {
+                                Toast.makeText(
+                                    context,
+                                    context.resources.getQuantityString(
+                                        R.plurals.log_copied_line_count,
+                                        text.lineSequence().count(),
+                                        text.lineSequence().count(),
+                                    ),
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            }
                         }
                     }
                 } else {
