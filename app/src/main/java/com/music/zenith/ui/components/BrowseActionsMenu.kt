@@ -1,6 +1,7 @@
 package com.music.zenith.ui.components
 
 import com.music.zenith.ui.icons.SfIcons
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
@@ -261,6 +262,24 @@ fun BrowseActionsMenu(
             }
             onReorder?.let {
                 ActionRow(SfIcons.Reorder, stringResource(R.string.reorder_songs), onClick = it)
+            }
+            // Only on the mix's own page, not on the card's long-press menu.
+            MixClips.nameFor(target.title)?.takeIf { !target.fromCard }?.let { clip ->
+                val context = LocalContext.current
+                val busy = MixClips.isDownloading(clip)
+                val saved = remember(clip, MixClips.revision) { MixClips.file(context, clip).exists() }
+                if (saved) {
+                    ActionRow(SfIcons.Trash, stringResource(R.string.mix_video_delete)) {
+                        MixClips.delete(context, clip)
+                    }
+                } else {
+                    ActionRow(
+                        icon = if (busy) SfIcons.Clock else SfIcons.Download,
+                        label = stringResource(R.string.mix_video_download),
+                        value = if (busy) stringResource(R.string.downloading) else null,
+                        onClick = { MixClips.download(context, clip) },
+                    )
+                }
             }
             if (onDelete != null) {
                 if (confirmingDelete) {

@@ -3,6 +3,7 @@ package com.music.zenith.ui.components
 import android.content.Context
 import android.content.ContextWrapper
 import android.graphics.Matrix
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.view.TextureView
@@ -40,17 +41,10 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.RawResourceDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import kotlin.math.max
 
-/** Nama berkas raw (res/raw) yang menyimpan klip loop sebuah mix, atau null bila tidak ada. */
-private fun mixClipName(title: String): String? = when (title.trim().lowercase()) {
-    "new music mix", "new music" -> "new_music_mix"
-    "heavy rotation mix", "heavy rotation" -> "heavy_rotation_mix"
-    "your essentials" -> "your_essentials_mix"
-    else -> null
-}
+// Nama klip tiap mix ada di [MixClips].
 
 /**
  * Satu ExoPlayer (satu decoder) per klip, dipakai bersama oleh kartu, cover terbang,
@@ -107,13 +101,13 @@ private object MixClipPlayers {
     private val entries = HashMap<Int, Entry>()
     private val handler = Handler(Looper.getMainLooper())
 
-    fun acquire(context: Context, resId: Int): ExoPlayer {
+    fun acquire(context: Context, resId: Int, uri: Uri): ExoPlayer {
         val entry = entries.getOrPut(resId) {
             Entry(
                 ExoPlayer.Builder(context.applicationContext).build().apply {
                     volume = 0f
                     repeatMode = Player.REPEAT_MODE_ONE
-                    setMediaItem(MediaItem.fromUri(RawResourceDataSource.buildRawResourceUri(resId)))
+                    setMediaItem(MediaItem.fromUri(uri))
                     prepare()
                 },
             )
@@ -213,18 +207,19 @@ private fun fillCrop(view: TextureView, size: VideoSize) {
 
 /**
  * Memutar klip mp4 sebuah mix tanpa suara dan berulang. Mengembalikan false bila
- * berkas klipnya tidak ada di res/raw, supaya pemanggil memakai latar cairan.
+ * klipnya belum diunduh, supaya pemanggil memakai latar cairan.
  */
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 fun MixLoopVideo(title: String, playing: Boolean, modifier: Modifier): Boolean {
     val context = LocalContext.current
-    val resId = remember(title) {
-        mixClipName(title)?.let { context.resources.getIdentifier(it, "raw", context.packageName) } ?: 0
+    val clip = remember(title, MixClips.revision) {
+        MixClips.nameFor(title)?.let { MixClips.file(context, it) }?.takeIf { it.exists() }
     }
-    if (resId == 0) return false
+    if (clip == null) return false
+    val resId = clip.name.hashCode()
 
-    val player = remember(resId) { MixClipPlayers.acquire(context, resId) }
+    val player = remember(resId) { MixClipPlayers.acquire(context, resId, Uri.fromFile(clip)) }
     DisposableEffect(resId) { onDispose { MixClipPlayers.release(resId) } }
     val owner = remember { Any() }
     val screenHeight = context.resources.displayMetrics.heightPixels
