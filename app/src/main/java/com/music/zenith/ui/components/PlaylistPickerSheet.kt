@@ -448,7 +448,7 @@ private fun SheetTopBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 4.dp),
+            .padding(horizontal = if (LocalPickerNativeSheet.current) 16.dp else 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onLeading, modifier = Modifier.sheetGlassCircle()) {
@@ -634,36 +634,30 @@ private fun NewPlaylistForm(
             confirmEnabled = name.isNotBlank(),
             onConfirm = submit,
             title = {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.new_playlist),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onBackground,
-                    )
-                    Text(
-                        text = stringResource(
-                            if (offline) R.string.saved_on_this_device else R.string.saved_to_youtube_music_account,
-                        ),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                Text(
+                    text = stringResource(R.string.new_playlist),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
             },
         )
-        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
 
         // Cover dari galeri, dengan pratinjaunya langsung di kotak ini.
         if (!offline) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 24.dp),
+                    .padding(top = 12.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Box(
                     modifier = Modifier
-                        .size(176.dp)
-                        .clip(RoundedCornerShape(20.dp))
+                        .size(150.dp)
+                        .clip(RoundedCornerShape(24.dp))
                         .background(MaterialTheme.colorScheme.surfaceVariant)
                         .clickable {
                             focusManager.clearFocus()
@@ -737,15 +731,10 @@ private fun NewPlaylistForm(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 22.dp, vertical = 22.dp)
-                .clip(RoundedCornerShape(14.dp))
+                .padding(horizontal = 16.dp, vertical = 20.dp)
+                .clip(RoundedCornerShape(PickerCellRadius))
                 .background(MaterialTheme.colorScheme.surfaceVariant)
-                .border(
-                    1.5.dp,
-                    if (nameFocused) MaterialTheme.colorScheme.primary else Color.Transparent,
-                    RoundedCornerShape(14.dp),
-                )
-                .padding(horizontal = 14.dp, vertical = 14.dp),
+                .padding(horizontal = 20.dp, vertical = 15.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.weight(1f)) {
@@ -792,14 +781,27 @@ private fun NewPlaylistForm(
 
         // A playlist on the device is seen by whoever holds the device.
         if (!offline) {
-            SheetHeading(stringResource(R.string.who_can_see_it).uppercase(Locale.getDefault()))
+            Text(
+                text = stringResource(R.string.who_can_see_it).uppercase(Locale.getDefault()),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 36.dp, end = 36.dp, bottom = 8.dp),
+            )
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 22.dp, vertical = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                    .padding(horizontal = 16.dp)
+                    .clip(RoundedCornerShape(PickerCellRadius))
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
             ) {
-                PlaylistPrivacy.entries.forEach { option ->
+                PlaylistPrivacy.entries.forEachIndexed { index, option ->
+                    if (index > 0) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(start = 56.dp, end = 20.dp),
+                            thickness = 0.5.dp,
+                            color = MaterialTheme.colorScheme.outline,
+                        )
+                    }
                     PrivacyOptionRow(
                         option = option,
                         selected = option == privacy,
@@ -811,20 +813,17 @@ private fun NewPlaylistForm(
                 }
             }
         }
-
-        SheetGlassButton(
-            onClick = submit,
-            enabled = name.isNotBlank(),
+        Text(
+            text = stringResource(
+                if (offline) R.string.saved_on_this_device else R.string.saved_to_youtube_music_account,
+            ),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 22.dp, vertical = 22.dp)
-                .height(52.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.create_playlist),
-                style = MaterialTheme.typography.titleMedium,
-            )
-        }
+                .padding(horizontal = 36.dp, vertical = 16.dp),
+        )
         // Mix: playlist khusus tempat transisi custom (titik, panjang, kurva) bisa diedit.
         if (showMix) {
             androidx.compose.material3.OutlinedButton(
@@ -857,16 +856,12 @@ private val PlaylistPrivacy.hint: Int
 /** Satu baris penuh per pilihan: label tidak lagi terpotong ("Publi / c") di layar sempit. */
 @Composable
 private fun PrivacyOptionRow(option: PlaylistPrivacy, selected: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(14.dp)
     val primary = MaterialTheme.colorScheme.primary
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(if (selected) primary.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant)
-            .border(1.5.dp, if (selected) primary else Color.Transparent, shape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
@@ -880,21 +875,25 @@ private fun PrivacyOptionRow(option: PlaylistPrivacy, selected: Boolean, onClick
             Text(
                 text = option.label,
                 style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onBackground,
             )
             Text(
                 text = stringResource(option.hint),
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Icon(
-            imageVector = if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
-            contentDescription = null,
-            tint = if (selected) primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(22.dp),
-        )
+        // Tempat centang selalu disediakan supaya teks tidak bergeser.
+        Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
+            if (selected) {
+                Icon(
+                    imageVector = SfIcons.Check,
+                    contentDescription = null,
+                    tint = primary,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
     }
 }
 
