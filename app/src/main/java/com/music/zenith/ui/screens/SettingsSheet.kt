@@ -141,6 +141,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
@@ -3280,8 +3281,8 @@ private fun bitPerfectSubtitle(mode: BitPerfectMode, status: BitPerfectOutput.St
 internal val GroupShape = RoundedCornerShape(26.dp)
 internal val GROUP_INSET = 16.dp
 internal val ROW_INSET = 16.dp
-internal val ICON_SIZE = 24.dp
-internal val ICON_GAP = 16.dp
+internal val ICON_SIZE = 23.dp
+internal val ICON_GAP = 12.dp
 
 /** Where a row's text starts — dividers are inset to match, as on iOS. */
 internal val TEXT_INSET = ROW_INSET + ICON_SIZE + ICON_GAP
@@ -3419,14 +3420,14 @@ internal fun SettingsGroup(
     if (header != null) {
         Text(
             text = header,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight(590),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(
                 start = GROUP_INSET + ROW_INSET,
                 end = GROUP_INSET,
                 top = 26.dp,
-                bottom = 8.dp,
+                bottom = 9.dp,
             ),
         )
     } else {
@@ -3444,11 +3445,11 @@ internal fun SettingsGroup(
     if (footer != null) {
         Text(
             text = footer,
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 18.sp),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(
-                start = GROUP_INSET + 4.dp,
-                end = GROUP_INSET + 4.dp,
+                start = GROUP_INSET + ROW_INSET,
+                end = GROUP_INSET + ROW_INSET,
                 top = 8.dp,
             ),
         )
@@ -3459,7 +3460,7 @@ internal fun SettingsGroup(
 internal fun RowDivider() {
     HorizontalDivider(
         modifier = Modifier.padding(start = TEXT_INSET, end = ROW_INSET),
-        thickness = 0.5.dp,
+        thickness = 1.dp,
         color = MaterialTheme.colorScheme.outline,
     )
 }
@@ -3492,7 +3493,7 @@ internal fun SettingsRow(
             .fillMaxWidth()
             .then(if (onClick != null && enabled) Modifier.clickable(onClick = onClick) else Modifier)
             .alpha(if (enabled) 1f else 0.45f)
-            .heightIn(min = 56.dp)
+            .heightIn(min = if (subtitle != null || subtitleContent != null) 68.dp else 52.dp)
             .padding(horizontal = ROW_INSET, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -3653,7 +3654,7 @@ internal fun Chevron() {
         SfIcons.ChevronRight,
         contentDescription = null,
         tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-        modifier = Modifier.size(20.dp),
+        modifier = Modifier.size(22.dp),
     )
 }
 
