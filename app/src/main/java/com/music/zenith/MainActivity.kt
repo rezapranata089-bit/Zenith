@@ -6088,8 +6088,11 @@ private fun ZenithApp(
                 addSongsOpen || songInfoTarget != null || addonLeftOutOfDownload != null ||
                 artistPopup != null || playlistTarget != null || creatingPlaylist ||
                 offlinePlaylistTarget != null || creatingOfflinePlaylist
+            // Canvas juga ditahan selama sheet playlist tampil, supaya lebih ringan.
+            val playlistSheetUp = playlistTarget != null || creatingPlaylist ||
+                offlinePlaylistTarget != null || creatingOfflinePlaylist
             androidx.compose.runtime.SideEffect {
-                com.music.zenith.ui.player.artistPopupOpen = artistPopup != null
+                com.music.zenith.ui.player.artistPopupOpen = artistPopup != null || playlistSheetUp
             }
             LaunchedEffect(playerMenuUp, reduceDynamicBlur) {
                 if (!playerMenuUp || reduceDynamicBlur) {
