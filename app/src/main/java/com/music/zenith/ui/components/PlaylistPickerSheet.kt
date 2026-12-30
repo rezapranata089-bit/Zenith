@@ -44,6 +44,10 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.ui.text.style.TextAlign
+import com.music.zenith.ui.screens.Chevron
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -141,7 +145,9 @@ fun PlaylistPickerSheet(
     // and a refreshed row must stay ticked.
     var selected by remember { mutableStateOf(emptySet<String>()) }
 
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    // Half height first, drag up for the rest; the form needs the full height.
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = startCreating)
+    LaunchedEffect(creating) { if (creating) sheetState.expand() }
     val scope = rememberCoroutineScope()
     // Once only: the sheet is still up, and tappable, while it slides away, and
     // a second tap on the tick would file the track a second time.
@@ -160,10 +166,9 @@ fun PlaylistPickerSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        // It reaches the top of the screen, where corners would only cut two
-        // notches out of the status bar's background.
         shape = RectangleShape,
-        containerColor = if (glass) Color.Transparent else MaterialTheme.colorScheme.background,
+        // The rounded surface is drawn below, under the status bar inset.
+        containerColor = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onBackground,
         dragHandle = null,
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
@@ -178,9 +183,18 @@ fun PlaylistPickerSheet(
         Column(
             Modifier
                 .fillMaxSize()
-                .then(if (glass) Modifier.glasmioGlass(backdrop, RoundedCornerShape(0.dp)) else Modifier)
-                .statusBarsPadding(),
+                .statusBarsPadding()
+                .padding(top = 8.dp)
+                .clip(PickerSheetShape)
+                .then(
+                    if (glass) {
+                        Modifier.glasmioGlass(backdrop, PickerSheetShape)
+                    } else {
+                        Modifier.background(MaterialTheme.colorScheme.background)
+                    },
+                ),
         ) {
+            BottomSheetDefaults.DragHandle(Modifier.align(Alignment.CenterHorizontally))
             if (creating) {
                 NewPlaylistForm(
                     // Nowhere to go back to when the sheet opened straight onto
@@ -218,90 +232,65 @@ fun PlaylistPickerSheet(
                             text = stringResource(
                                 if (song != null) R.string.add_to_playlist else R.string.your_playlists,
                             ),
-                            style = MaterialTheme.typography.titleLarge,
+                            style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onBackground,
+                            textAlign = TextAlign.Center,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(start = 8.dp),
+                            modifier = Modifier.weight(1f),
                         )
                     },
                 )
-                // Lagu yang sedang ditambahkan, sebagai kartu.
-                if (song != null) {
-                    SheetTrackHeader(
-                        song,
-                        modifier = Modifier
-                            .padding(horizontal = 16.dp, vertical = 8.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)),
-                    )
-                }
 
-                NewPlaylistRow(onClick = { creating = true })
-
-                when {
-                    // Only while there is nothing to show: re-fetching under a
-                    // list that is already up would replace it with a spinner
-                    // for no gain.
-                    loading && playlists.isEmpty() -> Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(120.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        CircularProgressIndicator(
-                            strokeWidth = 2.5.dp,
-                            modifier = Modifier.size(26.dp),
-                        )
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
+                ) {
+                    item(key = "new_playlist") {
+                        NewPlaylistRow(onClick = { creating = true })
+                        Spacer(Modifier.height(16.dp))
                     }
-
-                    playlists.isEmpty() -> Text(
-                        text = stringResource(R.string.no_playlists_yet),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 22.dp, vertical = 18.dp),
-                    )
-
-                    else -> {
-                        LazyColumn(
-                            modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(top = 4.dp, bottom = 8.dp),
-                        ) {
-                            items(playlists, key = { it.playlistId }) { playlist ->
-                                val ticked = playlist.playlistId in selected
-                                PlaylistRow(
-                                    playlist = playlist,
-                                    selected = ticked,
-                                    onClick = {
-                                        selected = if (ticked) selected - playlist.playlistId else selected + playlist.playlistId
-                                    },
-                                )
-                            }
-                        }
-                        // Tombol di bawah: dekat jempol, muncul begitu ada yang dipilih.
-                        if (selected.isNotEmpty()) {
-                            SheetGlassButton(
-                                onClick = { closeAfter { onAdd(playlists.filter { it.playlistId in selected }) } },
+                    when {
+                        // Only while there is nothing to show: re-fetching under a
+                        // list that is already up would replace it with a spinner.
+                        loading && playlists.isEmpty() -> item(key = "loading") {
+                            Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 22.dp, vertical = 12.dp)
-                                    .height(52.dp),
+                                    .height(120.dp),
+                                contentAlignment = Alignment.Center,
                             ) {
-                                Text(
-                                    text = pluralStringResource(
-                                        R.plurals.add_to_playlists_count,
-                                        selected.size,
-                                        selected.size,
-                                    ),
-                                    style = MaterialTheme.typography.titleMedium,
+                                CircularProgressIndicator(
+                                    strokeWidth = 2.5.dp,
+                                    modifier = Modifier.size(26.dp),
                                 )
                             }
                         }
-                        Spacer(Modifier.navigationBarsPadding())
+
+                        playlists.isEmpty() -> item(key = "empty") {
+                            Text(
+                                text = stringResource(R.string.no_playlists_yet),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            )
+                        }
+
+                        else -> itemsIndexed(playlists, key = { _, it -> it.playlistId }) { index, playlist ->
+                            val ticked = playlist.playlistId in selected
+                            PlaylistRow(
+                                playlist = playlist,
+                                selected = ticked,
+                                first = index == 0,
+                                last = index == playlists.lastIndex,
+                                onClick = {
+                                    selected = if (ticked) selected - playlist.playlistId else selected + playlist.playlistId
+                                },
+                            )
+                        }
                     }
                 }
+                Spacer(Modifier.navigationBarsPadding())
             }
         }
     }
@@ -411,93 +400,108 @@ private fun SheetTopBar(
     }
 }
 
-/** "New playlist": tile plus sebesar thumbnail playlist, sejajar dengan daftar di bawahnya. */
+private val PickerSheetShape = RoundedCornerShape(topStart = 38.dp, topEnd = 38.dp)
+private val PickerCellRadius = 26.dp
+
+/** The first row of the sheet, alone in its own card. */
 @Composable
 private fun NewPlaylistRow(onClick: () -> Unit) {
     val primary = MaterialTheme.colorScheme.primary
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 2.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .height(52.dp)
+            .clip(RoundedCornerShape(PickerCellRadius))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier = Modifier
-                .size(52.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(primary.copy(alpha = 0.14f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = ZenithIcons.Plus,
-                contentDescription = null,
-                tint = primary,
-                modifier = Modifier.size(26.dp),
-            )
-        }
-        Spacer(Modifier.width(14.dp))
+        Icon(
+            imageVector = ZenithIcons.Plus,
+            contentDescription = null,
+            tint = primary,
+            modifier = Modifier.size(23.dp),
+        )
+        Spacer(Modifier.width(12.dp))
         Text(
             text = stringResource(R.string.new_playlist),
             style = MaterialTheme.typography.bodyLarge,
-            fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.weight(1f),
         )
+        Chevron()
     }
 }
 
-/** Baris playlist: seluruh baris ter-highlight saat dipilih, bukan hanya lingkarannya. */
+/** One cell of the playlist card; the first and last rows round its corners. */
 @Composable
-private fun PlaylistRow(playlist: UserPlaylist, selected: Boolean, onClick: () -> Unit) {
+private fun PlaylistRow(
+    playlist: UserPlaylist,
+    selected: Boolean,
+    first: Boolean,
+    last: Boolean,
+    onClick: () -> Unit,
+) {
     val primary = MaterialTheme.colorScheme.primary
-    Row(
+    val top = if (first) PickerCellRadius else 0.dp
+    val bottom = if (last) PickerCellRadius else 0.dp
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 2.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(if (selected) primary.copy(alpha = 0.12f) else Color.Transparent)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .clip(RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clickable(onClick = onClick),
     ) {
-        AsyncImage(
-            model = playlist.thumbnailUrl.artworkAt(ROW_ART_PX),
-            contentDescription = null,
-            modifier = Modifier
-                .size(52.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .thumbnailBorder(RoundedCornerShape(10.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant),
-        )
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = playlist.title,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+        if (!first) {
+            HorizontalDivider(
+                modifier = Modifier.padding(start = 72.dp, end = 16.dp),
+                thickness = 1.dp,
+                color = MaterialTheme.colorScheme.outline,
             )
-            if (playlist.subtitle.isNotBlank()) {
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AsyncImage(
+                model = playlist.thumbnailUrl.artworkAt(ROW_ART_PX),
+                contentDescription = null,
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .thumbnailBorder(RoundedCornerShape(8.dp))
+                    .background(MaterialTheme.colorScheme.background),
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
                 Text(
-                    text = playlist.subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = playlist.title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (playlist.subtitle.isNotBlank()) {
+                    Text(
+                        text = playlist.subtitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
+            Spacer(Modifier.width(12.dp))
+            Icon(
+                imageVector = if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                contentDescription = null,
+                tint = if (selected) primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(24.dp),
+            )
         }
-        Spacer(Modifier.width(12.dp))
-        Icon(
-            imageVector = if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
-            contentDescription = null,
-            tint = if (selected) primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(26.dp),
-        )
     }
 }
 
