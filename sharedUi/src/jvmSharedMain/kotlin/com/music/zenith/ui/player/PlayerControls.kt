@@ -959,7 +959,7 @@ private fun TransportGlyph(
     haptic: Haptic = Haptic.Tap,
     /** Vertical squash of the glyph alone; its width and touch box are untouched. */
     heightScale: Float = 1f,
-    /** -1 kicks the glyph left, 1 kicks it right on tap; 0 means no kick. */
+    /** -1 is previous, 1 is next; 0 is play/pause. */
     direction: Int = 0,
 ) {
     val haptics = rememberHaptics()
@@ -968,36 +968,38 @@ private fun TransportGlyph(
         targetValue = if (enabled) 1f else 0.3f,
         label = "transportAlpha",
     )
-    // Apple Music style press: the glyph shrinks under the finger and springs
-    // back with a small overshoot on release. Read only in graphicsLayer, so it
-    // never recomposes.
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val pressScale = animateFloatAsState(
-        targetValue = if (pressed && enabled) 0.72f else 1f,
-        animationSpec = spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMedium),
-        label = "transportPress",
-    )
-    // Soft disc under the finger while it is held.
-    val pressDisc by animateFloatAsState(
-        targetValue = if (pressed && enabled) 0.18f else 0f,
-        animationSpec = tween(durationMillis = if (pressed) 70 else 260),
-        label = "transportDisc",
+    var clickCount by remember { mutableStateOf(0) }
+    var clickFeedback by remember { mutableStateOf(false) }
+    // Keeps a very quick tap visible even if press and release share a frame.
+    LaunchedEffect(clickCount) {
+        if (clickCount > 0) {
+            clickFeedback = true
+            delay(40)
+            clickFeedback = false
+        }
+    }
+    val lit = enabled && (pressed || clickFeedback)
+    val wash by animateFloatAsState(
+        targetValue = if (lit) 0.1f else 0f,
+        animationSpec = tween(
+            durationMillis = if (lit) 40 else 300,
+            easing = androidx.compose.animation.core.EaseOutQuad,
+        ),
+        label = "transportWash",
     )
     // Both play/pause glyphs are resolved up front, so the one morphing in is
-    // already drawn on its first frame rather than loading while it scales up.
+    // already drawn on its first frame.
     val iconPainter = painterResource(icon)
     val altPainter = altIcon?.let { painterResource(it) }
-    // On tap: the glyph is kicked the way it points and rebounds, with a ring.
-    val scope = rememberCoroutineScope()
-    val kick = remember { Animatable(0f) }
     Box(
         modifier = Modifier
             .size(touchSize)
             .drawBehind {
-                if (pressDisc > 0f) {
+                if (wash > 0f) {
                     drawCircle(
-                        color = Color.White.copy(alpha = pressDisc),
+                        color = Color.White.copy(alpha = wash),
                         radius = this.size.minDimension / 2f,
                     )
                 }
@@ -1008,50 +1010,29 @@ private fun TransportGlyph(
                 enabled = enabled,
             ) {
                 haptics.play(haptic)
-                if (direction != 0) {
-                    scope.launch {
-                        kick.snapTo(0f)
-                        kick.animateTo(direction.toFloat(), tween(durationMillis = 80, easing = FastOutSlowInEasing))
-                        kick.animateTo(0f, spring(dampingRatio = 0.4f, stiffness = Spring.StiffnessMediumLow))
-                    }
-                }
+                clickCount++
                 onClick()
-            },
+            }
+            .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center,
     ) {
-        // Play and pause morph into each other (scale + fade, springy) instead of
-        // swapping in one frame; skip glyphs never change so they never animate.
-        AnimatedContent(
-            targetState = icon,
-            transitionSpec = {
-                (
-                    fadeIn(tween(110)) +
-                        scaleIn(
-                            initialScale = 0.6f,
-                            animationSpec = spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMedium),
-                        )
-                    ) togetherWith (
-                    fadeOut(tween(70)) +
-                        scaleOut(targetScale = 0.6f, animationSpec = tween(90))
-                    )
-            },
-            contentAlignment = Alignment.Center,
-            label = "transportGlyph",
-        ) { glyph ->
-            Icon(
-                painter = if (glyph == icon) iconPainter else altPainter ?: iconPainter,
-                contentDescription = contentDescription,
+        if (direction != 0) {
+            SkipGlyph(
+                forward = direction > 0,
+                clickCount = clickCount,
+                size = size,
                 tint = Color.White.copy(alpha = alpha),
-                modifier = Modifier
-                    .size(size)
-                    .graphicsLayer {
-                        val k = kick.value
-                        translationX = k * 12.dp.toPx()
-                        scaleX = pressScale.value * (1f + kotlin.math.abs(k) * 0.15f)
-                        scaleY = pressScale.value * (1f - kotlin.math.abs(k) * 0.06f)
-                    }
-                    .then(if (heightScale != 1f) Modifier.graphicsLayer { scaleY = heightScale } else Modifier),
+                heightScale = heightScale,
             )
+        } else {
+            PlayPauseMorph(target = icon) { glyph ->
+                Icon(
+                    painter = if (glyph == icon) iconPainter else altPainter ?: iconPainter,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = alpha),
+                    modifier = Modifier.size(size),
+                )
+            }
         }
     }
 }

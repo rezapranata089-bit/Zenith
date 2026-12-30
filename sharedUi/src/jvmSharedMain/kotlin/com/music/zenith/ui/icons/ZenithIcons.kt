@@ -551,27 +551,18 @@ object ZenithIcons {
             defaultWidth = 24.dp, defaultHeight = 24.dp,
             viewportWidth = 24f, viewportHeight = 24f,
         ).apply {
-            path(
+            // SF-style semibold star: wide body with softly rounded tips.
+            addPath(
+                pathData = androidx.compose.ui.graphics.vector.addPathNodes(
+                    "M11.69,3.74Q12.00,3.00 12.31,3.74L14.51,8.93Q14.65,9.26 15.00,9.29L20.62,9.77Q21.42,9.84 20.81,10.36L16.55,14.06Q16.28,14.29 16.36,14.63" +
+                        "L17.64,20.13Q17.82,20.91 17.13,20.50L12.30,17.59Q12.00,17.40 11.70,17.59L6.87,20.50Q6.18,20.91 6.36,20.13L7.64,14.63Q7.72,14.29 7.45,14.06L3.19,10.36Q2.58,9.84 3.38,9.77L9.00,9.29Q9.35,9.26 9.49,8.93Z",
+                ),
                 stroke = stroke,
-                strokeLineWidth = 1.6f,
+                strokeLineWidth = 1.9f,
                 strokeLineCap = StrokeCap.Round,
                 strokeLineJoin = StrokeJoin.Round,
                 fill = if (filled) stroke else null,
-            ) {
-                // Outer radius 9, inner 0.44 of it, centred on its own bounds
-                // so the shorter lower half doesn't sit the star high.
-                moveTo(12f, 3.86f)
-                lineTo(14.33f, 9.66f)
-                lineTo(20.56f, 10.08f)
-                lineTo(15.77f, 14.08f)
-                lineTo(17.29f, 20.14f)
-                lineTo(12f, 16.82f)
-                lineTo(6.71f, 20.14f)
-                lineTo(8.23f, 14.08f)
-                lineTo(3.44f, 10.08f)
-                lineTo(9.67f, 9.66f)
-                close()
-            }
+            )
         }.build()
 
     /** Dismissing or cancelling: an X on the same 14-unit span as [Plus]. */
