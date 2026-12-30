@@ -885,7 +885,7 @@ fun DetailScreen(
 
                 if (reorder == null && folder != null && folderState != null &&
                     folderState.tab == LocalFolderTab.SONGS &&
-                    folder.viewType != LibraryViewType.GRID &&
+                    folder.viewType.name != "GRID" &&
                     folderSort?.name?.startsWith("TITLE") == true
                 ) {
                     com.music.zenith.ui.components.AlphabetIndex(
