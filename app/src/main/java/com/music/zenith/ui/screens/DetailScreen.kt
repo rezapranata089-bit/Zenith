@@ -37,6 +37,13 @@ import androidx.compose.foundation.verticalScroll
 import com.music.zenith.ui.components.glassJelly
 import com.music.zenith.ui.components.glasmioPressLight
 import com.music.zenith.ui.components.glasmioStaticGlass
+import com.music.zenith.ui.components.canUseGlasmioPlate
+import com.music.zenith.ui.components.backdrop.Backdrop
+import com.music.zenith.ui.components.backdrop.backdrops.layerBackdrop
+import com.music.zenith.ui.components.backdrop.backdrops.rememberLayerBackdrop
+import com.music.zenith.ui.components.backdrop.drawBackdrop
+import com.music.zenith.ui.components.backdrop.effects.blur
+import com.music.zenith.ui.components.backdrop.effects.colorControls
 import com.music.zenith.ui.components.liquidGlassRim
 import com.music.zenith.ui.components.LocalLiquidGlassEnabled
 import com.music.zenith.ui.components.isGlassSupported
@@ -1382,6 +1389,17 @@ private fun ReleaseHeader(
     // Liked Music dan Most Played tidak memakai sleeve berbingkai: seninya full-bleed.
     val albumHero = page.isAlbumHero()
     val mixHero = page.isMixHero()
+    // Seni hero direkam supaya Play dan Shuffle kaca baru bisa mem-blur apa yang ada di belakangnya.
+    val washColor = palette.wash
+    val mixBackdrop = rememberLayerBackdrop(
+        onDraw = remember(washColor) {
+            {
+                drawRect(washColor)
+                drawContent()
+            }
+        },
+    )
+    val mixGlass = mixHero && canUseGlasmioPlate(mixBackdrop)
     // A video the listener uploaded replaces the provider's clip on the album header,
     // and follows the same animated canvas on/off setting.
     val canvasOn by AppSettings.animatedCanvas.collectAsStateWithLifecycle()
@@ -1441,6 +1459,8 @@ private fun ReleaseHeader(
                 height = heroHeight * ALBUM_HERO_HEIGHT_SCALE,
                 scrolled = scrolled,
                 modifier = Modifier.zoomOnPull(pull),
+                bleed = if (mixGlass) MIX_HERO_GLASS_BLEED else 0.dp,
+                record = if (mixGlass) Modifier.layerBackdrop(mixBackdrop) else Modifier,
             )
         } else if (fullBleed) {
             LikedMusicHero(
@@ -1753,6 +1773,7 @@ private fun ReleaseHeader(
                 onPlay = onPlay,
                 onShuffle = onShuffle,
                 tint = palette.accent,
+                backdrop = mixBackdrop.takeIf { mixGlass },
                 modifier = Modifier
                     .flightReveal(290, afterFlight = fullBleed)
                     .lateReveal(130),
@@ -3137,6 +3158,7 @@ private fun MixActions(
     onPlay: () -> Unit,
     onShuffle: () -> Unit,
     tint: Color,
+    backdrop: Backdrop?,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -3144,8 +3166,8 @@ private fun MixActions(
         horizontalArrangement = Arrangement.spacedBy(17.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        MixButton(ZenithIcons.Play, stringResource(R.string.play), tint, onPlay, Modifier.weight(1f))
-        MixButton(ZenithIcons.Shuffle, stringResource(R.string.shuffle), tint, onShuffle, Modifier.weight(1f))
+        MixButton(ZenithIcons.Play, stringResource(R.string.play), tint, backdrop, onPlay, Modifier.weight(1f))
+        MixButton(ZenithIcons.Shuffle, stringResource(R.string.shuffle), tint, backdrop, onShuffle, Modifier.weight(1f))
     }
 }
 
@@ -3184,6 +3206,8 @@ private fun MixButton(
     label: String,
     /** Aksen sampul untuk isi tombol; ikon dan teks hitam/putih mengikuti tema. */
     tint: Color,
+    /** Tidak null hanya di mode kaca baru. */
+    backdrop: Backdrop?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -3196,11 +3220,28 @@ private fun MixButton(
             .height(48.dp)
             .clip(CircleShape)
             .then(
-                Modifier.glasmioStaticGlass(CircleShape, fill)
-                    ?: Modifier
-                        .background(fill, CircleShape)
+                if (backdrop != null) {
+                    Modifier
+                        .drawBackdrop(
+                            backdrop = backdrop,
+                            shape = { CircleShape },
+                            effects = {
+                                colorControls(saturation = 1.5f)
+                                blur(MIX_BUTTON_BLUR.toPx() * MIX_BUTTON_BACKDROP_SCALE)
+                            },
+                            highlight = null,
+                            shadow = null,
+                            onDrawSurface = { drawRect(fill) },
+                            backdropScale = MIX_BUTTON_BACKDROP_SCALE,
+                        )
                         .liquidGlassRim(CircleShape)
-                        .border(1.dp, Color.White.copy(alpha = TOP_RELEASE_EDGE_ALPHA), CircleShape),
+                } else {
+                    Modifier.glasmioStaticGlass(CircleShape, fill)
+                        ?: Modifier
+                            .background(fill, CircleShape)
+                            .liquidGlassRim(CircleShape)
+                            .border(1.dp, Color.White.copy(alpha = TOP_RELEASE_EDGE_ALPHA), CircleShape)
+                },
             )
             .glasmioPressLight()
             .clickable {
@@ -4163,6 +4204,11 @@ private const val LIGHT_FILL_ALPHA = 0.07f
 
 /** Isi tombol Play/Shuffle mix: cukup pekat untuk terbaca di atas hero terang maupun gelap. */
 private const val MIX_BUTTON_FILL_ALPHA = 0.22f
+private const val MIX_BUTTON_BACKDROP_SCALE = 0.33f
+private val MIX_BUTTON_BLUR = 18.dp
+
+/** Tambahan tinggi seni hero mix supaya sampai di belakang Play dan Shuffle. */
+private val MIX_HERO_GLASS_BLEED = 120.dp
 /** A side button this user can't use — a guest's Add or Subscribe. */
 private const val DISABLED_ACTION_ALPHA = 0.38f
 
@@ -4821,6 +4867,8 @@ private fun MixHero(
     height: Dp,
     modifier: Modifier = Modifier,
     scrolled: () -> Float = { 0f },
+    bleed: Dp = 0.dp,
+    record: Modifier = Modifier,
 ) {
     val mixTitle = page.mix ?: return
     val progressive = rememberHeroProgressive()
@@ -4828,11 +4876,12 @@ private fun MixHero(
         modifier
             .layout { measurable, constraints ->
                 val placeable = measurable.measure(constraints)
-                val overlap = LIKED_HERO_OVERLAP.roundToPx().coerceAtMost(placeable.height)
+                val overlap = (LIKED_HERO_OVERLAP + bleed).roundToPx().coerceAtMost(placeable.height)
                 layout(placeable.width, placeable.height - overlap) { placeable.place(0, 0) }
             }
             .fillMaxWidth()
-            .height(height)
+            .height(height + bleed)
+            .then(record)
             .drawWithContent {
                 val extra = LIKED_OVERSCROLL.toPx()
                 clipRect(left = 0f, top = -extra, right = size.width, bottom = size.height) {
@@ -4865,7 +4914,14 @@ private fun MixHero(
             Modifier
                 .matchParentSize()
                 .background(
-                    if (progressive) easedFade(from = 0.62f, to = 0.99f, color = palette.background) else Brush.verticalGradient(
+                    // Dengan bleed, pudarnya lebih rendah supaya warna masih tersisa di belakang tombol.
+                    if (bleed > 0.dp) Brush.verticalGradient(
+                        0.00f to page0,
+                        0.55f to page0,
+                        0.72f to palette.background.copy(alpha = 0.35f),
+                        0.90f to palette.background.copy(alpha = 0.55f),
+                        1.00f to palette.background,
+                    ) else if (progressive) easedFade(from = 0.62f, to = 0.99f, color = palette.background) else Brush.verticalGradient(
                         0.00f to page0,
                         0.58f to page0,
                         0.68f to palette.background.copy(alpha = 0.25f),
