@@ -475,6 +475,7 @@ fun SongActionsMenu(
                 icon = SfIcons.Sliders,
                 label = stringResource(R.string.more),
                 accent = palette.accent,
+                opensSubmenu = true,
             ) { moreOpen = true }
         }
         }
@@ -488,6 +489,7 @@ fun SongActionsMenu(
                     icon = SfIcons.Performance,
                     label = stringResource(R.string.playback_speed_tempo),
                     value = speedTempoStatus(),
+                    opensSubmenu = true,
                     accent = palette.accent,
                 ) { pickingSpeed = true }
             }
@@ -496,6 +498,7 @@ fun SongActionsMenu(
                     icon = SfIcons.SleepTimer,
                     label = stringResource(R.string.sleep_timer),
                     value = sleepTimerStatus(),
+                    opensSubmenu = true,
                     accent = palette.accent,
                 ) { pickingSleepTimer = true }
             }
@@ -1174,6 +1177,8 @@ internal fun ActionRow(
     enabled: Boolean = true,
     /** A dimmer second line — only the popup draws it, as iOS menus do. */
     description: String? = null,
+    /** Tanda panah di kanan untuk baris menu yang membuka submenu. */
+    opensSubmenu: Boolean = false,
     onClick: () -> Unit,
 ) {
     if (LocalActionRowStyle.current == ActionRowStyle.Menu) {
@@ -1186,6 +1191,19 @@ internal fun ActionRow(
             iconTint = tint,
             valueColor = accent,
             enabled = enabled,
+            trailing = if (opensSubmenu) {
+                {
+                    Spacer(Modifier.width(8.dp))
+                    Icon(
+                        imageVector = SfIcons.ChevronRight,
+                        contentDescription = null,
+                        tint = iosMenuColors().secondaryLabel,
+                        modifier = Modifier.width(18.dp),
+                    )
+                }
+            } else {
+                null
+            },
         )
         return
     }
