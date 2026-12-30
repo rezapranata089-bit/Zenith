@@ -3410,16 +3410,8 @@ private fun ZenithApp(
                     // A route's entry is copied when the release pages under it
                     // change, which is not a different page.
                     contentKey = { it.key },
-                    // Tabs swap outright; everything else crossfades.
-                    //
-                    // A tab is not a place you travel to — the bar is the whole
-                    // navigation and it carries its own movement — so a fade
-                    // between two of them only ever reads as a stutter. And it
-                    // cannot read as anything else: neither page paints a
-                    // background, so a crossfade dissolves both through to the
-                    // window and the switch dips through a dimmer frame in the
-                    // middle. Pushing a page or raising Settings is a real
-                    // change of context and keeps the fade.
+                    // Tabs crossfade on the default spring, both pages at once.
+                    // Pushing a page or raising Settings keeps its own fade.
                     //
                     // "Show all" swapping with the Library tab underneath it is
                     // the same case as a tab swap, not a pushed page: it's still
@@ -3439,7 +3431,9 @@ private fun ZenithApp(
                         val libraryShowAllSwap = (initial.isShowAll() && target == libraryTab) ||
                             (target.isShowAll() && initial == libraryTab)
                         val releaseMove = initial is AppDestination.Release || target is AppDestination.Release
-                        if (tabSwap || libraryShowAllSwap) {
+                        if (tabSwap) {
+                            fadeIn() togetherWith fadeOut()
+                        } else if (libraryShowAllSwap) {
                             EnterTransition.None togetherWith ExitTransition.None
                         } else if (releaseMove) {
                             // A release page brings its own colour: let it come in over
