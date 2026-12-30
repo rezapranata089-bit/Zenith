@@ -647,7 +647,8 @@ private fun artworkPageSurface(
 
     return Modifier
         .then(if (useLiquidGlass) Modifier else Modifier.navLightShadow(shape, 6.dp))
-        .clip(shape)
+        // Clip sebelum kaca memotong tepi luar Glasmio, jadi hanya untuk permukaan non-glass.
+        .then(if (useLiquidGlass) Modifier else Modifier.clip(shape))
         .then(
             when {
                 useLiquidGlass -> Modifier.liquidGlass(
@@ -681,6 +682,7 @@ private fun artworkPageSurface(
                 Modifier.border(GLASS_EDGE_WIDTH, navEdgeColor(), shape)
             },
         )
+        .clip(shape)
         .glasmioPressLight(useLiquidGlass)
 }
 
