@@ -7747,16 +7747,19 @@ private fun LibrarySort.localizedLabel(): String = when (this) {
  */
 @Composable
 private fun ActionReveal(visible: Boolean, bounce: Boolean = false, content: @Composable () -> Unit) {
+    // Pegas lebar harus sama untuk masuk dan keluar, supaya total lebar pil
+    // bergerak satu arah saat tombol lama dan baru bertukar bersamaan.
     AnimatedVisibility(
         visible = visible,
-        enter = if (bounce) {
-            fadeIn(tween(200)) +
-                expandHorizontally(spring(dampingRatio = 1f, stiffness = 400f)) +
-                scaleIn(spring(dampingRatio = 0.7f, stiffness = 400f), initialScale = 0.7f)
-        } else {
-            fadeIn(tween(200)) + expandHorizontally(spring(dampingRatio = 1f, stiffness = 400f))
-        },
-        exit = fadeOut(tween(90)) + shrinkHorizontally(spring(dampingRatio = 1f, stiffness = 1400f)),
+        enter = fadeIn(tween(durationMillis = 220, delayMillis = 60)) +
+            expandHorizontally(spring(dampingRatio = 1f, stiffness = 500f), clip = false) +
+            scaleIn(
+                spring(dampingRatio = if (bounce) 0.7f else 1f, stiffness = 500f),
+                initialScale = 0.6f,
+            ),
+        exit = fadeOut(tween(90)) +
+            shrinkHorizontally(spring(dampingRatio = 1f, stiffness = 500f), clip = false) +
+            androidx.compose.animation.scaleOut(tween(120), targetScale = 0.6f),
     ) {
         content()
     }
