@@ -3425,7 +3425,8 @@ private fun ZenithApp(
                             (target.isShowAll() && initial == libraryTab)
                         val releaseMove = initial is AppDestination.Release || target is AppDestination.Release
                         if (tabSwap) {
-                            fadeIn() togetherWith fadeOut()
+                            // Durasi pendek: selama crossfade dua halaman digambar sekaligus.
+                            fadeIn(tween(180)) togetherWith fadeOut(tween(120))
                         } else if (libraryShowAllSwap) {
                             EnterTransition.None togetherWith ExitTransition.None
                         } else if (releaseMove) {

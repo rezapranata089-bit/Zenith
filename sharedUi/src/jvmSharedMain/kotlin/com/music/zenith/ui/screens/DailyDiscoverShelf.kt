@@ -230,15 +230,11 @@ private fun DailyDiscoverCard(
     val openWithCover = rememberCoverFlightTap(item.browseId, token, onClick)
     val scrimBase = rememberArtworkPanelColor(item.thumbnailUrl, HEADER_ART_PX) ?: Color.Black
     val scrim = animateColorAsState(scrimBase, tween(260), label = "dailyScrim").value
-    val drift = rememberInfiniteTransition(label = "dailyCoverDrift").animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(DAILY_COVER_DRIFT_MS, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "dailyCoverDriftValue",
-    )
+    // Hanya kartu yang sedang di posisi fokus yang bergerak. Loop-nya berhenti saat
+    // feed di-scroll atau Home tidak dilihat (lihat loopPhase).
+    val currentCoverFocus = androidx.compose.runtime.rememberUpdatedState(coverFocus)
+    val focused = remember { androidx.compose.runtime.derivedStateOf { currentCoverFocus.value() > 0f } }
+    val drift = loopPhase(DAILY_COVER_DRIFT_MS * 2, active = focused.value)
     Box(
         modifier = modifier
             .aspectRatio(1f)
@@ -259,7 +255,9 @@ private fun DailyDiscoverCard(
                 .coverFlightSource(token, item.thumbnailUrl.artworkAt(HEADER_ART_PX), 24.dp)
                 .fillMaxSize()
                 .graphicsLayer {
-                    val zoom = 1f + coverFocus() * (DAILY_COVER_ZOOM + DAILY_COVER_DRIFT * drift.value)
+                    // Fase 0..1 diubah jadi bolak-balik 0..1..0.
+                    val swing = 1f - abs(2f * drift.value - 1f)
+                    val zoom = 1f + coverFocus() * (DAILY_COVER_ZOOM + DAILY_COVER_DRIFT * swing)
                     scaleX = zoom
                     scaleY = zoom
                 },

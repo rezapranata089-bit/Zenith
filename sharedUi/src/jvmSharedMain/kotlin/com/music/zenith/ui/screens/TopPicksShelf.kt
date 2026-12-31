@@ -1656,9 +1656,9 @@ private const val STATION_PERIOD_MS = 9_000
  * redraw of that one canvas and never a recomposition.
  */
 @Composable
-private fun loopPhase(periodMs: Int): State<Float> {
+internal fun loopPhase(periodMs: Int, active: Boolean = true): State<Float> {
     val phase = remember { mutableFloatStateOf(0f) }
-    val running = LocalArtworkMotion.current
+    val running = LocalArtworkMotion.current && active
     val scrolling = LocalArtworkScrolling.current
     LaunchedEffect(running, periodMs, scrolling) {
         if (!running) return@LaunchedEffect

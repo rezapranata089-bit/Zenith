@@ -366,8 +366,10 @@ private fun SpeedDialShuffleTile(
     // where it stopped, and stops while searching or while the app is not on screen.
     val idle = remember { Animatable(0f) }
     val foreground = rememberIsForeground()
-    LaunchedEffect(foreground, searching) {
-        if (!foreground || searching) return@LaunchedEffect
+    // False saat player menutup halaman atau halaman sedang ditinggalkan.
+    val onScreen = com.music.zenith.ui.components.LocalPlayingBarsMotion.current
+    LaunchedEffect(foreground, onScreen, searching) {
+        if (!foreground || !onScreen || searching) return@LaunchedEffect
         while (true) {
             val start = idle.value % 1f
             idle.snapTo(start)

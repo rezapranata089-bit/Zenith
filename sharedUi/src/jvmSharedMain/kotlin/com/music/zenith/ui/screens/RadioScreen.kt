@@ -782,12 +782,16 @@ private fun PlayDisc(playing: Boolean, size: Dp, tint: Color, modifier: Modifier
 
 @Composable
 private fun LiveBadge(modifier: Modifier = Modifier, compact: Boolean = false) {
-    val pulse = rememberInfiniteTransition(label = "radioLive").animateFloat(
-        initialValue = 1f,
-        targetValue = 0.35f,
-        animationSpec = infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Reverse),
-        label = "radioLiveDot",
-    )
+    val pulse = if (com.music.zenith.ui.components.LocalPlayingBarsMotion.current) {
+        rememberInfiniteTransition(label = "radioLive").animateFloat(
+            initialValue = 1f,
+            targetValue = 0.35f,
+            animationSpec = infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Reverse),
+            label = "radioLiveDot",
+        )
+    } else {
+        null
+    }
     Row(
         modifier
             .clip(CircleShape)
@@ -798,7 +802,7 @@ private fun LiveBadge(modifier: Modifier = Modifier, compact: Boolean = false) {
         Box(
             Modifier
                 .size(if (compact) 5.dp else 7.dp)
-                .graphicsLayer { alpha = pulse.value }
+                .graphicsLayer { alpha = pulse?.value ?: 1f }
                 .background(Color(0xFFFF3B30), CircleShape),
         )
         Spacer(Modifier.width(if (compact) 4.dp else 6.dp))
