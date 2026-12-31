@@ -427,6 +427,12 @@ fun coverFlightAirborne(): Boolean = CoverFlightState.flying
 /** A cover flight is still moving; clips hold their last frame until it ends. */
 fun coverFlightMoving(): Boolean = CoverFlightState.flight != null && CoverFlightState.inMotion
 
+/** Alpha teks yang ikut terbang: 1 saat berangkat lalu memudar, 0 saat pulang. Baca hanya di blok draw. */
+fun coverFlightDepartAlpha(): Float {
+    val flight = CoverFlightState.flight ?: return 0f
+    return if (flight.reverse) 0f else 1f - smooth(CoverFlightState.flightProgress / 0.85f)
+}
+
 /** Release pages still on the back stack; a page leaving while listed here is covered by another, so no flight home. */
 fun coverFlightPagesOpen(browseIds: Collection<String>) {
     CoverFlightState.openPages = browseIds.toHashSet()

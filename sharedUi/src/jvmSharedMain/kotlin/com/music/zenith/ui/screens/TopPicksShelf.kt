@@ -131,6 +131,7 @@ import com.music.zenith.ui.components.longPressMenuClickable
 import com.music.zenith.ui.components.thumbnailBorder
 import com.music.zenith.ui.components.coverFlightSource
 import com.music.zenith.ui.components.hideDuringCoverFlight
+import com.music.zenith.ui.components.coverFlightDepartAlpha
 import com.music.zenith.ui.components.revealAfterCoverLanding
 import com.music.zenith.ui.components.rememberCoverFlightTap
 import org.jetbrains.compose.resources.stringResource
@@ -628,7 +629,22 @@ private fun TopPickCard(
                             coverToken,
                             null,
                             corner,
-                            content = { m -> MixFluidArt(pick.title, m) },
+                            content = { m ->
+                                Box(m) {
+                                    MixFluidArt(pick.title, Modifier.matchParentSize())
+                                    // Teks kartu ikut terbang dan memudar pelan, tidak hilang mendadak.
+                                    val overlay = Modifier
+                                        .align(Alignment.Center)
+                                        .fillMaxHeight()
+                                        .aspectRatio(TOP_PICK_RATIO, matchHeightConstraintsFirst = true)
+                                        .graphicsLayer { alpha = coverFlightDepartAlpha() }
+                                    if (madeRow) {
+                                        MadeForYouOverlay(text.title, text.subtitle, overlay)
+                                    } else {
+                                        MixCoverOverlay(text.title, text.subtitle, overlay)
+                                    }
+                                }
+                            },
                         ),
                 )
                 eyebrowColor = Color.White
