@@ -522,12 +522,20 @@ private fun ArtworkPageActions(
             // the right edge while the glass grows or shrinks to its left. With
             // the default start alignment the photo slid inside the pill on every
             // tab change, even though its place on screen never changed.
-            .animateContentSize(
-                animationSpec = spring(
-                    dampingRatio = 0.9f,
-                    stiffness = Spring.StiffnessMedium,
-                ),
-                alignment = Alignment.CenterEnd,
+            // animateContentSize memotong sebatas bounds, sehingga tepi Glasmio
+            // terpotong. Untuk glass New, lebar cukup dianimasikan oleh ActionReveal.
+            .then(
+                if (plate != null) {
+                    Modifier
+                } else {
+                    Modifier.animateContentSize(
+                        animationSpec = spring(
+                            dampingRatio = 0.9f,
+                            stiffness = Spring.StiffnessMedium,
+                        ),
+                        alignment = Alignment.CenterEnd,
+                    )
+                },
             )
             // One profile target with no inset is a true circle, the back
             // button's size. Once another action exists, Apple's inset opens at
