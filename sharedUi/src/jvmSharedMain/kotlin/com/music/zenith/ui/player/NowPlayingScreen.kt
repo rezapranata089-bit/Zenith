@@ -2197,16 +2197,17 @@ fun NowPlayingScreen(
     LaunchedEffect(lyricsOpen || queueOpen || queueDragging, canvas?.url) {
         if (!(lyricsOpen || queueOpen || queueDragging)) return@LaunchedEffect
         // Ambil frame terakhir klip langsung saat panel dibuka. Bila pembaca belum
-        // siap, mengembalikan null, atau yang terbaca masih frame hitam (surface baru
+        // siap, mengembalikan null, atau yang terbaca hitam total (surface baru
         // dibuat ulang), coba lagi di frame berikutnya, bukan menyerah dan membiarkan
         // klip tampil tajam tanpa blur. Frame hitam dipakai hanya bila semua percobaan
-        // gagal, supaya canvas yang memang gelap tetap mendapat blur.
+        // gagal. Ambang hitam total dipakai supaya canvas gelap tidak dibaca ulang
+        // berkali-kali di tengah animasi panel.
         var fallback: ImageBitmap? = null
         var attempt = 0
         while (attempt < PANEL_FRAME_GRAB_ATTEMPTS) {
             val grabbed = fullFrameGrab.grab?.invoke() ?: canvasFrameGrab.grab?.invoke()
             if (grabbed != null) {
-                if (!isLikelyBlackFrame(grabbed)) {
+                if (!isPureBlackFrame(grabbed)) {
                     canvasPanelFrame = grabbed
                     return@LaunchedEffect
                 }
@@ -4360,12 +4361,14 @@ fun NowPlayingScreen(
                                 // terlihat lalu melebur halus ke warna solid.
                                 val overlayTop = coverBottom.coerceIn(start, bottom)
                                 if (bottom - overlayTop > 1f) {
+                                    // Kurva smootherStep: tanpa patahan di awal dan akhir fade.
+                                    val overlayStops = Array(13) { index ->
+                                        val t = index / 12f
+                                        t to extensionTint.copy(alpha = smootherStep(t))
+                                    }
                                     drawRect(
                                         brush = Brush.verticalGradient(
-                                            0f to Color.Transparent,
-                                            0.7f to extensionTint.copy(alpha = 204f / 255f),
-                                            0.9f to extensionTint.copy(alpha = 242f / 255f),
-                                            1f to extensionTint,
+                                            *overlayStops,
                                             startY = overlayTop,
                                             endY = overlayTop + (bottom - overlayTop) * 0.4f,
                                         ),
@@ -4373,6 +4376,14 @@ fun NowPlayingScreen(
                                         size = Size(width, bottom - overlayTop),
                                     )
                                 }
+
+                                // Dither digambar di dalam layer, sebelum masker busur, supaya tepi
+                                // atasnya ikut memudar dan tidak membentuk garis di latar gelap.
+                                drawRect(
+                                    brush = DITHER_BRUSH,
+                                    topLeft = Offset(left, start),
+                                    size = Size(width, bottom - start),
+                                )
 
                                 // Landai dibuat melengkung (bukan linear) supaya ujung busur tidak bergaris.
                                 val maskStops = Array(13) { index ->
@@ -4395,13 +4406,6 @@ fun NowPlayingScreen(
 
                                 // Akhir layer blur: masker busur sudah diterapkan, legibility tetap utuh.
                                 drawContext.canvas.restore()
-
-                                drawRect(
-                                    brush = DITHER_BRUSH,
-                                    topLeft = Offset(left, start),
-                                    size = Size(width, bottom - start),
-                                    alpha = detail,
-                                )
                             },
                     )
                 }
