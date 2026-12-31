@@ -1419,11 +1419,13 @@ fun NowPlayingScreen(
     // Square video covers: the picture takes the sleeve's own slot, cropped to
     // it, instead of the full-width box at the video's shape.
     val squareVideo = videoMode && VideoThumbnails.square
+    val canvasCard by PlayerSettings.canvasCardMode.collectAsStateWithLifecycle()
     val canvas = rememberCanvasArtwork(song)?.takeUnless { videoMode }?.let {
         // The 3:4 rendition runs under the whole phone screen;
         // the square one stays the fallback.
         val tall = it.portraitUrl
-        if (tall != null && playerFillsWindow(windowWidth)) {
+        // Mode kartu berbentuk persegi, jadi tetap pakai versi persegi.
+        if (tall != null && !canvasCard && playerFillsWindow(windowWidth)) {
             it.copy(url = tall, fallbackUrl = it.url, portraitUrl = null)
         } else it
     }
@@ -1472,7 +1474,6 @@ fun NowPlayingScreen(
     // lalu dilebur di atas klip lama sepanjang mix. Klip baru baru diputar setelah mix selesai.
     // Bila frame awal belum siap saat mix mulai, perilaku lama dipakai (klip padam ke cover).
     val mixActive = mixing || crossfading
-    val canvasCard by PlayerSettings.canvasCardMode.collectAsStateWithLifecycle()
     val mixHeroEligible = canvas != null && !canvasCard && !videoMode && playerFillsWindow(windowWidth) &&
         canvas.source != CanvasSource.SPOTIFY
     val mixNextSong = queue.getOrNull(queueIndex + 1)?.takeIf { it.videoId != song.videoId }
