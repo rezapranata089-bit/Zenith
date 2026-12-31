@@ -73,13 +73,7 @@ private val POPUP_CORNER = 30.dp
 internal val POPUP_SHAPE = RoundedCornerShape(POPUP_CORNER)
 internal val POPUP_MAX_WIDTH = 420.dp
 
-/**
- * Tint kaca popup player: warna yang sama dengan tint gelap nav bar Liquid Glass
- * dengan alpha rendah, sehingga artwork di belakang tembus sebagai warna
- * dan popup tidak lagi terlihat seperti slab hitam.
- */
-private val POPUP_GLASS_TINT = PlayerGlassTint
-private const val POPUP_GLASS_ALPHA = PLAYER_GLASS_ALPHA
+
 
 /** The stand-in trigger the card grows out of: the finger's point, as a small square. */
 private val POPUP_ORIGIN_SIZE = 44.dp

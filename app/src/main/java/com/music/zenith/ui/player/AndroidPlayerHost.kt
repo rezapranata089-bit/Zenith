@@ -47,7 +47,6 @@ import com.music.zenith.ui.components.popupGlassCustom
 import com.music.zenith.ui.components.popupGlassClarity
 import com.music.zenith.data.settings.GlassBarMetrics
 import com.music.zenith.ui.components.menuBackdropFrost
-import com.music.zenith.ui.components.refractiveMenuGlass
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

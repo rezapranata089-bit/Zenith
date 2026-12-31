@@ -40,25 +40,7 @@ internal fun blendMotionStrips(from: MotionStrip, to: MotionStrip, t: Float): Mo
 /** Modul privat Rockly Flow ikut build ini? Tanpa modul, halaman album tetap memakai fade biasa. */
 fun appleFlowAvailable(): Boolean = AppleMotionEngines.current != null
 
-/** Strip sambungan blur hero album dari frame klip; null bila frame kosong atau modul privat tidak ada. */
-fun buildAlbumFlowStrip(source: ImageBitmap?): MotionStrip? {
-    if (source == null || source.width < 2 || source.height < 2) return null
-    if (isPureBlackFrame(source)) return null
-    return AppleMotionEngines.current?.buildAlbumStrip(source)
-}
 
-/** Menggambar sambungan blur hero album. False bila modul privat tidak ada. */
-fun DrawScope.drawAlbumFlowExtension(
-    strip: MotionStrip,
-    coverBottom: Float,
-    bottom: Float,
-    pageColor: Color,
-    alpha: Float,
-): Boolean {
-    val engine = AppleMotionEngines.current ?: return false
-    engine.drawAlbumExtension(this, strip, coverBottom, bottom, pageColor, alpha)
-    return true
-}
 
 /** Radius blur scroll hero artis/album Rockly Flow (px). 0 bila modul privat tidak ada. */
 fun heroScrollBlurPx(scrolledPx: Float, heroHeightPx: Float, density: Density): Float =

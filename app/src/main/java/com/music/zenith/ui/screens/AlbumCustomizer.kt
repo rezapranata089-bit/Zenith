@@ -1501,11 +1501,7 @@ internal fun AlbumCustomizerHost(browseId: String, title: String = "") {
     }
 }
 
-/** White text for the panel's buttons: the theme's blue is lost on the dark glass. */
-@Composable
-private fun panelButtonColors() = androidx.compose.material3.ButtonDefaults.textButtonColors(
-    contentColor = Color.White,
-)
+
 
 /**
  * Pill button for the panel. Default has a tinted fill and hairline ring; [subtle] is a smaller,

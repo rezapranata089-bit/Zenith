@@ -600,54 +600,7 @@ private data class TranslationParticle(
     val delay: Float,
 )
 
-/**
- * Source/status caption, with the provider chooser hung off the caption itself.
- *
- * The provider's name is the one line here that names something the reader can
- * act on — it is a choice, not a fact — so it is the line that opens the
- * chooser, underlined the way the other actions are.
- *
- * The link is absent where it has nothing to open: a line that only says the
- * lookup is still running is a fact, and one that says there are no lyrics is a
- * finding rather than a choice.
- */
-@Composable
-internal fun LyricsStatusWithChange(
-    status: String,
-    /** Present when [status] names something the reader can switch away from. */
-    onStatusClick: (() -> Unit)? = null,
-    modifier: Modifier = Modifier,
-) {
-    val haptics = rememberHaptics()
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = status,
-            style = MaterialTheme.typography.titleMedium,
-            color = LocalPlayerTint.current.copy(alpha = 0.55f),
-            textDecoration = if (onStatusClick != null) TextDecoration.Underline else null,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .weight(1f, fill = false)
-                .then(
-                    if (onStatusClick != null) {
-                        Modifier.clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                        ) {
-                            haptics.play(Haptic.Select)
-                            onStatusClick()
-                        }
-                    } else {
-                        Modifier
-                    },
-                ),
-        )
-    }
-}
+
 
 /**
  * The credit at the very end of the lyrics, as Apple Music sets it: small, dim

@@ -598,8 +598,7 @@ internal fun GlassSelectionPill(
  */
 private val PILL_LENS_HEIGHT = 16.dp
 
-/** Blur isi lensa pil saat terangkat penuh. */
-private val PILL_LIFT_BLUR = 5.dp
+
 private val PILL_LENS_AMOUNT = 32.dp
 
 /** Ikon dan label di dalam pill terangkat membesar sebesar ini pada material penuh (Kyant: 1 -> 1.2). */

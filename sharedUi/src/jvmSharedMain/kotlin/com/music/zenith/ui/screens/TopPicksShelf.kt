@@ -1048,24 +1048,12 @@ private fun MostPlayedRecapOverlay(text: CardText, modifier: Modifier) {
     }
 }
 
-private val ReplayPalette = listOf(
-    Color(0xFFFF2D55),
-    Color(0xFF2A0B3F),
-    Color(0xFF7B1250),
-    Color(0xFFFF8A1F),
-    Color(0xFF6B3BFF),
-)
+
 
 /** Satu putaran mesh sutra Replay; frekuensinya bulat, jadi loop-nya menyambung. */
 private const val REPLAY_SILK_PERIOD_MS = 8_000
 
-private fun silkWarp(p: Float): Float {
-    val tau = 2f * PI.toFloat()
-    return p +
-        0.34f * sin(tau * 2f * p + 0.7f) / (tau * 2f) +
-        0.22f * sin(tau * 3f * p + 2.1f) / (tau * 3f) +
-        0.14f * sin(tau * 5f * p + 4.0f) / (tau * 5f)
-}
+
 
 /** Replay card cover: warm orange silk with a soft red fold that drifts slowly. */
 @Composable
