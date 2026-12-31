@@ -605,6 +605,8 @@
     <string name="legacy_mesh_gradient">Legacy mesh gradient</string>
     <string name="canvas_live_blur_panels">Live blur in lyrics &amp; queue</string>
     <string name="canvas_live_blur_panels_subtitle">Keeps animated covers playing behind them. Uses more battery</string>
+    <string name="canvas_card_mode">Canvas as card</string>
+    <string name="canvas_card_mode_subtitle">Plays canvas videos inside the cover card instead of full screen</string>
     <string name="canvas_panel_default_backdrop">Default backdrop in lyrics &amp; queue</string>
     <string name="canvas_panel_default_backdrop_subtitle">Uses the legacy mesh or blurred cover instead of the Canvas\'s last frame</string>
     <string name="legacy_mesh_gradient_subtitle">Brings back the drifting colour blobs behind the player from v1.5</string>

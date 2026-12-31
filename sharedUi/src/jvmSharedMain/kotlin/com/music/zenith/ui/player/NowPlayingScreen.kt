@@ -1472,7 +1472,8 @@ fun NowPlayingScreen(
     // lalu dilebur di atas klip lama sepanjang mix. Klip baru baru diputar setelah mix selesai.
     // Bila frame awal belum siap saat mix mulai, perilaku lama dipakai (klip padam ke cover).
     val mixActive = mixing || crossfading
-    val mixHeroEligible = canvas != null && !videoMode && playerFillsWindow(windowWidth) &&
+    val canvasCard by PlayerSettings.canvasCardMode.collectAsStateWithLifecycle()
+    val mixHeroEligible = canvas != null && !canvasCard && !videoMode && playerFillsWindow(windowWidth) &&
         canvas.source != CanvasSource.SPOTIFY
     val mixNextSong = queue.getOrNull(queueIndex + 1)?.takeIf { it.videoId != song.videoId }
     val mixPrepNear by remember(durationMs) {
@@ -2102,7 +2103,8 @@ fun NowPlayingScreen(
     // Full-bleed hanya diblokir saat klip video benar-benar tampil di tempat
     // cover (videoMode). Lagu video dengan cover diam (still video covers) atau
     // tanpa dukungan video kini ikut pengaturan full-bleed seperti lagu biasa.
-    val fullBleedArt = fullBleedSetting && !(videoMode && canvas == null)
+    val fullBleedArt = fullBleedSetting && !(videoMode && canvas == null) &&
+        !(canvasCard && canvas != null)
     SideEffect { CanvasFadeTuning.fullBleed.value = fullBleedArt }
     // Canvas Zenith punya set setelan fade dan kontrol sendiri.
     SideEffect {
@@ -2136,7 +2138,7 @@ fun NowPlayingScreen(
     // ignored [fullBleedArt] entirely, so turning the setting off still left a
     // clip running the full screen. CanvasArtworkPlayer masks itself on every
     // API level now, and both layers answer to this.
-    val spotifyCanvasOnPhone = canvas?.source == CanvasSource.SPOTIFY &&
+    val spotifyCanvasOnPhone = !canvasCard && canvas?.source == CanvasSource.SPOTIFY &&
         playerFillsWindow(windowWidth)
     // Spotify Canvas is the player background on a phone, independent of the
     // still-art full-bleed preference. Other providers and static artwork keep
@@ -2144,7 +2146,7 @@ fun NowPlayingScreen(
     // A music video sits in the card's place at its own 16:9, never full bleed.
     // Canvas aktif (sumber apa pun) = cover full screen di ponsel, walau
     // pengaturan full-bleed dimatikan. Tanpa canvas, tetap ikut pengaturan.
-    val canvasHero = canvas != null && playerFillsWindow(windowWidth)
+    val canvasHero = canvas != null && !canvasCard && playerFillsWindow(windowWidth)
     val heroMode = !videoMode && (
         spotifyCanvasOnPhone ||
             canvasHero ||
@@ -3383,7 +3385,7 @@ fun NowPlayingScreen(
             // Rockly Flow menumpuk blur di atas tepi, jadi canvas ikut full screen.
             // Gaya lain memakai mask fade yang tidak menjangkau TextureView.
             val landscapeFullBleed = if (appleDock) {
-                fullBleedArt || canvas != null
+                fullBleedArt || (canvas != null && !canvasCard)
             } else {
                 fullBleedArt && canvas == null
             }

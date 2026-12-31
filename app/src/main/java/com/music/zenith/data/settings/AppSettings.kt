@@ -1159,6 +1159,9 @@ object AppSettings {
      */
     val fullBleedArtwork = MutableStateFlow(true)
 
+    /** Video canvas tampil di dalam kartu cover, bukan full bleed. */
+    val canvasCardMode = MutableStateFlow(false)
+
     /** Keeps a full-screen Spotify Canvas playing, blurred live, behind the lyrics and queue. */
     val canvasLiveBlurPanels = MutableStateFlow(false)
 
@@ -1937,6 +1940,7 @@ object AppSettings {
         signatureApiEnabled.value = prefs.getBoolean(KEY_SIGNATURE_API_ENABLED, false)
         signatureApiUrl.value = normalizeSignatureApiUrl(prefs.getString(KEY_SIGNATURE_API_URL, "").orEmpty())
         fullBleedArtwork.value = prefs.getBoolean(KEY_FULL_BLEED_ARTWORK, false)
+        canvasCardMode.value = prefs.getBoolean(KEY_CANVAS_CARD_MODE, false)
         canvasLiveBlurPanels.value = prefs.getBoolean(KEY_CANVAS_LIVE_BLUR_PANELS, false)
         canvasPanelDefaultBackdrop.value = prefs.getBoolean(KEY_CANVAS_PANEL_DEFAULT_BACKDROP, true)
         legacyMeshGradient.value = prefs.getBoolean(KEY_LEGACY_MESH_GRADIENT, false)
@@ -3678,6 +3682,11 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_FULL_BLEED_ARTWORK, value).apply()
     }
 
+    fun setCanvasCardMode(value: Boolean) {
+        canvasCardMode.value = value
+        prefs.edit().putBoolean(KEY_CANVAS_CARD_MODE, value).apply()
+    }
+
     /** Menyalakan legacy mesh otomatis mematikan Apple Music blur (keduanya saling eksklusif). */
     fun setLegacyMeshGradient(value: Boolean) {
         legacyMeshGradient.value = value
@@ -4501,6 +4510,7 @@ object AppSettings {
     private const val KEY_SIGNATURE_API_ENABLED = "signature_api_enabled"
     private const val KEY_SIGNATURE_API_URL = "signature_api_url"
     private const val KEY_FULL_BLEED_ARTWORK = "full_bleed_artwork"
+    private const val KEY_CANVAS_CARD_MODE = "canvas_card_mode"
     private const val KEY_CANVAS_LIVE_BLUR_PANELS = "canvas_live_blur_panels"
     private const val KEY_CANVAS_PANEL_DEFAULT_BACKDROP = "canvas_panel_default_backdrop"
     private const val KEY_LEGACY_MESH_GRADIENT = "legacy_mesh_gradient"

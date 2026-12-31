@@ -287,6 +287,7 @@ fun SettingsScreen(
     val signatureApiEnabled by AppSettings.signatureApiEnabled.collectAsStateWithLifecycle()
     val signatureApiUrl by AppSettings.signatureApiUrl.collectAsStateWithLifecycle()
     val fullBleedArtwork by AppSettings.fullBleedArtwork.collectAsStateWithLifecycle()
+    val canvasCardMode by AppSettings.canvasCardMode.collectAsStateWithLifecycle()
     val canvasLiveBlurPanels by AppSettings.canvasLiveBlurPanels.collectAsStateWithLifecycle()
     val canvasPanelDefaultBackdrop by AppSettings.canvasPanelDefaultBackdrop.collectAsStateWithLifecycle()
     val legacyMeshGradient by AppSettings.legacyMeshGradient.collectAsStateWithLifecycle()
@@ -2261,6 +2262,21 @@ fun SettingsScreen(
         }
 
         if (shows(SettingsCategory.PLAYER)) SearchableSettingsGroup(search, header = stringResource(R.string.settings_group_player_background)) {
+            val canvasCardTitle = stringResource(R.string.canvas_card_mode)
+            row(canvasCardTitle, "canvas", "card", "video", "player") {
+                SettingsRow(
+                    icon = SfIcons.Fullscreen,
+                    title = canvasCardTitle,
+                    subtitle = stringResource(R.string.canvas_card_mode_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = canvasCardMode,
+                            onCheckedChange = AppSettings::setCanvasCardMode,
+                        )
+                    },
+                    onClick = { AppSettings.setCanvasCardMode(!canvasCardMode) },
+                )
+            }
             val canvasLiveBlurTitle = stringResource(R.string.canvas_live_blur_panels)
             row(canvasLiveBlurTitle, "canvas", "blur", "lyrics", "queue", "player") {
                 SettingsRow(
