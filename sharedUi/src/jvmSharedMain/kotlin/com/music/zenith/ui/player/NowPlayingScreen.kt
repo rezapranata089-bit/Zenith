@@ -4411,7 +4411,7 @@ fun NowPlayingScreen(
                 // invisible view to full-player bounds before its first frame is shown.
                 PlayerBoxSlice(modifier = if (appleFlight) dockUiFadeModifier else Modifier) {
                 if (heroMode && heroHeight > 0.dp) {
-                    heroClipMounted?.takeIf { canvasMountReady || it.source != CanvasSource.SPOTIFY }?.let { clip ->
+                    heroClipMounted?.takeIf { canvasMountReady || it.source == CanvasSource.SPOTIFY }?.let { clip ->
                         val stillStart = remember(clip.url) { stillAtMount() }
                         // Follows the panel collapse itself, read at draw time, so the blur
                         // is complete by the time the lyrics or queue appear instead of
@@ -4886,7 +4886,7 @@ fun NowPlayingScreen(
                             .then(
                                 // The deck's glass stays live while a drawer, popup or the
                                 // ⋯ menu is up, so the blur behind the controls never drops.
-                                if (reduceDynamicBlur || !renderEffectBlurSupported || videoHeld) {
+                                if (reduceDynamicBlur || !renderEffectBlurSupported) {
                                     // A real backdrop RenderEffect is unavailable on
                                     // older Android versions and intentionally skipped
                                     // when dynamic blur is reduced. Retain the deck's
