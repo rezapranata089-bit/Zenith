@@ -213,6 +213,7 @@ jobs:
           retention-days: 365
 
       - name: Publish GitHub Release
+        id: tag_release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
@@ -228,6 +229,7 @@ jobs:
           ls -lh dist
 
       - name: Sync 4f9c2e
+        id: dev_release
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}
         continue-on-error: true
         uses: softprops/action-gh-release@v2
@@ -255,6 +257,7 @@ jobs:
           SHA: ${{ github.sha }}
           ACTOR: ${{ github.actor }}
           HEAD_MSG: ${{ github.event.head_commit.message }}
+          ASSETS: ${{ steps.dev_release.outputs.assets || steps.tag_release.outputs.assets }}
         run: |
           set -eu
           NL=$'\n'
@@ -305,8 +308,9 @@ jobs:
           MSG="${MSG}${NL}${NL}${RULE}${NL}<b>Run</b> : #${RUN_NUMBER}${NL}<b>Time</b> : ${NOW}"
 
           if [ "$JOB_STATUS" = "success" ]; then
-            KEYBOARD=$(jq -nc --arg r "$RUN_URL" --arg c "${REPO_URL}/commit/${SHA}" --arg l "${REPO_URL}/releases" \
-              '{inline_keyboard: [[{text: "Workflow run", url: $r}, {text: "Commit", url: $c}], [{text: "Releases", url: $l}]]}')
+            DL=$(printf '%s' "${ASSETS:-[]}" | jq -c '[.[] | [{text: ("Download " + (.name | sub("^Zenith-"; ""))), url: .browser_download_url}]]' 2>/dev/null || echo '[]')
+            KEYBOARD=$(jq -nc --argjson d "${DL:-[]}" --arg r "$RUN_URL" --arg c "${REPO_URL}/commit/${SHA}" --arg l "${REPO_URL}/releases" \
+              '{inline_keyboard: ($d + [[{text: "Workflow run", url: $r}, {text: "Commit", url: $c}], [{text: "Releases", url: $l}]])}')
           else
             ERR_COPY=$(grep "^e: " build-error.txt | head -n 3 | sed -E 's#^e: file://[^ ]*/##' | tr '\n' ' ' | sed 's/ *$//' | head -c 256)
             [ -n "$ERR_COPY" ] || ERR_COPY=$(grep -m1 -E "What went wrong|Execution failed|Caused by" build-error.txt | head -c 256)
