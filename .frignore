@@ -46,3 +46,15 @@ private const val LYRIC_FADE_MAX_MS = 700f
 q
 closing the player
 :file app/src/main/java/com/music/zenith/ui/player/CanvasArtworkPlayer.kt
+ler Compose) yang seluruh propertinya val.
+// Jangan tambahkan kelas yang isinya diubah di tempat.
+com.music.zenith.data.model.Song
+com.music.zenith.data.model.BrowseItem
+com.music.zenith.data.model.ShelfItem
+com.music.zenith.data.model.TopPick
+com.music.zenith.data.model.TopPickSong
+com.music.zenith.data.model.RadioStation
+kotlin {
+jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+}
+:end_find:replace
