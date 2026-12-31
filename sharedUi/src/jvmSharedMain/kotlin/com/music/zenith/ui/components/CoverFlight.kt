@@ -126,6 +126,8 @@ private class FlightSource(
     var canvas: CanvasArtwork? = null,
     /** Gambar hidup (mosaic) yang terbang menggantikan satu foto. */
     var content: (@Composable (Modifier) -> Unit)? = null,
+    /** Teks kartu yang ikut terbang lalu memudar. */
+    var overlay: (@Composable (Modifier) -> Unit)? = null,
 )
 
 private class Flight(
@@ -142,6 +144,9 @@ private class Flight(
     var content: (@Composable (Modifier) -> Unit)? = null
     var toCornerPx: Float = 0f
     var footFade: Boolean = false
+    var overlay: (@Composable (Modifier) -> Unit)? = null
+    /** Gambar mengisi bingkai langsung (tanpa persegi), tanpa blur dan bayangan. */
+    var fill: Boolean = false
     var canvas: CanvasArtwork? = null
 
     /** Where the destination was last seen, so a card that scrolls away mid-flight does not send the cover elsewhere. */
@@ -192,6 +197,9 @@ private object CoverFlightState {
 
     /** The pages flown into and not yet closed: only those are flown back out of. */
     val landed = HashSet<String>()
+
+    /** Halaman yang gambar terbangnya mengisi bingkai langsung. */
+    val fillPages = HashSet<String>()
 
     /** The release pages still on the back stack: a page that leaves while on it is covered, not closed. */
     var openPages: Set<String> = emptySet()
@@ -324,6 +332,9 @@ private fun startFlight(
         it.canvas = source.canvas
         it.frame = frame
         it.content = source.content
+        it.overlay = source.overlay
+        it.fill = source.overlay != null
+        if (it.fill) CoverFlightState.fillPages.add(browseId)
         it.imageReady = frame != null
         it.token = token
     }
@@ -361,6 +372,7 @@ private fun startReturn(browseId: String, from: Rect, cornerPx: Float, wash: Col
     val startCorner = air?.takeIf { inAir }?.let { lerpF(it.fromCornerPx, cornerPx, settled) } ?: cornerPx
     val next = Flight(browseId, true, start, startCorner, wash, settled)
     next.canvas = CoverFlightState.clips[browseId]
+    next.fill = browseId in CoverFlightState.fillPages
     // What the page is showing right now, read before its sleeve steps aside;
     // a turn-back mid-flight carries on with the frame already in the air.
     next.frame = (if (inAir) air?.frame else null) ?: CoverFlightState.grabs[browseId]?.grab?.invoke()
@@ -468,6 +480,7 @@ fun Modifier.coverFlightSource(
     footFade: Boolean = false,
     canvas: CanvasArtwork? = null,
     content: (@Composable (Modifier) -> Unit)? = null,
+    overlay: (@Composable (Modifier) -> Unit)? = null,
 ): Modifier {
     val cornerPx = with(LocalDensity.current) { corner.toPx() }
     val info = remember(token) { FlightSource() }
@@ -476,6 +489,7 @@ fun Modifier.coverFlightSource(
     info.footFade = footFade
     info.canvas = canvas
     info.content = content
+    info.overlay = overlay
     DisposableEffect(token) {
         CoverFlightState.sources[token] = info
         onDispose { CoverFlightState.sources.remove(token) }
@@ -760,7 +774,7 @@ private fun FlightLayer(flight: Flight) {
     val wash = if (flight.reverse) flight.fromWash else CoverFlightState.targetWash
     // Hanya halaman foto (punya wash) yang memakai blur bertahap.
     val reduceBlur by PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
-    val blurFlight = wash != Color.Unspecified && !reduceBlur
+    val blurFlight = wash != Color.Unspecified && !reduceBlur && !flight.fill
     // The frame at progress p: from where it started to the (trailing) destination,
     // landing exactly on the real one at the very end.
     val rectAt = { p: Float ->
@@ -798,7 +812,7 @@ private fun FlightLayer(flight: Flight) {
                 val p = progress.value
                 val lift = sin(PI.toFloat() * p)
                 val foot = if (!flight.footFade) 1f else if (flight.reverse) flight.settled * (1f - p) else p
-                shadowElevation = FLIGHT_SHADOW_DP.dp.toPx() * lift * foot
+                shadowElevation = if (flight.fill) 0f else FLIGHT_SHADOW_DP.dp.toPx() * lift * foot
                 ambientShadowColor = Color.Black.copy(alpha = 0.45f)
                 spotShadowColor = Color.Black.copy(alpha = 0.85f)
                 clip = true
@@ -884,7 +898,7 @@ private fun FlightLayer(flight: Flight) {
                 bitmap = frame,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = pictureModifier,
+                modifier = if (flight.fill) Modifier.matchParentSize() else pictureModifier,
             )
         } else if (flight.content != null) {
             // Gambar hidup (mosaic) terbang sebagai dirinya sendiri, tetap bergerak.
@@ -904,6 +918,22 @@ private fun FlightLayer(flight: Flight) {
                 modifier = pictureModifier,
             )
         }
+        }
+        val overlay = flight.overlay
+        if (overlay != null && !flight.reverse) {
+            val baseWidth = with(LocalDensity.current) { flight.from.width.toDp() }
+            val baseHeight = with(LocalDensity.current) { flight.from.height.toDp() }
+            overlay(
+                Modifier
+                    .requiredSize(baseWidth, baseHeight)
+                    .graphicsLayer {
+                        val rect = rectAt(progress.value)
+                        val scale = minOf(rect.width / flight.from.width, rect.height / flight.from.height)
+                        scaleX = scale
+                        scaleY = scale
+                        alpha = coverFlightDepartAlpha()
+                    },
+            )
         }
         if (wash != Color.Unspecified) {
             Box(

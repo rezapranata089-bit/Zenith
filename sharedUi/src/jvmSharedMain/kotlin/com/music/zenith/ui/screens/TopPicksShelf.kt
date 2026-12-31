@@ -131,7 +131,7 @@ import com.music.zenith.ui.components.longPressMenuClickable
 import com.music.zenith.ui.components.thumbnailBorder
 import com.music.zenith.ui.components.coverFlightSource
 import com.music.zenith.ui.components.hideDuringCoverFlight
-import com.music.zenith.ui.components.coverFlightDepartAlpha
+
 import com.music.zenith.ui.components.revealAfterCoverLanding
 import com.music.zenith.ui.components.rememberCoverFlightTap
 import org.jetbrains.compose.resources.stringResource
@@ -537,11 +537,15 @@ private fun TopPickCard(
                 ?.let { if (it.startsWith("VL")) it else "VL$it" }
         else -> null
     }
+    val mixStill = LocalMixClipStill.current
     val openCard = rememberCoverFlightTap(
         browseId = flightId,
         token = coverToken,
         action = { onClick(pick, text.title) },
-        grabFrame = { frameGrab.grab?.invoke() },
+        grabFrame = {
+            frameGrab.grab?.invoke()
+                ?: if (pick.kind == TopPickKind.MADE_FOR_YOU_MIX) mixStill?.invoke(pick.title) else null
+        },
     )
     // Hanya Most Played: kartu mengecil sedikit saat ditekan.
     val recapPress = if (pick.kind == TopPickKind.MOST_PLAYED) Modifier.recapPressFeedback() else Modifier
@@ -629,20 +633,12 @@ private fun TopPickCard(
                             coverToken,
                             null,
                             corner,
-                            content = { m ->
-                                Box(m) {
-                                    MixFluidArt(pick.title, Modifier.matchParentSize())
-                                    // Teks kartu ikut terbang dan memudar pelan, tidak hilang mendadak.
-                                    val overlay = Modifier
-                                        .align(Alignment.Center)
-                                        .fillMaxHeight()
-                                        .aspectRatio(TOP_PICK_RATIO, matchHeightConstraintsFirst = true)
-                                        .graphicsLayer { alpha = coverFlightDepartAlpha() }
-                                    if (madeRow) {
-                                        MadeForYouOverlay(text.title, text.subtitle, overlay)
-                                    } else {
-                                        MixCoverOverlay(text.title, text.subtitle, overlay)
-                                    }
+                            content = { m -> MixFluidArt(pick.title, m) },
+                            overlay = { m ->
+                                if (madeRow) {
+                                    MadeForYouOverlay(text.title, text.subtitle, m)
+                                } else {
+                                    MixCoverOverlay(text.title, text.subtitle, m)
                                 }
                             },
                         ),

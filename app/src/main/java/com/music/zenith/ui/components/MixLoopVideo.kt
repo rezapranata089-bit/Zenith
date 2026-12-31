@@ -60,12 +60,16 @@ private object MixClipPlayers {
         /** Views whose surface holds a current frame. */
         val ready = HashSet<TextureView>()
         var still: Bitmap? = null
+        var stillAt = -1L
     }
 
     /** Saves the frame of the view that is playing, uncropped and undistorted. */
     fun capture(resId: Int, view: TextureView) {
         val entry = entries[resId] ?: return
         if (view !== entry.views.lastOrNull() || view !in entry.ready || !view.isAvailable) return
+        // getBitmap itu mahal: lewati bila klip diam di posisi yang sudah direkam.
+        val position = entry.player.currentPosition
+        if (entry.still != null && !entry.player.isPlaying && position == entry.stillAt) return
         val size = entry.player.videoSize
         if (size.width <= 0 || size.height <= 0) return
         val scale = minOf(1f, 720f / maxOf(size.width, size.height))
@@ -80,7 +84,10 @@ private object MixClipPlayers {
             } finally {
                 view.setTransform(transform)
             }
-        }.getOrNull()?.let { entry.still = it }
+        }.getOrNull()?.let {
+            entry.still = it
+            entry.stillAt = position
+        }
     }
 
     fun snapshot(resId: Int): Bitmap? {
@@ -203,6 +210,12 @@ private fun fillCrop(view: TextureView, size: VideoSize) {
             setScale(videoWidth * scale / width, size.height * scale / height, width / 2f, height / 2f)
         },
     )
+}
+
+/** Frame klip yang sedang tampil untuk [title], dipakai sebagai gambar terbang. */
+fun mixClipStill(title: String): androidx.compose.ui.graphics.ImageBitmap? {
+    val name = MixClips.nameFor(title) ?: return null
+    return MixClipPlayers.snapshot("$name.mp4".hashCode())?.asImageBitmap()
 }
 
 /**

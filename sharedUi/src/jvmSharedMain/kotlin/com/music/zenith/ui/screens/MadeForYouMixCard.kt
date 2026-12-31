@@ -40,6 +40,10 @@ import org.jetbrains.compose.resources.stringResource
 val LocalMixVideoBackground =
     androidx.compose.runtime.staticCompositionLocalOf<(@Composable (String, Boolean, Modifier) -> Boolean)?> { null }
 
+/** Frame klip sebuah mix saat ini, atau null bila tidak ada klip. Android yang mengisinya. */
+val LocalMixClipStill =
+    androidx.compose.runtime.staticCompositionLocalOf<((String) -> androidx.compose.ui.graphics.ImageBitmap?)?> { null }
+
 /** Latar cairan; Android memasok AGSL lewat [LocalMixCoverBackground], lainnya mesh gradient. */
 @Composable
 fun MixFluidArt(title: String, modifier: Modifier = Modifier) {

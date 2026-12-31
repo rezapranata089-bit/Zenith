@@ -319,6 +319,8 @@ import com.motion.lyrics.MotionLyricLine
 import com.motion.lyrics.toMotionWords
 import com.music.zenith.ui.screens.LocalMixCoverBackground
 import com.music.zenith.ui.screens.LocalMixVideoBackground
+import com.music.zenith.ui.screens.LocalMixClipStill
+import com.music.zenith.ui.components.mixClipStill
 import com.music.zenith.ui.components.MixLoopVideo
 import com.music.zenith.ui.components.OrganicFluidBackground
 import com.music.zenith.ui.screens.MostPlayedArt
@@ -550,6 +552,7 @@ class MainActivity : AppCompatActivity() {
                     LocalMixVideoBackground provides { title, playing, modifier ->
                         MixLoopVideo(title, playing, modifier)
                     },
+                    LocalMixClipStill provides { title -> mixClipStill(title) },
                     LocalAppBackdrop provides appBackdrop,
                     LocalGlassSheet provides { onDismiss, content -> GlassExpandedSheet(onDismiss, content) },
                     LocalLyricsGlassDisc provides { active ->

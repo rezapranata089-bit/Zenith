@@ -4871,6 +4871,12 @@ private fun MixHero(
     record: Modifier = Modifier,
 ) {
     val mixTitle = page.mix ?: return
+    // Penerbangan pulang berangkat dari frame yang sedang tampil di halaman.
+    val mixStill = LocalMixClipStill.current
+    val frameGrab = remember(mixTitle, mixStill) {
+        CanvasFrameGrab().apply { grab = { mixStill?.invoke(mixTitle) } }
+    }
+    RegisterCoverFlightGrab(page.browseId, frameGrab)
     val progressive = rememberHeroProgressive()
     Box(
         modifier
