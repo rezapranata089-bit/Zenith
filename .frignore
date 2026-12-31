@@ -44,3 +44,5 @@ fades and drop chevron
 import androidx.compose.ui.unit.LayoutDirection
 private const val LYRIC_FADE_MAX_MS = 700f
 q
+closing the player
+:file app/src/main/java/com/music/zenith/ui/player/CanvasArtworkPlayer.kt

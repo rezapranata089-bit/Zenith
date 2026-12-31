@@ -203,7 +203,7 @@ private fun canvasLoadControl(): DefaultLoadControl = DefaultLoadControl.Builder
     .build()
 
 /** Sisi terpanjang frame yang diambil saat skip: cukup tajam untuk dianimasikan, murah dibaca dari GPU. */
-private const val LIVE_GRAB_PX = 720
+private const val LIVE_GRAB_PX = 360
 
 private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -558,7 +558,8 @@ internal fun AndroidCanvasArtworkPlayer(
         val view = textureView
         if (!rendered || view == null) return@LaunchedEffect
         val position = player.currentPosition
-        val still = view.copyStill(player.videoSize, clipAspect, contentMode, alignPortraitTop)
+        // Dibatasi supaya klip resolusi tinggi tidak membuat bitmap raksasa tepat saat bergerak.
+        val still = view.copyStill(player.videoSize, clipAspect, contentMode, alignPortraitTop, 1280)
         if (still != null) gate.holdingStill = true
         Log.d(TAG, "still captured: ${still?.let { "${it.width}x${it.height}" }} at $position")
         reportStill(still?.asImageBitmap(), position)
