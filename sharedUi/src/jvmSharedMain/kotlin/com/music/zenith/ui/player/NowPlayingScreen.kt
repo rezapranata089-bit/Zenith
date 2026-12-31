@@ -2992,6 +2992,15 @@ fun NowPlayingScreen(
         }
     }
     val dockFrame = remember { DockFrame() }
+    // Decoder canvas baru dipasang setelah player pertama kali terbuka penuh,
+    // supaya pembuatan ExoPlayer dan TextureView tidak menimpa animasi buka.
+    var canvasMountReady by remember(dock) { mutableStateOf(dock == null) }
+    LaunchedEffect(dock) {
+        if (dock == null) return@LaunchedEffect
+        // Batas waktu untuk jaga-jaga bila posisi penuh tidak pernah dilaporkan.
+        withTimeoutOrNull(1500L) { snapshotFlow { dock.openFraction() >= 1f }.first { it } }
+        canvasMountReady = true
+    }
     // 1 with the player fully open, falling to 0 as the sheet reaches the mini
     // player. Held at 1 — the player exactly as it always was — with no dock,
     // no cover to dock into, or before the sheet's first placement has told
@@ -4402,7 +4411,7 @@ fun NowPlayingScreen(
                 // invisible view to full-player bounds before its first frame is shown.
                 PlayerBoxSlice(modifier = if (appleFlight) dockUiFadeModifier else Modifier) {
                 if (heroMode && heroHeight > 0.dp) {
-                    heroClipMounted?.let { clip ->
+                    heroClipMounted?.takeIf { canvasMountReady || it.source != CanvasSource.SPOTIFY }?.let { clip ->
                         val stillStart = remember(clip.url) { stillAtMount() }
                         // Follows the panel collapse itself, read at draw time, so the blur
                         // is complete by the time the lyrics or queue appear instead of
@@ -4877,7 +4886,7 @@ fun NowPlayingScreen(
                             .then(
                                 // The deck's glass stays live while a drawer, popup or the
                                 // ⋯ menu is up, so the blur behind the controls never drops.
-                                if (reduceDynamicBlur || !renderEffectBlurSupported) {
+                                if (reduceDynamicBlur || !renderEffectBlurSupported || videoHeld) {
                                     // A real backdrop RenderEffect is unavailable on
                                     // older Android versions and intentionally skipped
                                     // when dynamic blur is reduced. Retain the deck's
