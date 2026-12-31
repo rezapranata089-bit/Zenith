@@ -6317,7 +6317,7 @@ fun NowPlayingScreen(
                                             // above, drawn only while it can be seen.
                                             stillTakesOver() || !canvasRendered ||
                                             (liveCanvasPanels && (lyricsOpen || queueOpen || clipHeldForPanels)) ||
-                                            (heroMode && canvasCover.floatValue < 1f)
+                                            ((heroMode || canvasCard) && canvasCover.floatValue < 1f)
                                         ) {
                                             drawCropped(frame.image)
                                             // Landing on (or leaving) the mini player's
@@ -6503,8 +6503,15 @@ fun NowPlayingScreen(
                             // inside the same clip as the still art, taking the
                             // sleeve's corners, shadow and paused shrink for free.
                             if (!heroMode && canvas != null) {
-                                WhileShown({ !collapsePastHalf }) {
+                                // Mode kartu: klip disiapkan sejak awal gerakan, bukan di tengah jalan.
+                                WhileShown({ if (canvasCard) !collapseDone else !collapsePastHalf }) {
                                     val stillStart = remember(canvas.url) { stillAtMount() }
+                                    val takesOver = stillTakesOver()
+                                    val cardReveal = animateFloatAsState(
+                                        targetValue = if (takesOver) 0f else 1f,
+                                        animationSpec = tween(if (takesOver) 0 else 220),
+                                        label = "cardCanvasReveal",
+                                    )
                                     CanvasArtworkPlayer(
                                         canvas = canvas,
                                         isPlaying = isPlaying,
@@ -6515,7 +6522,13 @@ fun NowPlayingScreen(
                                             collapseStarted || videoHeld || overlayOpen.value || artistPopupOpen,
                                         // The same stand-in as the banner's clip; here
                                         // the still is drawn by the sleeve around it.
-                                        presentationAlpha = { if (stillTakesOver()) 0f else clipMixFade.value },
+                                        presentationAlpha = {
+                                            when {
+                                                stillTakesOver() -> 0f
+                                                canvasCard -> clipMixFade.value * cardReveal.value
+                                                else -> clipMixFade.value
+                                            }
+                                        },
                                         startPositionMs = stillStart?.positionMs ?: 0L,
                                         revealInstantly = stillStart != null,
                                         captureStill = stillMoving,
