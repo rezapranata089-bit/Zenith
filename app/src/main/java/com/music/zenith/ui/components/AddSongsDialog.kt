@@ -23,6 +23,11 @@ import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import com.music.zenith.ui.player.landscapePlayerAvailable
 import com.music.zenith.data.model.SearchFilter
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.Spacer
@@ -160,6 +165,13 @@ fun AddSongsDialog(
     val colors = iosMenuColors()
     val scrim = Color.Black.copy(alpha = if (colors.dark) 0.34f else 0.16f)
 
+    // HP landscape: satu baris header dan daftar lagu dua kolom.
+    val containerSize = LocalWindowInfo.current.containerSize
+    val wide = with(LocalDensity.current) {
+        val windowHeight = containerSize.height.toDp()
+        landscapePlayerAvailable(containerSize.width.toDp(), windowHeight) && windowHeight < 440.dp
+    }
+
     val searching = query.isNotBlank()
     val rows: List<Song> = remember(searching, results, typeahead, suggestions) {
         if (!searching) {
@@ -203,9 +215,9 @@ fun AddSongsDialog(
             Column(
                 Modifier
                     .padding(horizontal = 20.dp)
-                    .widthIn(max = 420.dp)
+                    .widthIn(max = if (wide) 680.dp else 420.dp)
                     .fillMaxWidth()
-                    .fillMaxHeight(0.66f)
+                    .fillMaxHeight(if (wide) 0.92f else 0.66f)
                     // Window morph macOS: tumbuh dari titik ketukan, melipat kembali saat ditutup.
                     .macOSPopupMorph(progress = { progress.value }, cornerRadius = 30.dp, spec = morphSpec)
                     // Panel bergoyang jelly mengikuti jari, seperti popup titik tiga.
@@ -224,19 +236,74 @@ fun AddSongsDialog(
                             alpha = ((progress.value - morphSpec.contentFadeStart) / span).coerceIn(0f, 1f)
                         },
                 ) {
+                val searchField: @Composable (Modifier) -> Unit = { fieldModifier ->
+                    Row(
+                        fieldModifier
+                            .height(44.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(colors.pressed)
+                            .padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Search,
+                            contentDescription = null,
+                            tint = colors.secondaryLabel,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Box(Modifier.weight(1f)) {
+                            if (query.isEmpty()) {
+                                Text(
+                                    text = stringResource(SharedRes.string.search_hint),
+                                    color = colors.secondaryLabel,
+                                    fontSize = 16.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            BasicTextField(
+                                value = query,
+                                onValueChange = onQueryChange,
+                                singleLine = true,
+                                textStyle = TextStyle(color = colors.label, fontSize = 16.sp),
+                                cursorBrush = SolidColor(colors.label),
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                keyboardActions = KeyboardActions(onSearch = { onSubmit() }),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        if (query.isNotEmpty()) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = null,
+                                tint = colors.secondaryLabel,
+                                modifier = Modifier
+                                    .size(20.dp)
+                                    .clip(CircleShape)
+                                    .clickable { onQueryChange("") },
+                            )
+                        }
+                    }
+                }
                 Row(
-                    Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 14.dp),
+                    Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = if (wide) 10.dp else 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         text = title ?: stringResource(SharedRes.string.add_songs_to_queue),
                         color = colors.label,
-                        fontSize = 20.sp,
+                        fontSize = if (wide) 17.sp else 20.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
+                        modifier = if (wide) Modifier.widthIn(max = 220.dp) else Modifier.weight(1f),
                     )
+                    if (wide) {
+                        Spacer(Modifier.width(14.dp))
+                        searchField(Modifier.weight(1f))
+                        Spacer(Modifier.width(6.dp))
+                    }
                     Text(
                         text = stringResource(SharedRes.string.add_songs_done),
                         color = MaterialTheme.colorScheme.primary,
@@ -248,56 +315,9 @@ fun AddSongsDialog(
                             .padding(horizontal = 12.dp, vertical = 8.dp),
                     )
                 }
-                Spacer(Modifier.height(8.dp))
-                Row(
-                    Modifier
-                        .padding(horizontal = 16.dp)
-                        .fillMaxWidth()
-                        .height(44.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(colors.pressed)
-                        .padding(horizontal = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Search,
-                        contentDescription = null,
-                        tint = colors.secondaryLabel,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Box(Modifier.weight(1f)) {
-                        if (query.isEmpty()) {
-                            Text(
-                                text = stringResource(SharedRes.string.search_hint),
-                                color = colors.secondaryLabel,
-                                fontSize = 16.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        BasicTextField(
-                            value = query,
-                            onValueChange = onQueryChange,
-                            singleLine = true,
-                            textStyle = TextStyle(color = colors.label, fontSize = 16.sp),
-                            cursorBrush = SolidColor(colors.label),
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                            keyboardActions = KeyboardActions(onSearch = { onSubmit() }),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                    if (query.isNotEmpty()) {
-                        Icon(
-                            imageVector = Icons.Rounded.Close,
-                            contentDescription = null,
-                            tint = colors.secondaryLabel,
-                            modifier = Modifier
-                                .size(20.dp)
-                                .clip(CircleShape)
-                                .clickable { onQueryChange("") },
-                        )
-                    }
+                if (!wide) {
+                    Spacer(Modifier.height(8.dp))
+                    searchField(Modifier.padding(horizontal = 16.dp).fillMaxWidth())
                 }
                 AnimatedVisibility(
                     visible = searching,
@@ -338,16 +358,38 @@ fun AddSongsDialog(
                                     )
                                 }
                             }
-                            items(rows, key = { it.videoId }) { song ->
-                                AddSongRow(
-                                    song = song,
-                                    added = song.videoId in added,
-                                    colors = colors,
-                                    onClick = {
-                                        added = added + song.videoId
-                                        onAdd(song)
-                                    },
-                                )
+                            val columns = if (wide) 2 else 1
+                            items(rows.chunked(columns), key = { it.first().videoId }) { pair ->
+                                Row(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .drawBehind {
+                                            if (columns == 2) {
+                                                drawLine(
+                                                    color = colors.separator,
+                                                    start = Offset(size.width / 2f, 0f),
+                                                    end = Offset(size.width / 2f, size.height),
+                                                    strokeWidth = 1f,
+                                                )
+                                            }
+                                        },
+                                ) {
+                                    pair.forEach { song ->
+                                        Box(Modifier.weight(1f)) {
+                                            AddSongRow(
+                                                song = song,
+                                                added = song.videoId in added,
+                                                colors = colors,
+                                                onClick = {
+                                                    added = added + song.videoId
+                                                    onAdd(song)
+                                                },
+                                            )
+                                        }
+                                    }
+                                    // Baris ganjil terakhir tetap selebar satu kolom.
+                                    if (pair.size < columns) Spacer(Modifier.weight(1f))
+                                }
                             }
                         }
                     }
