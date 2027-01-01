@@ -5572,7 +5572,6 @@ private fun ZenithApp(
                     songSortMenuOpen ||
                     librarySortMenuOpen ||
                     folderMenuOpen ||
-                    showAccountSelector ||
                     addSongsPlaylist != null ||
                     searchSourceMenu != null
             // The still re-draws the page into its own layer, which also re-records
@@ -7270,7 +7269,8 @@ private fun ZenithApp(
                 activeAccountId = activeAccountId,
                 activeProfileId = activeProfileId,
                 hazeState = hazeState,
-                backdrop = pageBackdrop,
+                // Rekaman halaman yang live, bukan still, supaya blur popup ikut bergerak.
+                backdrop = appBackdrop,
                 onSelect = { selected, profile -> viewModel.selectProfile(selected.accountId, profile.profileId) },
                 onAddAccount = {
                     showAccountSelector = false
