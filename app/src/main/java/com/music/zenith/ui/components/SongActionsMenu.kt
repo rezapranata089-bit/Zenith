@@ -59,6 +59,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.music.zenith.ui.player.ThinSlider
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
@@ -586,10 +587,12 @@ fun SongActionsMenu(
             IosStackedSubmenu(
                 open = pickerOpen,
                 onBack = closePicker,
+                childWidth = if (twoColumns) 300.dp else Dp.Unspecified,
                 parent = {
                     IosStackedSubmenu(
                         open = moreOpen,
                         onBack = { moreOpen = false },
+                        childWidth = if (twoColumns) 300.dp else Dp.Unspecified,
                         parent = {
                             if (twoColumns) {
                                 val divider = palette.divider
@@ -612,7 +615,11 @@ fun SongActionsMenu(
                                 Column(Modifier.fillMaxWidth()) { rows(false, true, true) }
                             }
                         },
-                        child = { rows(true, true, true) },
+                        child = {
+                            CompositionLocalProvider(LocalActionRowCompact provides twoColumns) {
+                                rows(true, true, true)
+                            }
+                        },
                     )
                 },
                 child = {
@@ -637,6 +644,9 @@ internal val LocalActionRowStyle = staticCompositionLocalOf { ActionRowStyle.She
 
 /** True bila panel menu lagu cukup lebar untuk dua kolom (HP landscape). */
 internal val LocalSongMenuTwoColumns = staticCompositionLocalOf { false }
+
+/** Baris menu yang lebih rapat, dipakai submenu ringkas di landscape. */
+internal val LocalActionRowCompact = staticCompositionLocalOf { false }
 
 /**
  * The popup's colours: the iOS menu panel's own, so the menu reads the same in
@@ -1218,6 +1228,7 @@ internal fun ActionRow(
             label = label,
             icon = icon,
             onClick = onClick,
+            compact = LocalActionRowCompact.current,
             description = description,
             value = value,
             iconTint = tint,

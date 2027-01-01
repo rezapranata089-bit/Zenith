@@ -24,6 +24,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
@@ -40,6 +45,11 @@ internal fun IosStackedSubmenu(
     onBack: () -> Unit,
     parent: @Composable ColumnScope.() -> Unit,
     child: @Composable ColumnScope.() -> Unit,
+    /**
+     * Bila diisi, submenu jadi kartu selebar ini di kanan atas yang tidak ikut
+     * menentukan ukuran panel, jadi panel tidak loncat saat dibuka atau ditutup.
+     */
+    childWidth: Dp = Dp.Unspecified,
 ) {
     val reduceMotion by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val target = if (open) 1f else 0f
@@ -95,11 +105,24 @@ internal fun IosStackedSubmenu(
             )
             Box(
                 Modifier
-                    .padding(horizontal = 6.dp)
-                    .fillMaxWidth()
+                    .then(
+                        if (childWidth != Dp.Unspecified) {
+                            Modifier
+                                .matchParentSize()
+                                .wrapContentSize(Alignment.TopEnd)
+                                .padding(6.dp)
+                                .width(childWidth)
+                        } else {
+                            Modifier.padding(horizontal = 6.dp).fillMaxWidth()
+                        },
+                    )
                     .graphicsLayer {
                         val p = geometry.value
-                        transformOrigin = TransformOrigin(0.5f, 1f)
+                        transformOrigin = if (childWidth != Dp.Unspecified) {
+                            TransformOrigin(1f, 0f)
+                        } else {
+                            TransformOrigin(0.5f, 1f)
+                        }
                         scaleX = 0.92f + 0.08f * p
                         scaleY = 0.6f + 0.4f * p
                         alpha = appearance.value.coerceIn(0f, 1f)
@@ -131,7 +154,19 @@ internal fun IosStackedSubmenu(
                     GlasmioPlate(backdrop, 24.dp, Modifier.matchParentSize())
                     Box(Modifier.matchParentSize().popupShade(if (colors.dark) 1f else 0.5f))
                 }
-                Column(Modifier.fillMaxWidth().padding(vertical = 6.dp), content = child)
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .then(
+                            if (childWidth != Dp.Unspecified) {
+                                Modifier.verticalScroll(rememberScrollState())
+                            } else {
+                                Modifier
+                            },
+                        )
+                        .padding(vertical = 6.dp),
+                    content = child,
+                )
             }
         }
     }
