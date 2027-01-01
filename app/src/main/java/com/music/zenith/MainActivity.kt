@@ -820,7 +820,16 @@ private fun ZenithApp(
     val glassSamplesBackdrop = glassActive && !reduceDynamicBlur
     // Local backdrop for the Search tab: records the mood grid so the fixed
     // header above it can draw a blurred copy of what scrolls underneath.
-    val searchBackdrop = rememberLayerBackdrop()
+    // Rekaman harus opaque: tanpa latar, kaca input membiaskan area kosong.
+    val searchPageColor = MaterialTheme.colorScheme.background
+    val searchBackdrop = rememberLayerBackdrop(
+        onDraw = remember(searchPageColor) {
+            {
+                drawRect(searchPageColor)
+                drawContent()
+            }
+        },
+    )
     // The nav bar and mini player are drawn outside the page the app backdrop records,
     // so glass above them (the album customizer) never saw them. They are recorded
     // here, and only while the customizer is open: a layer clips what a bar paints
