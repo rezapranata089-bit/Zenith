@@ -22,6 +22,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.zenith.data.settings.AppSettings
+import com.music.zenith.ui.haptics.Haptic
+import com.music.zenith.ui.haptics.rememberHaptics
 import com.music.zenith.ui.utils.rememberIosMenuOverscrollFactory
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -63,6 +65,9 @@ import kotlinx.coroutines.launch
  */
 internal class IosMenuTouch(private val scope: CoroutineScope) {
     var reduceMotion: Boolean = false
+
+    /** Dipanggil saat indikator pindah ke baris lain selagi jari digeser. */
+    var onSlide: (() -> Unit)? = null
 
     class Target {
         var coords: LayoutCoordinates? = null
@@ -133,7 +138,10 @@ internal class IosMenuTouch(private val scope: CoroutineScope) {
         // Jarak diukur di ruang window: panel yang sedang pop/bergoyang menggeser
         // koordinat lokal, sehingga jari diam bisa dianggap menyeret dan ketukannya ditelan.
         if ((toWindow(pos) - downWindow).getDistance() > slop) dragged = true
-        if (t !== hovered) select(t, animate = true)
+        if (t !== hovered) {
+            if (t != null && dragged) onSlide?.invoke()
+            select(t, animate = true)
+        }
         // Menu yang digulir tetap bergoyang mengikuti jari, hanya lebih lembut,
         // supaya menu panjang tidak terasa mati saat ditarik.
         jellyTo(toWindow(pos), dead, maxShift, if (scrolled) SCROLL_JELLY_GAIN else 1f)
@@ -214,6 +222,8 @@ internal fun rememberIosMenuTouch(reduceMotion: Boolean): IosMenuTouch {
     val scope = rememberCoroutineScope()
     val touch = remember(scope) { IosMenuTouch(scope) }
     touch.reduceMotion = reduceMotion
+    val haptics = rememberHaptics()
+    touch.onSlide = { haptics.play(Haptic.Tick) }
     return touch
 }
 
