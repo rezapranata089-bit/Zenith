@@ -167,10 +167,12 @@ fun PlayerPanel(
     val glassNeeded by remember(dock, fillUntil) {
         derivedStateOf { dock != null && dock.panelFill(fillUntil) < 1f }
     }
-    // Panel selalu memakai liquidGlass, juga di mode glass baru: kaca, fill, dan rim
-    // harus berbagi satu [shape] supaya tidak muncul dua lengkungan.
+    val pillBackdrop = com.music.zenith.ui.components.LocalAppBackdrop.current
+    val newGlass = glassOn && com.music.zenith.ui.components.canUseGlasmioPlate(pillBackdrop)
     val surface = when {
         dock == null || covered -> Modifier
+        // Mode glass baru menggambar kacanya sebagai lapisan sendiri di bawah.
+        newGlass -> Modifier
         glassOn && glassNeeded -> Modifier.liquidGlass(
             shape = shape,
             edgeDepth = com.music.zenith.data.settings.GlassBarMetrics.layout.edgeDepth,
@@ -205,6 +207,13 @@ fun PlayerPanel(
                 .then(if (motion != null) Modifier.playerPullDown(motion) else Modifier),
         ) {
             if (dock != null && !covered) {
+                if (newGlass && glassNeeded) {
+                    com.music.zenith.ui.components.GlasmioPillSurface(
+                        pillBackdrop,
+                        shape,
+                        Modifier.matchParentSize(),
+                    )
+                }
 
                 Box(
                     Modifier
