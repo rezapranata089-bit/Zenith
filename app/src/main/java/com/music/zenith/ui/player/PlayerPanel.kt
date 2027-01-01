@@ -103,11 +103,7 @@ private fun panelBlurRamp(open: Float): Float {
     return x * x * (3f - 2f * x)
 }
 
-/** The pill's own radius, shrinking with the panel's progress — read at draw. */
-private class PanelCorner(private val dock: PlayerDock) : CornerSize {
-    override fun toPx(shapeSize: Size, density: Density): Float =
-        dock.panelCornerPx(22f * density.density)
-}
+
 
 /**
  * The mini player's pill and the full player as ONE surface, in the window the
@@ -147,9 +143,21 @@ fun PlayerPanel(
     DisposableEffect(dock) {
         onDispose { dock?.releasePanel() }
     }
-    val shape = remember(dock) {
-        RoundedCornerShape(if (dock != null) PanelCorner(dock) else CornerSize(0.dp))
+    // Seperti PlayerTransitionGlass MeiloX: bentuk baru dengan radius tetap tiap radius berubah,
+    // supaya kaca tidak menyimpan sudut lama yang berbeda dari fill dan clip.
+    val panelDensity = LocalDensity.current
+    val cornerPx by remember(dock, panelDensity) {
+        derivedStateOf {
+            if (dock == null) {
+                0f
+            } else {
+                // Dibaca lebih dulu supaya radius ikut diperbarui selama panel bergerak.
+                dock.openFraction()
+                dock.panelCornerPx(22f * panelDensity.density).roundToInt().toFloat()
+            }
+        }
     }
+    val shape = RoundedCornerShape(CornerSize(cornerPx))
     val covered by remember(dock) {
         derivedStateOf { dock != null && dock.attached && dock.openFraction() >= 1f }
     }
