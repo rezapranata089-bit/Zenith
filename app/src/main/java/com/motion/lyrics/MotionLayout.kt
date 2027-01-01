@@ -98,9 +98,11 @@ internal fun buildMotionLayout(
     )
 }
 
-/** Huruf dari aksara yang bentuknya bergantung pada huruf di sebelahnya (Arab, Syriac). */
+/** Huruf dari aksara yang bentuknya bergantung pada huruf di sebelahnya (Arab, Syriac, Indic). */
 internal fun isCursiveChar(ch: Char): Boolean {
     if (ch.code < 0x0590) return false
+    // Devanagari sampai Sinhala: digambar per kata supaya shaping dan garis atasnya utuh.
+    if (ch.code in 0x0900..0x0DFF) return true
     val script = java.lang.Character.UnicodeScript.of(ch.code)
     return script == java.lang.Character.UnicodeScript.ARABIC ||
         script == java.lang.Character.UnicodeScript.SYRIAC
