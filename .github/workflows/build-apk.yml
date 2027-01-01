@@ -32,6 +32,11 @@ jobs:
           token: ${{ secrets.PRIVATE_MODULE_TOKEN || github.token }}
           submodules: ${{ secrets.PRIVATE_MODULE_TOKEN != '' && 'recursive' || 'false' }}
 
+      - name: Fetch Glasmio source
+        run: |
+          git clone --filter=blob:none https://github.com/NEORUAA/Glasmio.git third_party/Glasmio
+          git -C third_party/Glasmio checkout d3a9976899a9c659e2c259566a5e229d32f5faa9
+
       - name: Setup JDK 17
         uses: actions/setup-java@v4
         with:

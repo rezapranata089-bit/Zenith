@@ -24,6 +24,12 @@ gradle.startParameter.isParallelProjectExecutionEnabled = true
 include(":shared")
 include(":sharedUi")
 
+// Glasmio dari source (third_party/Glasmio), dibuild dengan plugin milik Zenith.
+listOf("core", "icons", "glass", "ui", "scaffold").forEach { name ->
+    include(":glasmio-$name")
+    project(":glasmio-$name").projectDir = file("glasmio-local/$name")
+}
+
 // Closed-source renderer: a git submodule on a private repo.
 if (file("private/applemusicblur/build.gradle.kts").exists()) {
     include(":applemusicblur")
