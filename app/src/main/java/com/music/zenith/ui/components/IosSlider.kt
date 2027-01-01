@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.onSizeChanged
@@ -91,11 +92,14 @@ fun IosSlider(
     val engine = GlassEngines.current
     if (engine != null && glassOk && span > 0f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         // Lensa thumb memakai surfaceVariant sebagai latar. Di menu kaca warna itu gelap
-        // sehingga thumb tampak hitam saat ditekan.
+        // sehingga thumb tampak hitam saat ditekan, jadi dicerahkan. Wajib opaque:
+        // shader lensa membuang alpha, sehingga putih transparan menjadi putih solid.
         val scheme = MaterialTheme.colorScheme
         val inMenu = LocalMenuBackdrop.current != null
+        val lensFill = Color.White.copy(alpha = 0.16f)
+            .compositeOver(scheme.surfaceVariant.copy(alpha = 1f))
         MaterialTheme(
-            colorScheme = if (inMenu) scheme.copy(surfaceVariant = Color.White.copy(alpha = 0.16f)) else scheme,
+            colorScheme = if (inMenu) scheme.copy(surfaceVariant = lensFill) else scheme,
         ) {
             engine.Slider(
                 value = value.coerceIn(rangeStart, rangeEnd),
