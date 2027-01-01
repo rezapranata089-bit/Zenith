@@ -557,11 +557,10 @@ class MainActivity : AppCompatActivity() {
                     LocalMixClipStill provides { title -> mixClipStill(title) },
                     LocalAppBackdrop provides appBackdrop,
                     LocalQueueModeIcons provides QueueModeIcons(
-                        shuffle = SfIcons.QueueShuffle,
+                        shuffle = SfIcons.Shuffle,
                         repeat = SfIcons.QueueRepeat,
                         repeatOne = SfIcons.QueueRepeatOne,
                         autoplay = SfIcons.QueueAutoplay,
-                        automix = SfIcons.QueueAutomix,
                     ),
                     LocalGlassSheet provides { onDismiss, content -> GlassExpandedSheet(onDismiss, content) },
                     LocalLyricsGlassDisc provides { active ->

@@ -27,7 +27,6 @@ import com.composables.sfsymbols.monochrome.SFCheckmarkCircle
 import com.composables.sfsymbols.monochrome.SFCheckmarkIcloud
 import com.composables.sfsymbols.monochrome.SFChevronBackward
 import com.composables.sfsymbols.monochrome.SFChevronRight
-import com.composables.sfsymbols.monochrome.SFCirclebadge2
 import com.composables.sfsymbols.monochrome.SFInfinity
 import com.composables.sfsymbols.monochrome.SFRepeat
 import com.composables.sfsymbols.monochrome.SFRepeat1
@@ -245,12 +244,9 @@ object SfIcons {
         ).build()
     }
     val Shuffle: ImageVector by lazy { bold(SfSymbols.Monochrome.SFShuffle) }
-    // Tambahan 0.4 dari Regular (~1.7) mendekati Medium seperti di MeiloX.
-    val QueueShuffle: ImageVector by lazy { bold(SfSymbols.Monochrome.SFShuffle, 0.4f) }
-    val QueueRepeat: ImageVector by lazy { bold(SfSymbols.Monochrome.SFRepeat, 0.4f) }
-    val QueueRepeatOne: ImageVector by lazy { bold(SfSymbols.Monochrome.SFRepeat1, 0.4f) }
-    val QueueAutoplay: ImageVector by lazy { bold(SfSymbols.Monochrome.SFInfinity, 0.4f) }
-    val QueueAutomix: ImageVector by lazy { bold(SfSymbols.Monochrome.SFCirclebadge2, 0.4f) }
+    val QueueRepeat: ImageVector by lazy { bold(SfSymbols.Monochrome.SFRepeat) }
+    val QueueRepeatOne: ImageVector by lazy { bold(SfSymbols.Monochrome.SFRepeat1) }
+    val QueueAutoplay: ImageVector by lazy { bold(SfSymbols.Monochrome.SFInfinity) }
     val SleepTimer: ImageVector by lazy { bold(SfSymbols.Monochrome.SFMoonZzz) }
     val Sliders: ImageVector by lazy { bold(SfSymbols.Monochrome.SFSliderHorizontal3) }
     val Star: ImageVector by lazy { bold(SfSymbols.Monochrome.SFStar) }

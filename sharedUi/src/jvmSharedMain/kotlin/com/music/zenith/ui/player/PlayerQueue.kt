@@ -94,9 +94,6 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.path
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.semantics.semantics
 import com.music.zenith.data.model.QueueTier
 import com.music.zenith.data.model.Song
@@ -595,31 +592,9 @@ class QueueModeIcons(
     val repeat: ImageVector,
     val repeatOne: ImageVector,
     val autoplay: ImageVector,
-    val automix: ImageVector,
 )
 
 val LocalQueueModeIcons = staticCompositionLocalOf<QueueModeIcons?> { null }
-
-/** Dua lingkaran bertumpuk seperti "circlebadge.2" di MeiloX. */
-private val QueueAutomixIcon: ImageVector by lazy {
-    ImageVector.Builder(
-        name = "queue_automix",
-        defaultWidth = 24.dp,
-        defaultHeight = 24.dp,
-        viewportWidth = 24f,
-        viewportHeight = 24f,
-    ).apply {
-        path(stroke = SolidColor(Color.Black), strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round) {
-            // Lingkaran kiri utuh.
-            moveTo(3.3f, 12f)
-            arcToRelative(6.2f, 6.2f, 0f, isMoreThanHalf = true, isPositiveArc = true, 12.4f, 0f)
-            arcToRelative(6.2f, 6.2f, 0f, isMoreThanHalf = true, isPositiveArc = true, -12.4f, 0f)
-            // Lingkaran kanan hanya bagian di luar lingkaran kiri.
-            moveTo(12.25f, 6.44f)
-            arcTo(6.2f, 6.2f, 0f, isMoreThanHalf = true, isPositiveArc = true, 12.25f, 17.56f)
-        }
-    }.build()
-}
 
 /** Shuffle, repeat and AutoPlay as one row of equal buttons. */
 @Composable
@@ -703,7 +678,7 @@ private fun QueueModeRow(
             modifier = Modifier.weight(1f),
         )
         QueueModeButton(
-            icon = sfIcons?.automix ?: QueueAutomixIcon,
+            icon = ZenithIcons.Automix,
             contentDescription = stringResource(
                 if (automixEnabled) Res.string.automix_on else Res.string.automix_off,
             ),
@@ -793,8 +768,8 @@ private fun QueueModeButton(
                     modifier = Modifier
                         .size(
                             when {
+                                icon === ZenithIcons.Automix -> 23.dp
                                 LocalQueueModeIcons.current != null -> 20.dp
-                                icon === QueueAutomixIcon -> 23.dp
                                 else -> 25.dp
                             },
                         )
