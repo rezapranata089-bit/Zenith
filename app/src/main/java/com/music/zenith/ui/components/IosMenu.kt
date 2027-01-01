@@ -73,6 +73,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -649,6 +650,17 @@ private fun <T : Any> IosMenuPopoverImpl(
     val reduceMotion = appReduceAnimation || systemAnimationsOff
 
     val progress = remember { Animatable(0f) }
+    // Anchor dan still blur hanya berlaku untuk ukuran jendela saat menu dibuka,
+    // jadi menu ditutup seketika bila layar diputar.
+    val windowSize = LocalWindowInfo.current.containerSize
+    val openedSize = remember(menuItem) { windowSize }
+    LaunchedEffect(windowSize) {
+        if (windowSize != openedSize) {
+            onDismiss()
+            progress.snapTo(0f)
+            last = null
+        }
+    }
     // The same window morph the alerts use: the panel grows out of the ⋮ or ⋯
     // that opened it and folds back into it.
     val morphSpec = remember(morphAlphaRamp) {
