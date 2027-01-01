@@ -557,7 +557,7 @@ class MainActivity : AppCompatActivity() {
                     LocalMixClipStill provides { title -> mixClipStill(title) },
                     LocalAppBackdrop provides appBackdrop,
                     LocalQueueModeIcons provides QueueModeIcons(
-                        shuffle = SfIcons.Shuffle,
+                        shuffle = SfIcons.QueueShuffle,
                         repeat = SfIcons.QueueRepeat,
                         repeatOne = SfIcons.QueueRepeatOne,
                         autoplay = SfIcons.QueueAutoplay,
