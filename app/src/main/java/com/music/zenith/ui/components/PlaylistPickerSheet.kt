@@ -532,8 +532,9 @@ private fun ClassicSheetPanel(
                     .layout { measurable, outer ->
                         val current = height.value
                         val shown = maxOf(current, half).roundToInt()
+                        // Kaca dilebihkan ke bawah layar supaya rim bawahnya tidak terlihat.
                         val placeable = measurable.measure(
-                            Constraints.fixed(outer.maxWidth, shown),
+                            Constraints.fixed(outer.maxWidth, shown + 32.dp.roundToPx()),
                         )
                         layout(placeable.width, shown) {
                             placeable.place(0, (half - current).coerceAtLeast(0f).roundToInt())
@@ -541,6 +542,7 @@ private fun ClassicSheetPanel(
                     }
                     .then(panelModifier)
                     .pointerInput(Unit) {}
+                    .padding(bottom = 32.dp)
                     .nestedScroll(connection),
                 content = content,
             )
@@ -554,16 +556,12 @@ private fun Modifier.sheetGlassCircle(): Modifier {
     if (LocalPickerNativeSheet.current) {
         return background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)
     }
-    val classicSource = LocalPickerClassicGlass.current
-    if (classicSource != null) {
+    if (LocalPickerClassicGlass.current != null) {
+        // Tanpa sampling backdrop: tombol ada di atas sheet, bukan di atas halaman.
         return size(44.dp)
             .glassJelly()
-            .liquidGlass(
-                CircleShape,
-                surfaceTint = MaterialTheme.colorScheme.surfaceVariant,
-                source = classicSource,
-                edgeDepth = GlassBarMetrics.layout.edgeDepth,
-            )
+            .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)
+            .liquidGlassRim(CircleShape)
     }
     val backdrop = LocalAppBackdrop.current
     return if (canUseGlasmioPlate(backdrop)) {
