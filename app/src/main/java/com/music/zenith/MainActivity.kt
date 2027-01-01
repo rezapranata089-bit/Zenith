@@ -297,7 +297,6 @@ import com.music.zenith.ui.components.liquidGlassRim
 import com.music.zenith.ui.components.liquidGlass
 import com.music.zenith.ui.components.glasmioGlass
 import com.music.zenith.ui.components.canUseGlasmioPlate
-import androidx.compose.ui.graphics.compositeOver
 import com.music.zenith.ui.components.LocalSegmentedControlStyle
 import com.music.zenith.ui.components.backdrop.backdrops.LayerBackdrop
 import com.music.zenith.ui.components.backdrop.backdrops.layerBackdrop
@@ -4433,30 +4432,14 @@ private fun ZenithApp(
                                 bottomAnchorInset = if (searchTabSeparate && searchFieldOpen) searchListInset else null,
                                 fieldChrome = if (glassSamplesBackdrop) {
                                     val fieldShape = androidx.compose.foundation.shape.RoundedCornerShape(percent = 50)
-                                    // Latar statis tanpa layer rekaman, supaya kaca tidak glitch.
-                                    val fieldFill = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f)
-                                        .compositeOver(MaterialTheme.colorScheme.background)
-                                    val fieldBackdrop = remember(fieldFill) {
-                                        object : com.music.zenith.ui.components.backdrop.Backdrop {
-                                            override val isCoordinatesDependent: Boolean = false
-
-                                            override fun androidx.compose.ui.graphics.drawscope.DrawScope.drawBackdrop(
-                                                density: androidx.compose.ui.unit.Density,
-                                                coordinates: androidx.compose.ui.layout.LayoutCoordinates?,
-                                                layerBlock: (androidx.compose.ui.graphics.GraphicsLayerScope.() -> Unit)?,
-                                            ) {
-                                                drawRect(fieldFill)
-                                            }
-                                        }
-                                    }
-                                    val useGlasmio = canUseGlasmioPlate(fieldBackdrop)
+                                    val useGlasmio = canUseGlasmioPlate(searchBackdrop)
                                     Modifier
                                         .height(50.dp)
                                         .then(
                                             if (useGlasmio && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                                Modifier.glasmioGlass(fieldBackdrop, fieldShape)
+                                                Modifier.glasmioGlass(searchBackdrop, fieldShape)
                                             } else {
-                                                Modifier.liquidGlass(shape = fieldShape, source = fieldBackdrop)
+                                                Modifier.liquidGlass(shape = fieldShape, source = searchBackdrop)
                                             },
                                         )
                                         .clip(fieldShape)
