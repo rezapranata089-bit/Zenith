@@ -170,6 +170,9 @@ private val LANDSCAPE_ACTIONS_TAP_ZONE = 96.dp
 
 internal val LocalLandscapeCompact = staticCompositionLocalOf { false }
 
+/** False selagi baris tombol bawah disembunyikan; tombol translate ikut sembunyi. */
+internal val LocalLandscapeActionsShown = androidx.compose.runtime.compositionLocalOf { true }
+
 /** Tempat header tunggal di antrean; [InlineQueue] melaporkan posisinya ke sini. */
 internal class LandscapeHeaderSlot(val height: androidx.compose.ui.unit.Dp) {
     /** Posisi slot dari atas daftar (px); null = diam, NaN = di luar daftar. */
@@ -576,7 +579,11 @@ internal fun LandscapePlayerLayout(
                                     .fillMaxSize()
                                     .padding(horizontal = if (compact) LANDSCAPE_PANE_GUTTER_COMPACT else PLAYER_GUTTER),
                             ) {
-                                CompositionLocalProvider(LocalLandscapeCompact provides compact, content = lyricsPane)
+                                CompositionLocalProvider(
+                                    LocalLandscapeCompact provides compact,
+                                    LocalLandscapeActionsShown provides actionsShown,
+                                    content = lyricsPane,
+                                )
                             }
                             PlayerPane.Queue -> Box(
                                 Modifier
@@ -1135,7 +1142,18 @@ internal fun LandscapeLyricsPane(
                         }
                     }
                     if (!picking) {
-                        Box(Modifier.align(Alignment.BottomEnd)) { menuButton() }
+                        // Nama lengkap agar tidak terambil versi ColumnScope.
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = LocalLandscapeActionsShown.current,
+                            enter = fadeIn(tween(300)),
+                            exit = fadeOut(tween(200)),
+                            // Titik tengahnya sejajar dengan tombol antrean di bawahnya.
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(end = if (compact) 8.dp else 2.dp, bottom = 4.dp),
+                        ) {
+                            menuButton()
+                        }
                     }
                 } else {
                     // Held at a fixed line rather than through

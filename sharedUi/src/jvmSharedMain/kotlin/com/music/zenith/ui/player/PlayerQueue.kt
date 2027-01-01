@@ -161,16 +161,18 @@ internal fun Modifier.fadingEdges(
     .drawWithContent {
         drawContent()
         val fade = topFade.toPx()
-        drawRect(
-            brush = Brush.verticalGradient(
-                0f to Color.Transparent,
-                topClear to Color.Transparent,
-                1f to Color.Black,
-                startY = 0f,
-                endY = fade,
-            ),
-            blendMode = BlendMode.DstIn,
-        )
+        if (fade > 0f) {
+            drawRect(
+                brush = Brush.verticalGradient(
+                    0f to Color.Transparent,
+                    topClear to Color.Transparent,
+                    1f to Color.Black,
+                    startY = 0f,
+                    endY = fade,
+                ),
+                blendMode = BlendMode.DstIn,
+            )
+        }
         val bottomStart = size.height - bottomFade.toPx()
         val bottomBrush = if (smoothBottom) {
             val stops = Array(FADE_CURVE_STOPS + 1) { i ->
@@ -418,11 +420,21 @@ internal fun InlineQueue(
         }
         // Fade kaki antrean: dua kali tinggi dasarnya, dengan kurva halus.
         val queueFade = maxOf(bottomFade * 2f, 48.dp)
+        // Tombol mode yang sudah menempel di atas tidak boleh ikut terkena fade.
+        val controlsPinned by remember(listState, headerSlot, slotIndex, labelSpacePx) {
+            androidx.compose.runtime.derivedStateOf {
+                headerSlot != null && controlsY() <= listState.layoutInfo.beforeContentPadding
+            }
+        }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .bleedHorizontally(PLAYER_GUTTER)
-                .fadingEdges(bottomFade = queueFade, smoothBottom = true),
+                .fadingEdges(
+                    bottomFade = queueFade,
+                    topFade = if (controlsPinned) 0.dp else 28.dp,
+                    smoothBottom = true,
+                ),
         ) {
             LazyColumn(
                 state = listState,
