@@ -27,7 +27,7 @@ include(":sharedUi")
 // Glasmio dari source (third_party/Glasmio), dibuild dengan plugin milik Zenith.
 listOf("core", "icons", "glass", "ui", "scaffold").forEach { name ->
     include(":glasmio-$name")
-    project(":glasmio-$name").projectDir = file("glasmio-local/$name")
+    project(":glasmio-$name").projectDir = file("native/liquidglass/$name")
 }
 
 // Closed-source renderer: a git submodule on a private repo.
