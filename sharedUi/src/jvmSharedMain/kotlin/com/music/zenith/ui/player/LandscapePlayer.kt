@@ -215,6 +215,11 @@ private const val LANDSCAPE_FULL_BLEED_FADE_START = 0.55f
  * queue. The left column never moves, so a crossfade is the whole transition —
  * the same page being turned, not a panel being opened.
  */
+/** Merekam header melayang supaya ikut terbias di kaca popup lirik; diisi modul app. */
+val LocalLyricsHeaderGlassSource = androidx.compose.runtime.staticCompositionLocalOf<
+    (@Composable (Modifier) -> Modifier)?
+> { null }
+
 private const val LANDSCAPE_PANE_FADE_IN_MS = 220
 private const val LANDSCAPE_PANE_FADE_IN_DELAY_MS = 90
 private const val LANDSCAPE_PANE_FADE_OUT_MS = 140
@@ -504,7 +509,8 @@ internal fun LandscapePlayerLayout(
                             Modifier
                                 .fillMaxWidth()
                                 .height(0.dp)
-                                .zIndex(1f)
+                                // Di halaman lirik header ada di bawah pane, supaya popup menutupinya.
+                                .zIndex(if (pane == PlayerPane.Lyrics) -1f else 1f)
                                 .wrapContentHeight(Alignment.Top, unbounded = true),
                         ) {
                             Box(
@@ -542,7 +548,8 @@ internal fun LandscapePlayerLayout(
                                             }
                                         }
                                     }
-                                    .height(headerHeight),
+                                    .height(headerHeight)
+                                    .then(LocalLyricsHeaderGlassSource.current?.invoke(Modifier) ?: Modifier),
                                 contentAlignment = Alignment.CenterStart,
                             ) {
                                 header()

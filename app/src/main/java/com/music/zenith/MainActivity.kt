@@ -532,6 +532,7 @@ class MainActivity : AppCompatActivity() {
                 // Rekaman daftar lirik, yang dibiaskan tombol kaca di atas player.
                 val lyricsBackdrop = rememberLayerBackdrop()
                 val lyricsBackgroundBackdrop = rememberLayerBackdrop()
+                val lyricsHeaderBackdrop = rememberLayerBackdrop()
                 CompositionLocalProvider(
                     LocalOverscrollFactory provides iosOverscrollFactory,
                     LocalLiquidGlassEnabled provides (liquidGlassEnabled || glassOutsideNavBar),
@@ -579,12 +580,18 @@ class MainActivity : AppCompatActivity() {
                         lyricsGlassSource(content, lyricsBackgroundBackdrop)
                     },
                     LocalLyricsGlassSource provides { content -> lyricsGlassSource(content, lyricsBackdrop) },
+                    com.music.zenith.ui.player.LocalLyricsHeaderGlassSource provides { content ->
+                        lyricsGlassSource(content, lyricsHeaderBackdrop)
+                    },
                     LocalLyricsMenuPopover provides { open, anchor, onDismiss, entries, haze ->
                         // Rekaman live (background + lirik), sama dengan tombolnya, supaya
                         // blur ikut bergerak. Keduanya tidak memuat popup ini sendiri.
                         val liveFrost = com.music.zenith.ui.components.backdrop.backdrops.rememberStackedBackdrop(
-                            lyricsBackgroundBackdrop,
-                            lyricsBackdrop,
+                            com.music.zenith.ui.components.backdrop.backdrops.rememberStackedBackdrop(
+                                lyricsBackgroundBackdrop,
+                                lyricsBackdrop,
+                            ),
+                            lyricsHeaderBackdrop,
                         )
                         // Player selalu gelap: teks popup tetap putih juga di mode light.
                         val menuScheme = MaterialTheme.colorScheme.copy(
