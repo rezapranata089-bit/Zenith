@@ -90,23 +90,31 @@ fun IosSlider(
     // Kaca Glasmio seperti Meilo.
     val engine = GlassEngines.current
     if (engine != null && glassOk && span > 0f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        engine.Slider(
-            value = value.coerceIn(rangeStart, rangeEnd),
-            onValueChange = { next ->
-                val snapped = if (steps > 0) {
-                    val stops = steps + 1
-                    val fraction = (next - rangeStart) / span
-                    rangeStart + span * ((fraction * stops).roundToInt() / stops.toFloat())
-                } else {
-                    next
-                }
-                latestOnValueChange(snapped)
-            },
-            valueRange = valueRange,
-            modifier = modifier,
-            enabled = enabled,
-            activeColor = active,
-        )
+        // Lensa thumb memakai surfaceVariant sebagai latar. Di menu kaca warna itu gelap
+        // sehingga thumb tampak hitam saat ditekan.
+        val scheme = MaterialTheme.colorScheme
+        val inMenu = LocalMenuBackdrop.current != null
+        MaterialTheme(
+            colorScheme = if (inMenu) scheme.copy(surfaceVariant = Color.White.copy(alpha = 0.16f)) else scheme,
+        ) {
+            engine.Slider(
+                value = value.coerceIn(rangeStart, rangeEnd),
+                onValueChange = { next ->
+                    val snapped = if (steps > 0) {
+                        val stops = steps + 1
+                        val fraction = (next - rangeStart) / span
+                        rangeStart + span * ((fraction * stops).roundToInt() / stops.toFloat())
+                    } else {
+                        next
+                    }
+                    latestOnValueChange(snapped)
+                },
+                valueRange = valueRange,
+                modifier = modifier,
+                enabled = enabled,
+                activeColor = active,
+            )
+        }
         return
     }
 
