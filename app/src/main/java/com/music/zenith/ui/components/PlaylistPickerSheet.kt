@@ -11,6 +11,15 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
@@ -153,8 +162,8 @@ fun PlaylistPickerSheet(
     // and a refreshed row must stay ticked.
     var selected by remember { mutableStateOf(emptySet<String>()) }
 
-    // Half height first, drag up for the rest; the form needs the full height.
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = startCreating)
+    // Tinggi tetap: sheet lama tidak bisa ditarik ke layar penuh.
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val source = backdrop ?: LocalAppBackdrop.current
     val glass = canUseGlasmioPlate(source)
     val engine = GlassEngines.current.takeIf { glass }
@@ -325,11 +334,29 @@ fun PlaylistPickerSheet(
         return
     }
 
+    val classicGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val sheetTint = MaterialTheme.colorScheme.background.copy(alpha = 0.72f)
+    val cell = if (classicGlass) {
+        Color.White.copy(alpha = if (dark) 0.09f else 0.55f)
+    } else {
+        MaterialTheme.colorScheme.surfaceVariant
+    }
+    // Sisa scroll/fling dari daftar ditahan di sini supaya sheet tidak ikut bergeser.
+    val holdSheet = remember {
+        object : NestedScrollConnection {
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset =
+                available
+
+            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity = available
+        }
+    }
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = RectangleShape,
-        // The rounded surface is drawn below, under the status bar inset.
+        // The rounded surface is drawn below.
         containerColor = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onBackground,
         dragHandle = null,
@@ -342,43 +369,56 @@ fun PlaylistPickerSheet(
 
         Column(
             Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .padding(top = 8.dp)
+                .fillMaxWidth()
+                .fillMaxHeight(if (creating) 0.92f else 0.62f)
                 .clip(PickerSheetShape)
                 .then(
-                    if (glass) {
-                        Modifier.glasmioGlass(source, PickerSheetShape)
+                    if (classicGlass) {
+                        Modifier.liquidGlass(
+                            PickerSheetShape,
+                            surfaceTint = sheetTint,
+                            source = source,
+                            frostedOverride = true,
+                        )
                     } else {
                         Modifier.background(MaterialTheme.colorScheme.background)
                     },
                 ),
         ) {
-            BottomSheetDefaults.DragHandle(Modifier.align(Alignment.CenterHorizontally))
-            if (creating) {
-                form(PaddingValues())
-            } else {
-                SheetTopBar(
-                    leadingIcon = SfIcons.Close,
-                    leadingDescription = stringResource(R.string.close),
-                    onLeading = { closeAfter {} },
-                    confirmDescription = confirmDescription,
-                    confirmEnabled = selected.isNotEmpty(),
-                    onConfirm = confirm,
-                    title = {
-                        Text(
-                            text = title,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onBackground,
-                            textAlign = TextAlign.Center,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
-                    },
-                )
-                list(PaddingValues())
-                Spacer(Modifier.navigationBarsPadding())
+            MaterialTheme(colorScheme = MaterialTheme.colorScheme.copy(surfaceVariant = cell)) {
+                CompositionLocalProvider(
+                    LocalPickerClassicGlass provides classicGlass,
+                    LocalContentColor provides MaterialTheme.colorScheme.onBackground,
+                ) {
+                BottomSheetDefaults.DragHandle(Modifier.align(Alignment.CenterHorizontally))
+                if (creating) {
+                    form(PaddingValues())
+                } else {
+                    SheetTopBar(
+                        leadingIcon = SfIcons.Close,
+                        leadingDescription = stringResource(R.string.close),
+                        onLeading = { closeAfter {} },
+                        confirmDescription = confirmDescription,
+                        confirmEnabled = selected.isNotEmpty(),
+                        onConfirm = confirm,
+                        title = {
+                            Text(
+                                text = title,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onBackground,
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                        },
+                    )
+                    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                    Column(Modifier.weight(1f).nestedScroll(holdSheet)) {
+                        list(PaddingValues(bottom = navBottom))
+                    }
+                }
+                }
             }
         }
     }
@@ -387,11 +427,19 @@ fun PlaylistPickerSheet(
 /** True saat isi picker digambar di dalam sheet milik modul kaca. */
 private val LocalPickerNativeSheet = staticCompositionLocalOf { false }
 
+/** True saat isi picker digambar di sheet kaca lama (Classic). */
+private val LocalPickerClassicGlass = staticCompositionLocalOf { false }
+
 /** Alas kaca bulat untuk tombol ikon di top bar sheet. */
 @Composable
 private fun Modifier.sheetGlassCircle(): Modifier {
     if (LocalPickerNativeSheet.current) {
         return background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)
+    }
+    if (LocalPickerClassicGlass.current) {
+        return size(44.dp)
+            .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)
+            .liquidGlassRim(CircleShape)
     }
     val backdrop = LocalAppBackdrop.current
     return if (canUseGlasmioPlate(backdrop)) {
@@ -464,7 +512,10 @@ private fun SheetTopBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = if (LocalPickerNativeSheet.current) 16.dp else 8.dp, vertical = 4.dp),
+            .padding(
+                horizontal = if (LocalPickerNativeSheet.current || LocalPickerClassicGlass.current) 16.dp else 8.dp,
+                vertical = 4.dp,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onLeading, modifier = Modifier.sheetGlassCircle()) {
