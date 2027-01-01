@@ -5576,6 +5576,14 @@ private fun ZenithApp(
         // its way out — see [pageBackdrop]. Read in a scope of its own, as
         // the menus are below, so a menu opening recomposes only this.
         Isolated {
+            // Semua menu dan popup yang bisa menutupi canvas halaman artis/album.
+            val detailOverlayUp = songActions != null || browseActions != null || songInfoTarget != null ||
+                chartCountryMenuOpen || songSortMenuOpen || librarySortMenuOpen || folderMenuOpen ||
+                searchSourceMenu != null || addSongsPlaylist != null || playlistTarget != null ||
+                creatingPlaylist || offlinePlaylistTarget != null || creatingOfflinePlaylist
+            androidx.compose.runtime.SideEffect {
+                com.music.zenith.ui.screens.pageOverlayOpen = detailOverlayUp
+            }
             val pageMenuUp =
                 (songActions != null && songMenuOrigin == null && !((menuFromPlayer || menuFromQueue) && playerRaised)) ||
                     (browseActions != null && browseMenuOrigin == null && !browseRenameInSheet) ||

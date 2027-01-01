@@ -1562,7 +1562,7 @@ private fun ReleaseHeader(
                 CanvasArtworkPlayer(
                     canvas = clip,
                     isPlaying = true,
-                    pausedForTransition = HeroMotion.frozen,
+                    pausedForTransition = heroCanvasPaused(),
                     modifier = Modifier
                         .matchParentSize()
                         .graphicsLayer { alpha = clipAlpha },
@@ -2548,7 +2548,7 @@ private fun PageBackground(
                 CanvasArtworkPlayer(
                     canvas = clip,
                     isPlaying = true,
-                    pausedForTransition = HeroMotion.frozen,
+                    pausedForTransition = heroCanvasPaused(),
                     onAspectRatioChanged = { clipAspect = it },
                     modifier = Modifier
                         .matchParentSize()
@@ -2897,6 +2897,13 @@ private data class ArtistInfoRequest(
 )
 
 private var artistInfoRequest by mutableStateOf<ArtistInfoRequest?>(null)
+
+/** True selama menu atau popup aplikasi tampil di atas halaman; diisi dari MainActivity. */
+internal var pageOverlayOpen by mutableStateOf(false)
+
+/** Canvas halaman ditahan saat cover terbang atau tertutup popup. */
+private fun heroCanvasPaused(): Boolean =
+    HeroMotion.frozen || pageOverlayOpen || artistInfoRequest != null
 
 /** Dipasang di luar sumber haze, sejajar dengan alert lain di aplikasi. */
 @Composable
@@ -4802,7 +4809,7 @@ private fun AlbumHero(
             CanvasArtworkPlayer(
                 canvas = clip,
                 isPlaying = true,
-                pausedForTransition = HeroMotion.frozen,
+                pausedForTransition = heroCanvasPaused(),
                 modifier = Modifier
                     .matchParentSize()
                     .graphicsLayer {
