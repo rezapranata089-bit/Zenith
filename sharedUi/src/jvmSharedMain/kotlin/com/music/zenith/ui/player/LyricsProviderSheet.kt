@@ -21,6 +21,8 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.input.ImeAction
 import com.music.zenith.ui.icons.ZenithIcons
 import androidx.compose.foundation.layout.Box
@@ -91,38 +93,93 @@ internal fun LyricsProviderSheet(
         if (requestedSource != null && currentSource == requestedSource) onDismiss()
     }
 
+    // HP landscape: provider dua kolom, cari judul lain jadi tombol di header.
+    val containerSize = LocalWindowInfo.current.containerSize
+    val wide = with(LocalDensity.current) {
+        val windowHeight = containerSize.height.toDp()
+        landscapePlayerAvailable(containerSize.width.toDp(), windowHeight) && windowHeight < 440.dp
+    }
+    var manualOpen by remember { mutableStateOf(false) }
+    val haptics = rememberHaptics()
+
     PlayerDrawer(
         hazeState = hazeState,
         title = stringResource(Res.string.choose_lyrics_provider),
         onDismiss = onDismiss,
         modifier = modifier,
+        titleTrailing = if (wide && onManualSearch != null) {
+            {
+                Row(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = if (manualOpen) 0.18f else 0.08f))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) {
+                            haptics.play(Haptic.Select)
+                            manualOpen = !manualOpen
+                        }
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Edit,
+                        contentDescription = null,
+                        tint = Color.White.copy(alpha = 0.85f),
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(Res.string.lyrics_manual_search_title),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color.White,
+                        maxLines = 1,
+                    )
+                }
+            }
+        } else {
+            null
+        },
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            if (onManualSearch != null) {
+            if (onManualSearch != null && (!wide || manualOpen)) {
                 ManualLyricsSearch(
                     initialTitle = songTitle,
                     initialArtist = songArtist,
                     state = manualState,
                     onSearch = onManualSearch,
                     onFound = onDismiss,
+                    showRow = !wide,
                 )
                 Spacer(Modifier.height(4.dp))
             }
-            sources.forEach { source ->
-                LyricsProviderRow(
-                    source = source,
-                    state = states[source] ?: LyricsProviderState.NOT_FETCHED,
-                    current = source == currentSource,
-                    onClick = {
-                        val wasFound = states[source] == LyricsProviderState.FOUND
-                        requestedSource = source
-                        onSelect(source)
-                        if (wasFound) onDismiss()
-                    },
-                )
+            val columns = if (wide) 2 else 1
+            sources.chunked(columns).forEach { group ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    group.forEach { source ->
+                        Box(Modifier.weight(1f)) {
+                            LyricsProviderRow(
+                                source = source,
+                                state = states[source] ?: LyricsProviderState.NOT_FETCHED,
+                                current = source == currentSource,
+                                onClick = {
+                                    val wasFound = states[source] == LyricsProviderState.FOUND
+                                    requestedSource = source
+                                    onSelect(source)
+                                    if (wasFound) onDismiss()
+                                },
+                            )
+                        }
+                    }
+                    if (group.size < columns) Spacer(Modifier.weight(1f))
+                }
             }
         }
     }
@@ -142,10 +199,12 @@ private fun ManualLyricsSearch(
     state: ManualLyricsSearchState,
     onSearch: (title: String, artist: String) -> Unit,
     onFound: () -> Unit,
+    /** False bila pemanggil punya tombol pembukanya sendiri; formulir langsung tampil. */
+    showRow: Boolean = true,
 ) {
     val haptics = rememberHaptics()
     val focusManager = LocalFocusManager.current
-    var expanded by remember { mutableStateOf(false) }
+    var expanded by remember { mutableStateOf(!showRow) }
     var title by remember(initialTitle) { mutableStateOf(initialTitle) }
     var artist by remember(initialArtist) { mutableStateOf(initialArtist) }
     // The state outlives the drawer (it belongs to the track), so only a search
@@ -178,7 +237,7 @@ private fun ManualLyricsSearch(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Row(
+        if (showRow) Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(ROW_SHAPE)
