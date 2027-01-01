@@ -29,6 +29,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.zenith.data.settings.AppSettings
+import com.music.zenith.data.settings.GlassBarMetrics
+import com.music.zenith.ui.components.backdrop.backdrops.SnapshotBackdrop
 import com.music.zenith.ui.player.PlayerBackHandler
 
 /** Submenu yang terbuka di atas menu induk, dengan pegas seperti cascading menu Glasmio. */
@@ -58,6 +60,10 @@ internal fun IosStackedSubmenu(
     val shape = RoundedCornerShape(24.dp)
     val backdrop = LocalMenuBackdrop.current
     val glasmioPlate = canUseGlasmioPlate(backdrop)
+    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    // Glass Classic: dipakai saat glass baru mati, dengan backdrop yang sama dengan menu induk.
+    val classicGlass = !glasmioPlate && LocalLiquidGlassEnabled.current && isGlassSupported() &&
+        !reduceDynamicBlur && backdrop != null && !(backdrop is SnapshotBackdrop && !backdrop.hasStill)
 
     PlayerBackHandler(enabled = open, onBack = onBack)
 
@@ -103,6 +109,16 @@ internal fun IosStackedSubmenu(
                     .then(
                         if (glasmioPlate) {
                             Modifier
+                        } else if (classicGlass) {
+                            Modifier
+                                .liquidGlass(
+                                    shape = shape,
+                                    source = backdrop,
+                                    clarityOverride = popupGlassClarity(),
+                                    customOverride = popupGlassCustom(),
+                                    edgeDepth = GlassBarMetrics.layout.edgeDepth,
+                                )
+                                .popupShade(if (colors.dark) 1f else 0.5f)
                         } else {
                             Modifier
                                 .background(colors.fill.copy(alpha = 0.96f))
