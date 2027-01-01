@@ -92,22 +92,6 @@ private const val PANEL_RIM_FADE_SPAN = 0.4f
 
 private val MINI_ART_CORNER = 5.7.dp
 
-/** Kurva serah terima MeiloX: kaca bertahan, latar solid baru penuh di ujung buka. */
-private const val GLASS_HANDOFF_END = 0.99f
-
-/** Baris mini MeiloX habis pada jarak buka ini. */
-private const val GLASS_MINI_FADE_END = 0.8f
-
-private fun glassHandoffAlpha(open: Float): Float {
-    val x = (open / GLASS_HANDOFF_END).coerceIn(0f, 1f)
-    return x * x * x
-}
-
-private fun glassMiniAlpha(open: Float): Float {
-    val x = 1f - (open / GLASS_MINI_FADE_END).coerceIn(0f, 1f)
-    return x * x * x
-}
-
 /** Lama backdrop blur panel melebur masuk bila baru tersedia di tengah drag. */
 private const val PANEL_BLUR_APPEAR_MS = 260
 
@@ -172,31 +156,19 @@ fun PlayerPanel(
     val lightTheme = MaterialTheme.colorScheme.surface.luminance() > 0.5f
     val rowUntil = if (lightTheme) MINI_ROW_UNTIL_LIGHT else MINI_ROW_UNTIL
     val fillUntil = if (lightTheme) PANEL_FILL_UNTIL_LIGHT else PANEL_FILL_UNTIL_DARK
+    val miniVisible by remember(dock, rowUntil) {
+        derivedStateOf { dock != null && dock.openFraction() < dock.miniRowUntil(rowUntil) }
+    }
     val glassOn = com.music.zenith.ui.components.LocalNavBarGlass.current && isGlassSupported()
     // The pill's own liquid glass is the container, so pill and panel are one
     // surface. As it opens, a plain fill comes in over the glass (see
     // [PlayerDock.panelFill]) and the glass is dropped once that is opaque,
     // which is when its blur stops costing anything.
+    val glassNeeded by remember(dock, fillUntil) {
+        derivedStateOf { dock != null && dock.panelFill(fillUntil) < 1f }
+    }
     val pillBackdrop = com.music.zenith.ui.components.LocalAppBackdrop.current
     val newGlass = glassOn && com.music.zenith.ui.components.canUseGlasmioPlate(pillBackdrop)
-    val fillAlpha: () -> Float = remember(dock, fillUntil, newGlass) {
-        {
-            when {
-                dock == null -> 1f
-                newGlass -> glassHandoffAlpha(dock.openFraction())
-                else -> dock.panelFill(fillUntil)
-            }
-        }
-    }
-    val glassNeeded by remember(fillAlpha) {
-        derivedStateOf { dock != null && fillAlpha() < 1f }
-    }
-    val miniVisible by remember(dock, rowUntil, newGlass) {
-        derivedStateOf {
-            dock != null &&
-                dock.openFraction() < if (newGlass) GLASS_MINI_FADE_END else dock.miniRowUntil(rowUntil)
-        }
-    }
     val surface = when {
         dock == null || covered -> Modifier
         // Mode glass baru menggambar kacanya sebagai lapisan sendiri di bawah.
@@ -245,7 +217,7 @@ fun PlayerPanel(
                 Box(
                     Modifier
                         .matchParentSize()
-                        .graphicsLayer { alpha = fillAlpha() }
+                        .graphicsLayer { alpha = dock.panelFill(fillUntil) }
                         .background(dock.panelColor, shape),
                 )
                 // Rim kaca tetap ada setelah glass diganti fill polos, lalu memudar
@@ -256,7 +228,7 @@ fun PlayerPanel(
                             .matchParentSize()
                             .graphicsLayer {
                                 val open = dock.openFraction()
-                                alpha = if (fillAlpha() < 1f) {
+                                alpha = if (dock.panelFill(fillUntil) < 1f) {
                                     0f
                                 } else {
                                     (1f - (open - fillUntil) / PANEL_RIM_FADE_SPAN).coerceIn(0f, 1f)
@@ -290,11 +262,7 @@ fun PlayerPanel(
                         image = seedFrame ?: panelBlur,
                         modifier = Modifier
                             .windowSized(dock) { full }
-                            .graphicsLayer {
-                                val open = dock.openFraction()
-                                val ramp = if (newGlass) glassHandoffAlpha(open) else panelBlurRamp(open)
-                                alpha = ramp * blurAppear
-                            },
+                            .graphicsLayer { alpha = panelBlurRamp(dock.openFraction()) * blurAppear },
                         motionSource = dock.panelBlurSource,
                         appleMusicStyle = dock.panelBlurApple,
                     )
@@ -342,9 +310,7 @@ fun PlayerPanel(
                                 // Swift animation memakai kurva pudar yang sama dengan mode default
                                 // (cepat), bukan linear 1 - t, supaya teks dan ikon mini player
                                 // tidak tertinggal di atas panel yang sedang membesar.
-                                alpha = if (newGlass) {
-                                    glassMiniAlpha(dock.openFraction())
-                                } else if (dock.panelBlurApple) {
+                                alpha = if (dock.panelBlurApple) {
                                     kotlin.math.exp(-300.0 * dock.openFraction().toDouble()).toFloat().coerceIn(0f, 1f)
                                 } else {
                                     (1f - dock.openFraction() / rowUntil).coerceIn(0f, 1f)
