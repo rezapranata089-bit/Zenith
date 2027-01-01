@@ -4662,7 +4662,7 @@ private fun ZenithApp(
                 // header, so the blur only comes in once content scrolls under it.
                 val fadeStart = if (artistListState != null || route == AppRoute.Replay) TOP_FADE_START else 0f
                 val fadeRamp = if (artistListState != null || route == AppRoute.Replay) TOP_FADE_RAMP else 1f
-                val topFadeAlpha by remember(headerListState, fadeStart, fadeRamp) {
+                val topFadeTarget by remember(headerListState, fadeStart, fadeRamp) {
                     derivedStateOf {
                         val list = headerListState ?: return@derivedStateOf 1f
                         if (list.firstVisibleItemIndex > 0) return@derivedStateOf 1f
@@ -4673,6 +4673,12 @@ private fun ZenithApp(
                             (header * fadeRamp)).coerceIn(0f, 1f)
                     }
                 }
+                // Pindah tab mengganti list acuan seketika; pegas mencegah fade hilang mendadak.
+                val topFadeAlpha by animateFloatAsState(
+                    targetValue = topFadeTarget,
+                    animationSpec = androidx.compose.animation.core.spring(stiffness = 300f),
+                    label = "topFadeAlpha",
+                )
                 if (reduceDynamicBlur || !glassActive || !progressiveBlur) {
                     BottomFadeScrim(
                         pageColor = chromeFadeColor,
