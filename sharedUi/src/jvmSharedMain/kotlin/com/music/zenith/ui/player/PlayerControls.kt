@@ -55,6 +55,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -590,9 +591,11 @@ internal fun TransportRow(
         RadioTransport(isPlaying, onPlayPause, onSeekBy, compact)
         return
     }
-    val playSize = if (compact) 58.dp else 78.dp
-    val playTouch = if (compact) 76.dp else 84.dp
+    // Landscape HP: ukuran dan jarak mengikuti MeiloX (target 64dp, SpaceEvenly).
+    val playSize = if (compact) 76.dp else 78.dp
+    val playTouch = if (compact) 64.dp else 84.dp
     val skipSize = if (compact) 44.dp else PLAYER_SKIP_ICON_SIZE
+    val skipTouch = if (compact) 64.dp else PLAYER_SKIP_TOUCH_SIZE
     // The glyph answers the tap itself rather than waiting for the player's
     // report to come back through the screen; the real state takes over as soon
     // as it changes, or after a beat if the tap changed nothing.
@@ -609,14 +612,14 @@ internal fun TransportRow(
         modifier = Modifier.fillMaxWidth(),
         // SpaceAround, not SpaceEvenly: the outer margins take half a gap, so
         // the three buttons spread a little further apart from each other.
-        horizontalArrangement = Arrangement.SpaceAround,
+        horizontalArrangement = if (compact) Arrangement.SpaceEvenly else Arrangement.SpaceAround,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         TransportGlyph(
             icon = Res.drawable.ic_player_previous,
             contentDescription = stringResource(Res.string.widget_previous),
             size = skipSize,
-            touchSize = PLAYER_SKIP_TOUCH_SIZE,
+            touchSize = skipTouch,
             heightScale = PLAYER_SKIP_HEIGHT_SCALE,
             onClick = onPrevious,
             enabled = previousEnabled,
@@ -639,7 +642,7 @@ internal fun TransportRow(
             icon = Res.drawable.ic_player_next,
             contentDescription = stringResource(Res.string.widget_next),
             size = skipSize,
-            touchSize = PLAYER_SKIP_TOUCH_SIZE,
+            touchSize = skipTouch,
             heightScale = PLAYER_SKIP_HEIGHT_SCALE,
             onClick = onNext,
             enabled = nextEnabled,
@@ -1030,7 +1033,8 @@ private fun TransportGlyph(
                     painter = if (glyph == icon) iconPainter else altPainter ?: iconPainter,
                     contentDescription = null,
                     tint = Color.White.copy(alpha = alpha),
-                    modifier = Modifier.size(size),
+                    // Glyph boleh lebih besar dari target sentuhnya.
+                    modifier = Modifier.requiredSize(size),
                 )
             }
         }

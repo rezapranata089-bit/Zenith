@@ -156,8 +156,7 @@ private val LANDSCAPE_BOTTOM_COMPACT = 36.dp
 private val LANDSCAPE_END_INSET_COMPACT = 56.dp
 private val LANDSCAPE_PANE_GUTTER_COMPACT = 0.dp
 
-/** How far the transport is shrunk on a phone. */
-private const val LANDSCAPE_TRANSPORT_SCALE = 0.85f
+
 
 /** Lyrics page on a phone: smaller lines. */
 private const val LANDSCAPE_LYRICS_SCALE = 0.74f
@@ -951,7 +950,9 @@ internal fun LandscapeMainPane(
     Column(
         modifier = modifier
             .widthIn(max = PLAYER_MAX_WIDTH)
-            .fillMaxWidth(),
+            .fillMaxWidth()
+            // HP: seekbar dan transport sejajar dengan posisi di MeiloX.
+            .offset(y = if (compact) (-8).dp else 0.dp),
     ) {
         if (caption != null && !compact) {
             PlaybackOriginCaption(
@@ -970,14 +971,7 @@ internal fun LandscapeMainPane(
         }
         scrubber()
         Spacer(Modifier.height(if (compact) 16.dp else 8.dp))
-        if (compact) {
-            // Pulls previous and next in towards play.
-            Box(Modifier.padding(horizontal = 24.dp)) {
-                LandscapeScaled(LANDSCAPE_TRANSPORT_SCALE, transport)
-            }
-        } else {
-            transport()
-        }
+        transport()
         if (volume != null && !compact) {
             Spacer(Modifier.height(if (compact) 0.dp else 12.dp))
             volume()
@@ -1080,18 +1074,17 @@ internal fun LandscapeCredits(
                 active = liked,
                 haptic = if (liked) Haptic.ToggleOff else Haptic.ToggleOn,
                 popOnActive = true,
-                size = if (compact) 28.dp else 34.dp,
+                size = 34.dp,
             )
-            Spacer(Modifier.width(if (compact) 0.dp else 8.dp))
+            Spacer(Modifier.width(if (compact) 12.dp else 8.dp))
         }
         CircleGlyph(
             icon = if (showRevertCue) Icons.AutoMirrored.Rounded.Undo else Icons.Rounded.MoreHoriz,
             contentDescription = stringResource(Res.string.more),
             onClick = onOpenMenu,
             modifier = Modifier.menuAnchor(),
-            size = if (compact) 28.dp else 34.dp,
+            size = 34.dp,
         )
-        if (compact) Spacer(Modifier.width(21.dp))
     }
 }
 
