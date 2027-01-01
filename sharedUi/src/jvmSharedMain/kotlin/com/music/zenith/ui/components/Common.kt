@@ -1623,13 +1623,17 @@ fun MessageState(
             textAlign = TextAlign.Center,
         )
         if (actionLabel != null && onAction != null) {
-            Button(
-                onClick = onAction,
-                modifier = Modifier
-                    .height(40.dp)
-                    .then(LocalButtonRim.current?.invoke() ?: Modifier),
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.material3.LocalMinimumInteractiveComponentSize provides androidx.compose.ui.unit.Dp.Unspecified,
             ) {
-                Text(actionLabel)
+                Button(
+                    onClick = onAction,
+                    modifier = Modifier
+                        .height(40.dp)
+                        .then(LocalButtonRim.current?.invoke() ?: Modifier),
+                ) {
+                    Text(actionLabel)
+                }
             }
         }
     }

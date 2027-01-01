@@ -870,28 +870,33 @@ private fun TopResultCard(
             )
         }
         Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedButton(
-                onClick = onPlay,
-                modifier = Modifier
-                    .height(40.dp)
-                    .then(com.music.zenith.ui.components.LocalButtonRim.current?.invoke() ?: Modifier),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
-            ) {
-                Icon(Icons.Rounded.PlayArrow, contentDescription = null)
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(Res.string.play))
-            }
-            OutlinedButton(
-                onClick = onPlaylist,
-                modifier = Modifier
-                    .height(40.dp)
-                    .then(com.music.zenith.ui.components.LocalButtonRim.current?.invoke() ?: Modifier),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
-            ) {
-                Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = null)
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(Res.string.playlist_action))
+        // Tanpa ukuran sentuh minimum 48dp, supaya rim kaca setinggi tombol (40dp), bukan garis ganda.
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.material3.LocalMinimumInteractiveComponentSize provides androidx.compose.ui.unit.Dp.Unspecified,
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedButton(
+                    onClick = onPlay,
+                    modifier = Modifier
+                        .height(40.dp)
+                        .then(com.music.zenith.ui.components.LocalButtonRim.current?.invoke() ?: Modifier),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+                ) {
+                    Icon(Icons.Rounded.PlayArrow, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(Res.string.play))
+                }
+                OutlinedButton(
+                    onClick = onPlaylist,
+                    modifier = Modifier
+                        .height(40.dp)
+                        .then(com.music.zenith.ui.components.LocalButtonRim.current?.invoke() ?: Modifier),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+                ) {
+                    Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(Res.string.playlist_action))
+                }
             }
         }
     }
