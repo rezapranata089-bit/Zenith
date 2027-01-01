@@ -103,18 +103,10 @@ private fun panelBlurRamp(open: Float): Float {
     return x * x * (3f - 2f * x)
 }
 
-/** Sampai jarak buka ini sudut beralih dari kapsul mini player ke sudut panel. */
-private const val PANEL_CAPSULE_UNTIL = 0.3f
-
 /** The pill's own radius, shrinking with the panel's progress — read at draw. */
 private class PanelCorner(private val dock: PlayerDock) : CornerSize {
-    override fun toPx(shapeSize: Size, density: Density): Float {
-        // Di awal tarikan panel berbentuk kapsul penuh, sama seperti mini player.
-        val capsule = shapeSize.minDimension / 2f
-        val panel = dock.panelCornerPx(22f * density.density)
-        val t = (dock.openFraction() / PANEL_CAPSULE_UNTIL).coerceIn(0f, 1f)
-        return capsule + (panel - capsule) * t
-    }
+    override fun toPx(shapeSize: Size, density: Density): Float =
+        dock.panelCornerPx(22f * density.density)
 }
 
 /**
