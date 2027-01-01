@@ -89,7 +89,11 @@ fun IosSlider(
 
     // Kaca Glasmio seperti Meilo.
     val engine = GlassEngines.current
-    if (engine != null && glassOk && span > 0f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+    // Di menu kaca, thumb classic yang dipakai: lensanya hanya merekam track,
+    // sehingga popup di belakangnya tetap terlihat.
+    if (engine != null && glassOk && span > 0f && LocalMenuBackdrop.current == null &&
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+    ) {
         // Di menu, lensa thumb mengikuti warna popup. Warnanya wajib opaque karena
         // shader lensa membuang alpha.
         val scheme = MaterialTheme.colorScheme
