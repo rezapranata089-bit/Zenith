@@ -2902,7 +2902,7 @@ private var artistInfoRequest by mutableStateOf<ArtistInfoRequest?>(null)
 @Composable
 internal fun ArtistInfoOverlay(hazeState: dev.chrisbanes.haze.HazeState) {
     val request = artistInfoRequest ?: return
-    com.music.zenith.ui.theme.ArtistPageTheme(isArtist = true) {
+    com.music.zenith.ui.theme.ArtistPageTheme(isArtist = true, paintBackground = false) {
         androidx.compose.runtime.key(request.page.browseId) {
             ArtistInfoPopup(
                 hazeState = hazeState,

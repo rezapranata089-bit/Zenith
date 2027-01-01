@@ -273,7 +273,12 @@ fun ZenithTheme(
 
 /** Paints an artist page with the dark scheme when the setting asks for it. */
 @Composable
-fun ArtistPageTheme(isArtist: Boolean, content: @Composable () -> Unit) {
+fun ArtistPageTheme(
+    isArtist: Boolean,
+    /** False untuk overlay: skema gelap tetap dipakai tanpa menutup halaman di belakangnya. */
+    paintBackground: Boolean = true,
+    content: @Composable () -> Unit,
+) {
     val alwaysDark by AppSettings.artistPageAlwaysDark.collectAsStateWithLifecycle()
     val accent by AppSettings.accentColor.collectAsStateWithLifecycle()
     val force = isArtist && alwaysDark
@@ -290,7 +295,7 @@ fun ArtistPageTheme(isArtist: Boolean, content: @Composable () -> Unit) {
             Box(
                 Modifier
                     .fillMaxSize()
-                    .then(if (force) Modifier.background(scheme.background) else Modifier),
+                    .then(if (force && paintBackground) Modifier.background(scheme.background) else Modifier),
             ) {
                 content()
             }
