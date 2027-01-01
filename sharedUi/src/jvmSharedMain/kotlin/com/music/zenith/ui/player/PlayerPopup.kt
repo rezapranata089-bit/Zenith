@@ -116,6 +116,8 @@ internal fun PlayerPopup(
      * growing from the finger's point.
      */
     anchorRect: Rect? = null,
+    /** Fixed gap under the card, replacing the button-anchored one. */
+    bottomGapOverride: Dp? = null,
     /** Told how far open the card is, on every frame of its motion. */
     onProgress: ((Float) -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
@@ -161,7 +163,7 @@ internal fun PlayerPopup(
     var overlayBottom by remember { mutableFloatStateOf(0f) }
 
     // Rests just above the button it grew out of, rather than floating mid-screen.
-    val bottomGap = if (anchorRect != null && overlayBottom > 0f) {
+    val bottomGap = bottomGapOverride ?: if (anchorRect != null && overlayBottom > 0f) {
         // On the grown button's bottom edge: the card rises from it.
         with(density) {
             (overlayBottom - anchorRect.bottom).coerceIn(16.dp.toPx(), 360.dp.toPx()).toDp()
@@ -217,7 +219,7 @@ internal fun PlayerPopup(
             )
             .statusBarsPadding()
             .then(if (origin == null && anchorRect == null) Modifier.navigationBarsPadding() else Modifier)
-            .padding(top = 24.dp, bottom = bottomGap),
+            .padding(top = if (bottomGapOverride != null) 8.dp else 24.dp, bottom = bottomGap),
         contentAlignment = Alignment.BottomCenter,
     ) {
         Column(

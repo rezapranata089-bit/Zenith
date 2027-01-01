@@ -18,6 +18,10 @@ import androidx.compose.ui.layout.onSizeChanged
 import coil3.compose.AsyncImage
 import com.music.zenith.data.model.Song
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -115,16 +119,15 @@ internal fun AudioOutputSheet(
     // A watch comes and goes; ask again each time the drawer opens.
     LaunchedEffect(Unit) { PlayerPlatform.host.refreshWatchOutput() }
 
-    PlayerPopup(
-        hazeState = hazeState,
-        title = stringResource(Res.string.audio_output),
-        onDismiss = onDismiss,
-        modifier = modifier,
-        titleGap = 10.dp,
-        menuJelly = true,
-    ) {
-        NowPlayingInfo(song = song, artworkUrl = artworkUrl)
-        Spacer(Modifier.height(16.dp))
+    // HP landscape: dua kolom supaya semua menu terlihat tanpa terpotong.
+    val containerSize = LocalWindowInfo.current.containerSize
+    val density = LocalDensity.current
+    val windowWidth = with(density) { containerSize.width.toDp() }
+    val windowHeight = with(density) { containerSize.height.toDp() }
+    val twoColumns = landscapePlayerAvailable(windowWidth, windowHeight) && windowHeight < 440.dp
+    val title = stringResource(Res.string.audio_output)
+
+    val devices: @Composable () -> Unit = {
         val volumeInPill = outputs.any { it.isActive }
         // The playing output is the lit pill and carries the volume itself;
         // the rest sit flat beside it.
@@ -187,9 +190,81 @@ internal fun AudioOutputSheet(
             Spacer(Modifier.height(16.dp))
             VolumeRow(routeKey = outputs)
         }
+    }
 
-        Spacer(Modifier.height(8.dp))
-        AudioPipelineRow(onClick = onOpenPipeline)
+    PlayerPopup(
+        hazeState = hazeState,
+        title = if (twoColumns) "" else title,
+        onDismiss = onDismiss,
+        modifier = modifier,
+        titleGap = 10.dp,
+        maxWidth = if (twoColumns) 680.dp else POPUP_MAX_WIDTH,
+        bottomGapOverride = if (twoColumns) 12.dp else null,
+        menuJelly = true,
+    ) {
+        if (twoColumns) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Column(Modifier.weight(5f)) {
+                    Text(
+                        text = title,
+                        color = popupInk(),
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(start = 8.dp, bottom = 10.dp),
+                    )
+                    Box(
+                        Modifier
+                            .padding(start = 8.dp)
+                            .size(112.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(popupInk().copy(alpha = 0.12f)),
+                    ) {
+                        AsyncImage(
+                            model = artworkUrl,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                    Column(Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
+                        Text(
+                            text = song.title,
+                            color = popupInk(),
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = song.artist,
+                            color = popupInk().copy(alpha = 0.60f),
+                            fontSize = 14.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    AudioPipelineRow(onClick = onOpenPipeline)
+                }
+                // Hanya kolom ini yang bergulir bila perangkatnya banyak.
+                Column(
+                    Modifier
+                        .weight(7f)
+                        .heightIn(max = (windowHeight - 110.dp).coerceAtLeast(120.dp))
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    devices()
+                }
+            }
+        } else {
+            NowPlayingInfo(song = song, artworkUrl = artworkUrl)
+            Spacer(Modifier.height(16.dp))
+            devices()
+            Spacer(Modifier.height(8.dp))
+            AudioPipelineRow(onClick = onOpenPipeline)
+        }
     }
 }
 
