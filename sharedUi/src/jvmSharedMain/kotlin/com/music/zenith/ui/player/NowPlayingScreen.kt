@@ -3600,6 +3600,19 @@ fun NowPlayingScreen(
                         }
                     },
                     actions = playerActions,
+                    header = {
+                        LandscapeCredits(
+                            compact = true,
+                            song = song,
+                            signedIn = signedIn,
+                            likeStatus = likeStatus,
+                            showRevertCue = showRevertCue,
+                            onToggleLike = onToggleLike,
+                            onOpenMenu = onOpenMenu,
+                            onOpenAlbum = onOpenAlbum,
+                            onOpenArtist = onOpenArtist,
+                        )
+                    },
                     mainPane = { compact ->
                         LandscapeMainPane(
                             compact = compact,

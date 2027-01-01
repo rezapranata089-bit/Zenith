@@ -25,6 +25,13 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.zIndex
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -151,14 +158,28 @@ private val LANDSCAPE_PANE_GUTTER_COMPACT = 8.dp
 private const val LANDSCAPE_TRANSPORT_SCALE = 0.85f
 private const val LANDSCAPE_ACTIONS_SCALE = 0.9f
 
-/** Lyrics page on a phone: smaller lines and header. */
+/** Lyrics page on a phone: smaller lines. */
 private const val LANDSCAPE_LYRICS_SCALE = 0.74f
-private const val LANDSCAPE_HEADER_SCALE = 0.85f
 
 /** How long the bottom row stays up over the lyrics after the last touch. */
 private const val LANDSCAPE_ACTIONS_HIDE_MS = 4_000L
 
 private val LocalLandscapeCompact = staticCompositionLocalOf { false }
+
+/** Tempat header tunggal di antrean; [InlineQueue] melaporkan posisinya ke sini. */
+internal class LandscapeHeaderSlot(val height: androidx.compose.ui.unit.Dp) {
+    /** Posisi slot dari atas daftar (px); null = diam, NaN = di luar daftar. */
+    var offsetPx by mutableStateOf<Float?>(null)
+    var viewportPx by mutableIntStateOf(0)
+}
+
+/** Null di luar landscape HP. */
+internal val LocalLandscapeHeaderSlot = staticCompositionLocalOf<LandscapeHeaderSlot?> { null }
+
+/** Tinggi header tunggal: judul 21sp, jarak 2dp, artis 21sp. */
+@Composable
+private fun landscapeHeaderHeight(): androidx.compose.ui.unit.Dp =
+    with(LocalDensity.current) { 42.sp.toDp() } + 2.dp
 
 /** True where [PlayerActionRow] should spread its glyphs to the column's edges. */
 internal val LocalWideActionRow = staticCompositionLocalOf { false }
@@ -284,6 +305,8 @@ internal fun LandscapePlayerLayout(
     mainPane: @Composable (compact: Boolean) -> Unit,
     lyricsPane: @Composable () -> Unit,
     queuePane: @Composable () -> Unit,
+    /** Judul, artis, like dan menu untuk semua halaman; hanya dipakai di HP. */
+    header: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     /**
      * The cover runs edge to edge down the left half, up behind the status
@@ -419,6 +442,74 @@ internal fun LandscapePlayerLayout(
                         },
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
+                    val headerHeight = landscapeHeaderHeight()
+                    val headerSlot = remember(headerHeight) { LandscapeHeaderSlot(headerHeight) }
+                    if (compact) {
+                        val detail = animateFloatAsState(
+                            targetValue = if (pane == PlayerPane.Main) 0f else 1f,
+                            animationSpec = spring(dampingRatio = 1f, stiffness = Spring.StiffnessMediumLow),
+                            label = "landscapeHeaderLift",
+                        )
+                        val sidePad by animateDpAsState(
+                            targetValue = when (pane) {
+                                PlayerPane.Main -> 0.dp
+                                PlayerPane.Lyrics -> LANDSCAPE_PANE_GUTTER_COMPACT
+                                PlayerPane.Queue -> PLAYER_GUTTER
+                            },
+                            animationSpec = spring(dampingRatio = 1f, stiffness = Spring.StiffnessMediumLow),
+                            label = "landscapeHeaderSide",
+                        )
+                        // Tinggi nol: header melayang di atas pane tanpa menggeser isinya.
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(0.dp)
+                                .zIndex(1f)
+                                .wrapContentHeight(Alignment.Top, unbounded = true),
+                        ) {
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .offset {
+                                        val scrolled = headerSlot.offsetPx.takeIf { pane == PlayerPane.Queue }
+                                        val base = (32.dp - 24.dp * detail.value).toPx()
+                                        val delta = if (scrolled == null) 0f else scrolled - 4.dp.toPx()
+                                        if (delta.isNaN()) {
+                                            IntOffset(100_000, 0)
+                                        } else {
+                                            IntOffset(0, (base + delta).roundToInt())
+                                        }
+                                    }
+                                    .graphicsLayer {
+                                        val y = headerSlot.offsetPx.takeIf { pane == PlayerPane.Queue }
+                                        alpha = if (y == null || y.isNaN()) {
+                                            1f
+                                        } else {
+                                            (1f - (4.dp.toPx() - y) / size.height).coerceIn(0f, 1f)
+                                        }
+                                    }
+                                    .drawWithContent {
+                                        val y = headerSlot.offsetPx.takeIf { pane == PlayerPane.Queue }
+                                        if (y == null || y.isNaN()) {
+                                            drawContent()
+                                        } else {
+                                            // Terpotong di tepi atas dan bawah daftar antrean.
+                                            clipRect(
+                                                top = (-y).coerceAtLeast(0f),
+                                                bottom = (headerSlot.viewportPx - y).coerceIn(0f, size.height),
+                                            ) {
+                                                this@drawWithContent.drawContent()
+                                            }
+                                        }
+                                    }
+                                    .padding(horizontal = sidePad)
+                                    .height(headerHeight),
+                                contentAlignment = Alignment.CenterStart,
+                            ) {
+                                header()
+                            }
+                        }
+                    }
                     AnimatedContent(
                         targetState = pane,
                         transitionSpec = {
@@ -439,7 +530,8 @@ internal fun LandscapePlayerLayout(
                             PlayerPane.Main -> Box(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .padding(horizontal = if (compact) 0.dp else gutter),
+                                    .padding(horizontal = if (compact) 0.dp else gutter)
+                                    .padding(top = if (compact) 32.dp + headerHeight else 0.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 mainPane(compact)
@@ -459,9 +551,13 @@ internal fun LandscapePlayerLayout(
                             PlayerPane.Queue -> Box(
                                 Modifier
                                     .fillMaxSize()
-                                    .padding(horizontal = PLAYER_GUTTER),
+                                    .padding(horizontal = PLAYER_GUTTER)
+                                    .padding(top = if (compact) 4.dp else 0.dp),
                             ) {
-                                queuePane()
+                                CompositionLocalProvider(
+                                    LocalLandscapeHeaderSlot provides if (compact) headerSlot else null,
+                                    content = queuePane,
+                                )
                             }
                         }
                     }
@@ -829,9 +925,12 @@ internal fun LandscapeMainPane(
             )
             Spacer(Modifier.height(if (compact) 4.dp else 8.dp))
         }
-        credits()
-        Spacer(Modifier.height(if (compact) 16.dp else 10.dp))
-        if (!compact) lyricStrip?.invoke()
+        // Di HP judul dan artis digambar oleh header tunggal di layout.
+        if (!compact) {
+            credits()
+            Spacer(Modifier.height(10.dp))
+            lyricStrip?.invoke()
+        }
         scrubber()
         Spacer(Modifier.height(if (compact) 16.dp else 8.dp))
         if (compact) {
@@ -984,9 +1083,12 @@ internal fun LandscapeLyricsPane(
     val compact = LocalLandscapeCompact.current
     Box(modifier = modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // Hanya digeser secara visual: area lirik tetap, jadi jaraknya ke header melebar.
-            Box(Modifier.offset(y = if (compact) (-12).dp else (-8).dp)) {
-                LandscapeScaled(if (compact) LANDSCAPE_HEADER_SCALE else 1f, header)
+            if (compact) {
+                // Ruang untuk header tunggal yang melayang di atas pane.
+                Spacer(Modifier.height(landscapeHeaderHeight() + 16.dp))
+            } else {
+                // Hanya digeser secara visual: area lirik tetap, jadi jaraknya ke header melebar.
+                Box(Modifier.offset(y = (-8).dp)) { header() }
             }
             Box(
                 modifier = Modifier

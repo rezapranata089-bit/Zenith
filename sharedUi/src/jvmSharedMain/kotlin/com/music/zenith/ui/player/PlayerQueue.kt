@@ -337,36 +337,65 @@ internal fun InlineQueue(
     Column(Modifier.fillMaxWidth()) {
         // The current song is already shown by the player's collapsed header
         // (the sleeve flies into it), so the playback modes sit directly under it.
-        Spacer(Modifier.height(10.dp))
-        QueueModeRow(
-            shuffleEnabled = shuffleEnabled,
-            repeatMode = repeatMode,
-            autoplayEnabled = autoplayEnabled,
-            onToggleShuffle = onToggleShuffle,
-            onCycleRepeat = onCycleRepeat,
-            onToggleAutoplay = onToggleAutoplay,
-            hazeState = hazeState,
-            onShowInfo = {
-                modeInfo = it
-                modeInfoOpen = true
-            },
-        )
-        Spacer(Modifier.height(18.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = stringResource(Res.string.queue),
-                style = MaterialTheme.typography.titleLarge,
-                color = Color.White,
-                modifier = Modifier.weight(1f),
-            )
-            if (tracks.user.isNotEmpty()) {
-                QueueClearButton(MaterialTheme.typography.titleMedium, controlsLocked, onClear)
+        val headerSlot = LocalLandscapeHeaderSlot.current
+        val modeHeader: @Composable () -> Unit = {
+            Column(Modifier.fillMaxWidth()) {
+                Spacer(Modifier.height(10.dp))
+                QueueModeRow(
+                    shuffleEnabled = shuffleEnabled,
+                    repeatMode = repeatMode,
+                    autoplayEnabled = autoplayEnabled,
+                    onToggleShuffle = onToggleShuffle,
+                    onCycleRepeat = onCycleRepeat,
+                    onToggleAutoplay = onToggleAutoplay,
+                    hazeState = hazeState,
+                    onShowInfo = {
+                        modeInfo = it
+                        modeInfoOpen = true
+                    },
+                )
+                Spacer(Modifier.height(18.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(Res.string.queue),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = Color.White,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (tracks.user.isNotEmpty()) {
+                        QueueClearButton(MaterialTheme.typography.titleMedium, controlsLocked, onClear)
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
             }
         }
-        Spacer(Modifier.height(4.dp))
+        if (headerSlot == null) {
+            modeHeader()
+        } else {
+            LaunchedEffect(listState, headerSlot) {
+                try {
+                    snapshotFlow {
+                        val info = listState.layoutInfo
+                        val offset = if (info.visibleItemsInfo.isEmpty()) {
+                            null
+                        } else {
+                            info.visibleItemsInfo.firstOrNull { it.key == "now-slot" }
+                                ?.let { (it.offset - info.viewportStartOffset).toFloat() }
+                                ?: Float.NaN
+                        }
+                        offset to info.viewportSize.height
+                    }.collect { (offset, height) ->
+                        headerSlot.viewportPx = height
+                        headerSlot.offsetPx = offset
+                    }
+                } finally {
+                    headerSlot.offsetPx = null
+                }
+            }
+        }
         // Fade kaki antrean: dua kali tinggi dasarnya, dengan kurva halus.
         val queueFade = maxOf(bottomFade * 2f, 48.dp)
         Box(
@@ -412,6 +441,15 @@ internal fun InlineQueue(
                     }
                 }
 
+                // Landscape HP: slot header lagu dan tombol mode ikut ter-scroll.
+                if (headerSlot != null) {
+                    item(key = "now-slot") {
+                        Column(Modifier.fillMaxWidth()) {
+                            Spacer(Modifier.height(headerSlot.height))
+                            modeHeader()
+                        }
+                    }
+                }
                 if (tracks.user.isNotEmpty()) {
                     // No heading of its own: the "Queue" title above already names
                     // this list and carries the Clear button.
