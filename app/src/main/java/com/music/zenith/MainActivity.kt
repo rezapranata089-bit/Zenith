@@ -283,6 +283,8 @@ import com.music.zenith.ui.components.floatingtabbar.rememberFloatingTabBarScrol
 import com.music.zenith.ui.components.FrostedTopBar
 import com.music.zenith.ui.components.LastfmLoginAlert
 import com.music.zenith.ui.components.LocalAppBackdrop
+import com.music.zenith.ui.player.LocalQueueModeIcons
+import com.music.zenith.ui.player.QueueModeIcons
 import com.music.zenith.ui.components.GlassModalBottomSheet
 import com.music.zenith.ui.components.GlassExpandedSheet
 import com.music.zenith.ui.components.LocalGlassSheet
@@ -554,6 +556,13 @@ class MainActivity : AppCompatActivity() {
                     },
                     LocalMixClipStill provides { title -> mixClipStill(title) },
                     LocalAppBackdrop provides appBackdrop,
+                    LocalQueueModeIcons provides QueueModeIcons(
+                        shuffle = SfIcons.Shuffle,
+                        repeat = SfIcons.QueueRepeat,
+                        repeatOne = SfIcons.QueueRepeatOne,
+                        autoplay = SfIcons.QueueAutoplay,
+                        automix = SfIcons.QueueAutomix,
+                    ),
                     LocalGlassSheet provides { onDismiss, content -> GlassExpandedSheet(onDismiss, content) },
                     LocalLyricsGlassDisc provides { active ->
                         lyricsGlassDiscSurface(

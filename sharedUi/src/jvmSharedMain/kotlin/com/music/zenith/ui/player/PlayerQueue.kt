@@ -38,6 +38,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -93,6 +94,9 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.semantics.semantics
 import com.music.zenith.data.model.QueueTier
 import com.music.zenith.data.model.Song
@@ -585,6 +589,38 @@ private class QueueModeInfo(
     val atStart: Boolean,
 )
 
+/** Ikon SF Symbols dari modul app; null (desktop) memakai glyph Zenith. */
+class QueueModeIcons(
+    val shuffle: ImageVector,
+    val repeat: ImageVector,
+    val repeatOne: ImageVector,
+    val autoplay: ImageVector,
+    val automix: ImageVector,
+)
+
+val LocalQueueModeIcons = staticCompositionLocalOf<QueueModeIcons?> { null }
+
+/** Dua lingkaran bertumpuk seperti "circlebadge.2" di MeiloX. */
+private val QueueAutomixIcon: ImageVector by lazy {
+    ImageVector.Builder(
+        name = "queue_automix",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).apply {
+        path(stroke = SolidColor(Color.Black), strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round) {
+            // Lingkaran kiri utuh.
+            moveTo(3.3f, 12f)
+            arcToRelative(6.2f, 6.2f, 0f, isMoreThanHalf = true, isPositiveArc = true, 12.4f, 0f)
+            arcToRelative(6.2f, 6.2f, 0f, isMoreThanHalf = true, isPositiveArc = true, -12.4f, 0f)
+            // Lingkaran kanan hanya bagian di luar lingkaran kiri.
+            moveTo(12.25f, 6.44f)
+            arcTo(6.2f, 6.2f, 0f, isMoreThanHalf = true, isPositiveArc = true, 12.25f, 17.56f)
+        }
+    }.build()
+}
+
 /** Shuffle, repeat and AutoPlay as one row of equal buttons. */
 @Composable
 private fun QueueModeRow(
@@ -599,13 +635,14 @@ private fun QueueModeRow(
     modifier: Modifier = Modifier,
 ) {
     val automixEnabled by PlayerSettings.smartFadeEnabled.collectAsStateWithLifecycle()
+    val sfIcons = LocalQueueModeIcons.current
     Row(
         // Above the list under it, so the info cards hanging off the buttons stay visible.
         modifier = modifier.fillMaxWidth().zIndex(1f),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         QueueModeButton(
-            icon = ZenithIcons.Shuffle,
+            icon = sfIcons?.shuffle ?: ZenithIcons.Shuffle,
             contentDescription = stringResource(
                 if (shuffleEnabled) Res.string.shuffle_on else Res.string.shuffle_off,
             ),
@@ -623,7 +660,11 @@ private fun QueueModeRow(
             modifier = Modifier.weight(1f),
         )
         QueueModeButton(
-            icon = if (repeatMode == RepeatModes.ONE) ZenithIcons.RepeatOne else ZenithIcons.Repeat,
+            icon = if (repeatMode == RepeatModes.ONE) {
+                sfIcons?.repeatOne ?: ZenithIcons.RepeatOne
+            } else {
+                sfIcons?.repeat ?: ZenithIcons.Repeat
+            },
             contentDescription = when (repeatMode) {
                 RepeatModes.ONE -> stringResource(Res.string.repeat_one)
                 RepeatModes.ALL -> stringResource(Res.string.repeat_all)
@@ -644,7 +685,7 @@ private fun QueueModeRow(
             modifier = Modifier.weight(1f),
         )
         QueueModeButton(
-            icon = ZenithIcons.Infinity,
+            icon = sfIcons?.autoplay ?: ZenithIcons.Infinity,
             contentDescription = stringResource(
                 if (autoplayEnabled) Res.string.autoplay_on else Res.string.autoplay_off,
             ),
@@ -662,7 +703,7 @@ private fun QueueModeRow(
             modifier = Modifier.weight(1f),
         )
         QueueModeButton(
-            icon = ZenithIcons.Automix,
+            icon = sfIcons?.automix ?: QueueAutomixIcon,
             contentDescription = stringResource(
                 if (automixEnabled) Res.string.automix_on else Res.string.automix_off,
             ),
@@ -704,16 +745,21 @@ private fun QueueModeButton(
     var bounds by remember { mutableStateOf<Rect?>(null) }
     val playerTint = LocalPlayerTint.current
     val container by animateColorAsState(
-        targetValue = if (highlighted) playerTint.copy(alpha = 0.88f) else playerTint.copy(alpha = 0.14f),
+        targetValue = playerTint.copy(alpha = if (highlighted) 0.45f else 0.1f),
         label = "queueModeFill",
     )
-    val tint = if (highlighted) Color.Black.copy(alpha = 0.82f) else playerTint.copy(alpha = 0.9f)
+    val tint = if (highlighted) Color.White else playerTint.copy(alpha = 0.8f)
     Box(modifier = modifier) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(40.dp)
+                .height(36.dp)
                 .onGloballyPositioned { bounds = it.boundsInWindow() }
+                // Overlay additive; lapisan offscreen juga dibutuhkan ikon yang dilubangi.
+                .graphicsLayer {
+                    blendMode = BlendMode.Plus
+                    compositingStrategy = CompositingStrategy.Offscreen
+                }
                 .clip(RoundedCornerShape(percent = 50))
                 .background(container)
                 .combinedClickable(
@@ -744,7 +790,24 @@ private fun QueueModeButton(
                     imageVector = icon,
                     contentDescription = null,
                     tint = tint,
-                    modifier = Modifier.size(25.dp),
+                    modifier = Modifier
+                        .size(
+                            when {
+                                LocalQueueModeIcons.current != null -> 20.dp
+                                icon === QueueAutomixIcon -> 23.dp
+                                else -> 25.dp
+                            },
+                        )
+                        .then(
+                            if (highlighted) {
+                                Modifier.graphicsLayer {
+                                    blendMode = BlendMode.DstOut
+                                    compositingStrategy = CompositingStrategy.Offscreen
+                                }
+                            } else {
+                                Modifier
+                            },
+                        ),
                 )
                 if (label != null) {
                     Spacer(Modifier.width(4.dp))

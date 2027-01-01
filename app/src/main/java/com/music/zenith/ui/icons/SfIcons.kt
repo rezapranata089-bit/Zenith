@@ -27,6 +27,10 @@ import com.composables.sfsymbols.monochrome.SFCheckmarkCircle
 import com.composables.sfsymbols.monochrome.SFCheckmarkIcloud
 import com.composables.sfsymbols.monochrome.SFChevronBackward
 import com.composables.sfsymbols.monochrome.SFChevronRight
+import com.composables.sfsymbols.monochrome.SFCirclebadge2
+import com.composables.sfsymbols.monochrome.SFInfinity
+import com.composables.sfsymbols.monochrome.SFRepeat
+import com.composables.sfsymbols.monochrome.SFRepeat1
 import com.composables.sfsymbols.monochrome.SFCircleLefthalfFilled
 import com.composables.sfsymbols.monochrome.SFClock
 import com.composables.sfsymbols.monochrome.SFClockArrowTriangleheadCounterclockwiseRotate90
@@ -241,6 +245,10 @@ object SfIcons {
         ).build()
     }
     val Shuffle: ImageVector by lazy { bold(SfSymbols.Monochrome.SFShuffle) }
+    val QueueRepeat: ImageVector by lazy { bold(SfSymbols.Monochrome.SFRepeat) }
+    val QueueRepeatOne: ImageVector by lazy { bold(SfSymbols.Monochrome.SFRepeat1) }
+    val QueueAutoplay: ImageVector by lazy { bold(SfSymbols.Monochrome.SFInfinity) }
+    val QueueAutomix: ImageVector by lazy { bold(SfSymbols.Monochrome.SFCirclebadge2) }
     val SleepTimer: ImageVector by lazy { bold(SfSymbols.Monochrome.SFMoonZzz) }
     val Sliders: ImageVector by lazy { bold(SfSymbols.Monochrome.SFSliderHorizontal3) }
     val Star: ImageVector by lazy { bold(SfSymbols.Monochrome.SFStar) }
