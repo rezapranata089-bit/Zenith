@@ -3607,6 +3607,7 @@ fun NowPlayingScreen(
                             onOpenCaption = openPlaybackOrigin,
                             credits = {
                                 LandscapeCredits(
+                                    compact = compact,
                                     song = song,
                                     signedIn = signedIn,
                                     likeStatus = likeStatus,

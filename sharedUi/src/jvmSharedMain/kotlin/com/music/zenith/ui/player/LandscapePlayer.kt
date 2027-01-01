@@ -28,6 +28,11 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -319,31 +324,46 @@ internal fun LandscapePlayerLayout(
             val compact = maxHeight < LANDSCAPE_COMPACT_HEIGHT
             val gutter = if (compact) LANDSCAPE_GUTTER_COMPACT else PLAYER_GUTTER
 
+            // HP: margin dihitung dari tepi layar, minimal 64dp di samping dan 40dp
+            // di atas/bawah. Inset yang sudah dipakai induk dikurangkan.
+            val safe = WindowInsets.safeDrawing.union(stableStatusBarInsets()).asPaddingValues()
+            val direction = LocalLayoutDirection.current
+            val startPad = if (compact) (64.dp - safe.calculateStartPadding(direction)).coerceAtLeast(0.dp) else 0.dp
+            val endPad = if (compact) (64.dp - safe.calculateEndPadding(direction)).coerceAtLeast(0.dp) else 0.dp
+            val topPad = if (compact) {
+                (40.dp - safe.calculateTopPadding()).coerceAtLeast(LANDSCAPE_HANDLE_STRIP)
+            } else {
+                LANDSCAPE_HANDLE_STRIP
+            }
+            val bottomPad = if (compact) (40.dp - safe.calculateBottomPadding()).coerceAtLeast(0.dp) else 20.dp
+            val coverSize = minOf(
+                (maxHeight - topPad - bottomPad).coerceAtLeast(1.dp),
+                (maxWidth - startPad - endPad - 32.dp).coerceAtLeast(1.dp) * 0.46f,
+            )
+            val pinnedCover = compact && !fullBleed
+
             Row(
                 modifier = Modifier
                     .widthIn(max = LANDSCAPE_PLAYER_MAX_WIDTH)
                     .fillMaxSize()
-                    .padding(
-                        top = LANDSCAPE_HANDLE_STRIP,
-                        end = if (compact) LANDSCAPE_END_INSET_COMPACT else 0.dp,
-                        bottom = if (compact) LANDSCAPE_BOTTOM_COMPACT else 20.dp,
-                    ),
+                    .padding(start = startPad, top = topPad, end = endPad, bottom = bottomPad),
             ) {
                 // Left column: the sleeve only. A full-bleed cover is drawn
                 // behind the columns, so this just holds its half.
                 BoxWithConstraints(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        // Matches the bottom padding, so the sleeve is centred.
-                        .padding(top = if (compact) 12.dp else 0.dp)
-                        .padding(horizontal = gutter),
-                    contentAlignment = Alignment.Center,
+                    modifier = if (pinnedCover) {
+                        Modifier.width(coverSize).fillMaxHeight()
+                    } else {
+                        Modifier.weight(1f).fillMaxHeight().padding(horizontal = gutter)
+                    },
+                    contentAlignment = if (pinnedCover) Alignment.TopStart else Alignment.Center,
                 ) {
                     if (!fullBleed) {
                         artwork(Modifier.size(minOf(maxWidth, maxHeight)))
                     }
                 }
+
+                if (pinnedCover) Spacer(Modifier.width(32.dp))
 
                 // Right column: the current pane, with the lyrics / output /
                 // queue row pinned under it.
@@ -419,7 +439,7 @@ internal fun LandscapePlayerLayout(
                             PlayerPane.Main -> Box(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .padding(horizontal = if (compact) LANDSCAPE_PANE_GUTTER_COMPACT else gutter),
+                                    .padding(horizontal = if (compact) 0.dp else gutter),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 mainPane(compact)
@@ -455,7 +475,7 @@ internal fun LandscapePlayerLayout(
                             Spacer(Modifier.height(if (compact) 4.dp else 16.dp))
                             Box(
                                 Modifier
-                                    .padding(horizontal = if (compact) LANDSCAPE_PANE_GUTTER_COMPACT else gutter)
+                                    .padding(horizontal = if (compact) 0.dp else gutter)
                                     .widthIn(max = PLAYER_MAX_WIDTH)
                                     .fillMaxWidth(),
                             ) {
@@ -800,7 +820,7 @@ internal fun LandscapeMainPane(
             .widthIn(max = PLAYER_MAX_WIDTH)
             .fillMaxWidth(),
     ) {
-        if (caption != null) {
+        if (caption != null && !compact) {
             PlaybackOriginCaption(
                 text = caption,
                 onClick = onOpenCaption,
@@ -810,10 +830,10 @@ internal fun LandscapeMainPane(
             Spacer(Modifier.height(if (compact) 4.dp else 8.dp))
         }
         credits()
-        Spacer(Modifier.height(if (compact) 2.dp else 10.dp))
-        lyricStrip?.invoke()
+        Spacer(Modifier.height(if (compact) 16.dp else 10.dp))
+        if (!compact) lyricStrip?.invoke()
         scrubber()
-        Spacer(Modifier.height(if (compact) 0.dp else 8.dp))
+        Spacer(Modifier.height(if (compact) 16.dp else 8.dp))
         if (compact) {
             // Pulls previous and next in towards play.
             Box(Modifier.padding(horizontal = 24.dp)) {
@@ -822,7 +842,7 @@ internal fun LandscapeMainPane(
         } else {
             transport()
         }
-        if (volume != null) {
+        if (volume != null && !compact) {
             Spacer(Modifier.height(if (compact) 0.dp else 12.dp))
             volume()
         }
@@ -849,6 +869,8 @@ internal fun LandscapeCredits(
     /** Null browse id for anyone but the lead credit — see [NowPlayingScreen]. */
     onOpenArtist: (browseId: String?, name: String) -> Unit,
     modifier: Modifier = Modifier,
+    /** HP posisi landscape: judul 18sp dan artis 17sp. */
+    compact: Boolean = false,
 ) {
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         Crossfade(
@@ -862,7 +884,15 @@ internal fun LandscapeCredits(
                 val artistColor = LocalPlayerTint.current.copy(alpha = 0.55f)
                 MarqueeText(
                     text = song.title,
-                    style = MaterialTheme.typography.titleLarge,
+                    style = if (compact) {
+                        MaterialTheme.typography.titleMedium.copy(
+                            fontSize = 18.sp,
+                            lineHeight = 21.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    } else {
+                        MaterialTheme.typography.titleLarge
+                    },
                     color = Color.White,
                     onOverflowChange = { titleOverflowing = it },
                     // After the title, in the artist line's colour; it travels with a crawling title.
@@ -885,7 +915,11 @@ internal fun LandscapeCredits(
                     credits = remember(song.artist, song.artists, song.artistId) {
                         artistCredits(song.artist, song.artists, song.artistId)
                     },
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.W500),
+                    style = if (compact) {
+                        MaterialTheme.typography.bodyMedium.copy(fontSize = 17.sp, lineHeight = 21.sp)
+                    } else {
+                        MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.W500)
+                    },
                     color = Color.White.copy(alpha = 0.45f),
                     // A title that's also scrolling gets to go first — starting
                     // together reads as clutter, so the artist waits a beat.
