@@ -208,6 +208,7 @@ private fun EditProfileDialog(account: Account?, onDismiss: () -> Unit) {
                 value = name,
                 onValueChange = { name = it.take(PROFILE_NAME_MAX) },
                 placeholder = stringResource(R.string.profile_display_name),
+                cornerRadius = 20.dp,
             )
             Spacer(Modifier.height(10.dp))
             Text(

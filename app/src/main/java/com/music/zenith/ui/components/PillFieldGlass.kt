@@ -14,8 +14,8 @@ internal val ButtonGlassRim: @Composable () -> Modifier = {
 }
 
 /** Isian tembus pandang dengan tepi kaca; kembali solid saat Liquid Glass mati. */
-internal val PillFieldGlass: @Composable (Color) -> Modifier = { container ->
-    val shape = RoundedCornerShape(11.dp)
+internal val PillFieldGlass: @Composable (Color, androidx.compose.ui.unit.Dp) -> Modifier = { container, radius ->
+    val shape = RoundedCornerShape(radius)
     if (LocalLiquidGlassEnabled.current && isGlassSupported()) {
         Modifier
             .background(container.copy(alpha = container.alpha * 0.55f), shape)

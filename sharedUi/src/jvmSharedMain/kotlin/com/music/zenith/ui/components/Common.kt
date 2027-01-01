@@ -1645,7 +1645,7 @@ val LocalButtonRim =
 
 /** Permukaan [PillTextField] yang bisa diganti oleh platform, misalnya dengan kaca. */
 val LocalPillFieldSurface =
-    androidx.compose.runtime.staticCompositionLocalOf<(@Composable (Color) -> Modifier)?> { null }
+    androidx.compose.runtime.staticCompositionLocalOf<(@Composable (Color, Dp) -> Modifier)?> { null }
 
 /**
  * The narrow, pill-shaped text field this app uses instead of Material's
@@ -1678,14 +1678,16 @@ fun PillTextField(
     container: Color = MaterialTheme.colorScheme.surfaceVariant,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
+    /** Radius sudut kolom; setengah tinggi (20dp) menjadi kapsul penuh. */
+    cornerRadius: Dp = 11.dp,
 ) {
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(40.dp)
             .then(
-                LocalPillFieldSurface.current?.invoke(container)
-                    ?: Modifier.background(container, RoundedCornerShape(11.dp)),
+                LocalPillFieldSurface.current?.invoke(container, cornerRadius)
+                    ?: Modifier.background(container, RoundedCornerShape(cornerRadius)),
             )
             .padding(horizontal = 12.dp),
         contentAlignment = Alignment.CenterStart,
