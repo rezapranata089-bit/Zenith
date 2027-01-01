@@ -3466,18 +3466,13 @@ fun NowPlayingScreen(
                     showHandle = !hideStatusBar,
                     seamSource = if (appleDock && landscapeFullBleed) mixWashSource else null,
                     seamClipFrame = { if (canvas != null) canvasEdgeFrame else null },
+                    captureModifier = LocalLyricsGlassBackground.current?.invoke(Modifier.fillMaxSize())
+                        ?: Modifier.fillMaxSize(),
                     background = { backgroundModifier ->
                         // The whole screen is the sheets' frost source: there is
                         // no full-bleed banner here to be it instead.
-                        // Background juga direkam untuk kaca popup dan tombol lirik;
-                        // tanpa ini kaca baru membaca rekaman kosong atau basi.
                         Box(backgroundModifier) {
-                            Box(
-                                LocalLyricsGlassBackground.current?.invoke(Modifier.fillMaxSize())
-                                    ?: Modifier.fillMaxSize(),
-                            ) {
-                                fullArtworkBlurContent(Modifier.fillMaxSize().hazeSource(playerHaze))
-                            }
+                            fullArtworkBlurContent(Modifier.fillMaxSize().hazeSource(playerHaze))
                         }
                     },
                     artwork = { artworkModifier ->

@@ -329,19 +329,25 @@ internal fun LandscapePlayerLayout(
     seamSource: State<ImageBitmap?>? = null,
     /** Frame klip canvas terbaru; null berarti sambungan dibuat dari cover. */
     seamClipFrame: () -> ImageBitmap? = { null },
+    /** Merekam semua lapisan latar sebagai sumber kaca popup dan tombol lirik. */
+    captureModifier: Modifier = Modifier.fillMaxSize(),
 ) {
     Box(modifier = modifier.fillMaxSize()) {
-        background(Modifier.fillMaxSize())
+        // Latar, cover penuh, dan sambungannya direkam bersama supaya warna kaca
+        // sama dengan yang terlihat.
+        Box(captureModifier) {
+            background(Modifier.fillMaxSize())
 
-        if (fullBleed) {
-            artwork(
-                Modifier
-                    .align(Alignment.TopStart)
-                    .fillMaxHeight()
-                    .fillMaxWidth(LANDSCAPE_FULL_BLEED_WIDTH_FRACTION),
-            )
-            if (seamSource != null) {
-                LandscapeCoverSeam(seamSource, seamClipFrame, Modifier.fillMaxSize())
+            if (fullBleed) {
+                artwork(
+                    Modifier
+                        .align(Alignment.TopStart)
+                        .fillMaxHeight()
+                        .fillMaxWidth(LANDSCAPE_FULL_BLEED_WIDTH_FRACTION),
+                )
+                if (seamSource != null) {
+                    LandscapeCoverSeam(seamSource, seamClipFrame, Modifier.fillMaxSize())
+                }
             }
         }
 
