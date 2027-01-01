@@ -95,7 +95,13 @@ fun IosSlider(
         // sehingga thumb tampak hitam saat ditekan, jadi dicerahkan. Wajib opaque:
         // shader lensa membuang alpha, sehingga putih transparan menjadi putih solid.
         val scheme = MaterialTheme.colorScheme
-        val inMenu = LocalMenuBackdrop.current != null
+        val menuBackdrop = LocalMenuBackdrop.current
+        val inMenu = menuBackdrop != null
+        val menuSource = if (canUseGlasmioPlate(menuBackdrop)) {
+            remember(menuBackdrop) { menuBackdrop?.asGlassSource() }
+        } else {
+            null
+        }
         val lensFill = Color.White.copy(alpha = 0.16f)
             .compositeOver(scheme.surfaceVariant.copy(alpha = 1f))
         MaterialTheme(
@@ -117,6 +123,7 @@ fun IosSlider(
                 modifier = modifier,
                 enabled = enabled,
                 activeColor = active,
+                menuSource = menuSource,
             )
         }
         return
