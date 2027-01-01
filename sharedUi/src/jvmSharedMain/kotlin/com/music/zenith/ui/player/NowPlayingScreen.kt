@@ -1268,8 +1268,6 @@ fun NowPlayingScreen(
     onQueueDragActiveChange: (Boolean) -> Unit = {},
     onClearQueue: () -> Unit,
     onOpenMenu: () -> Unit,
-    /** Tombol "Add to playlist" di landscape HP; null menyembunyikannya. */
-    onAddToPlaylist: (() -> Unit)? = null,
     onOpenAlbum: (String) -> Unit,
     /**
      * Opens an artist's page. [browseId] is null for anyone but the lead credit:
@@ -2622,7 +2620,6 @@ fun NowPlayingScreen(
             onOpenOutput = openAudioOutput,
             onListenTogether = onListenTogether,
             onOpenListenTogetherMembers = openListenTogetherMembers,
-            onAddToPlaylist = onAddToPlaylist.takeIf { !liveStream && !radioEpisode },
         )
         // Output name caption removed: the controls sit lower without it.
     }

@@ -3217,14 +3217,6 @@ private fun ZenithApp(
                 if (!AppSettings.reduceDynamicBlur.value && !playerLiveCanvas) playerBackdrop.capture()
             },
             onQueueDragActiveChange = { active -> controller?.setQueueDragActive(active) },
-            onAddToPlaylist = {
-                if (song.localUri != null && (song.videoId.startsWith("content://") || song.videoId.startsWith("file://"))) {
-                    offlinePlaylistTarget = song
-                } else {
-                    viewModel.loadPlaylists()
-                    playlistTarget = song
-                }
-            },
             // The enriched copy, not player.song — otherwise the menu
             // hides the album and artist rows even once their browse
             // ids have been resolved.

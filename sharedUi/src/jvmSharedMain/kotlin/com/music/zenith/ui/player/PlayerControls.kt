@@ -84,7 +84,6 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import org.jetbrains.compose.resources.stringResource
@@ -726,10 +725,7 @@ internal fun PlayerActionRow(
     onOpenListenTogetherMembers: () -> Unit,
     /** Off: the lyrics glyph stays but is pale and ignores taps. */
     lyricsEnabled: Boolean = true,
-    /** Hanya digambar di landscape HP. */
-    onAddToPlaylist: (() -> Unit)? = null,
 ) {
-    val addToPlaylist = onAddToPlaylist.takeIf { LocalLandscapeCompact.current }
     val showPartyButton by PlayerSettings.showListenTogetherButton.collectAsStateWithLifecycle()
     val inParty = rememberPartyBadge().inParty
     // Just the output glyph in the middle.
@@ -789,22 +785,11 @@ internal fun PlayerActionRow(
             }
             // Shuffle, repeat and AutoPlay now live under the current song in
             // the queue panel, so the capsule no longer swaps while it is open.
-            if (addToPlaylist != null) {
-                Box(Modifier.align(BiasAlignment(-0.33f, 0f))) {
-                    BottomGlyph(
-                        icon = ZenithIcons.Plus,
-                        contentDescription = stringResource(Res.string.add_to_playlist),
-                        onClick = addToPlaylist,
-                    )
-                }
-            }
-            Box(Modifier.align(if (addToPlaylist != null) BiasAlignment(0.33f, 0f) else Alignment.Center)) {
-                OutputPartyPill(
-                    onOutput = onOpenOutput,
-                    onParty = onListenTogether,
-                    onOpenMembers = onOpenListenTogetherMembers,
-                )
-            }
+            OutputPartyPill(
+                onOutput = onOpenOutput,
+                onParty = onListenTogether,
+                onOpenMembers = onOpenListenTogetherMembers,
+            )
             Box(
                 Modifier
                     .align(Alignment.CenterEnd)

@@ -57,6 +57,10 @@ import androidx.compose.ui.Modifier
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.scrollable
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -340,7 +344,6 @@ internal fun InlineQueue(
         val headerSlot = LocalLandscapeHeaderSlot.current
         val modeHeader: @Composable () -> Unit = {
             Column(Modifier.fillMaxWidth()) {
-                Spacer(Modifier.height(10.dp))
                 QueueModeRow(
                     shuffleEnabled = shuffleEnabled,
                     repeatMode = repeatMode,
@@ -373,6 +376,7 @@ internal fun InlineQueue(
             }
         }
         if (headerSlot == null) {
+            Spacer(Modifier.height(10.dp))
             modeHeader()
         } else {
             LaunchedEffect(listState, headerSlot) {
@@ -396,6 +400,22 @@ internal fun InlineQueue(
                 }
             }
         }
+        // Landscape HP: label lagu ikut ter-scroll, tombol mode dan judul berhenti di atas.
+        var controlsPx by remember { mutableIntStateOf(0) }
+        val slotIndex = if (tracks.history.isEmpty()) 0 else tracks.history.size + 1
+        val labelSpace = (headerSlot?.height ?: 0.dp) + 14.dp
+        val labelSpacePx = with(LocalDensity.current) { labelSpace.toPx() }
+        // Posisi y tombol mode di viewport; NaN = masih di bawah daftar.
+        fun controlsY(): Float {
+            val info = listState.layoutInfo
+            val pinned = info.beforeContentPadding.toFloat()
+            val item = info.visibleItemsInfo.firstOrNull { it.key == "now-slot" }
+            return when {
+                item != null -> maxOf(pinned, item.offset - info.viewportStartOffset + labelSpacePx)
+                listState.firstVisibleItemIndex > slotIndex -> pinned
+                else -> Float.NaN
+            }
+        }
         // Fade kaki antrean: dua kali tinggi dasarnya, dengan kurva halus.
         val queueFade = maxOf(bottomFade * 2f, 48.dp)
         Box(
@@ -411,14 +431,23 @@ internal fun InlineQueue(
                     // Without this the sheet treats the list's leftover scroll as a
                     // drag on itself and slides the whole player away.
                     .nestedScroll(keepScroll)
-                    .then(if (collapsePlayerOnScroll) Modifier.nestedScroll(controlsOnScroll) else Modifier),
+                    .then(if (collapsePlayerOnScroll) Modifier.nestedScroll(controlsOnScroll) else Modifier)
+                    .drawWithContent {
+                        // Baris yang lewat di bawah tombol yang menempel tidak digambar.
+                        val pinned = headerSlot != null &&
+                            controlsY() <= listState.layoutInfo.beforeContentPadding
+                        clipRect(top = if (pinned) 4.dp.toPx() + controlsPx else 0f) {
+                            this@drawWithContent.drawContent()
+                        }
+                    },
                 // Zona fade [fadingEdges] 28dp; padding atas sengaja lebih kecil
                 // supaya "Add Songs to Queue" naik dan hanya sedikit masuk fade.
                 contentPadding = PaddingValues(
                     start = PLAYER_GUTTER,
                     end = PLAYER_GUTTER,
                     top = 4.dp,
-                    bottom = queueFade + bottomInset,
+                    // Ruang ekstra agar antrean pendek tetap bisa menggulung label lagu.
+                    bottom = queueFade + bottomInset + if (headerSlot != null) labelSpace else 0.dp,
                 ),
             ) {
                 if (tracks.history.isNotEmpty()) {
@@ -445,8 +474,9 @@ internal fun InlineQueue(
                 if (headerSlot != null) {
                     item(key = "now-slot") {
                         Column(Modifier.fillMaxWidth()) {
-                            Spacer(Modifier.height(headerSlot.height))
-                            modeHeader()
+                            Spacer(Modifier.height(labelSpace))
+                            // Tempat kosong; tombolnya digambar di atas daftar.
+                            Spacer(Modifier.height(with(LocalDensity.current) { controlsPx.toDp() }))
                         }
                     }
                 }
@@ -478,6 +508,23 @@ internal fun InlineQueue(
                         AutoplayHeading(hasTracks = tracks.autoplay.isNotEmpty(), modifier = queueMotion())
                     }
                     queueSection(tracks.autoplay, QueueSection.AUTOPLAY, drag, controlsLocked, onJumpTo, onRemove, onLongPress)
+                }
+            }
+            if (headerSlot != null) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .offset {
+                            val y = controlsY()
+                            if (y.isNaN()) IntOffset(100_000, 0) else IntOffset(0, y.roundToInt())
+                        }
+                        // Geseran yang dimulai di tombol tetap menggerakkan daftar.
+                        .nestedScroll(keepScroll)
+                        .scrollable(listState, Orientation.Vertical, reverseDirection = true)
+                        .padding(horizontal = PLAYER_GUTTER)
+                        .onSizeChanged { controlsPx = it.height },
+                ) {
+                    modeHeader()
                 }
             }
             // The held row, drawn over the list where the finger is. Positioned

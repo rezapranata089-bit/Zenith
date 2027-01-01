@@ -25,6 +25,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.animateDpAsState
@@ -152,11 +154,10 @@ private val LANDSCAPE_GUTTER_COMPACT = 20.dp
  */
 private val LANDSCAPE_BOTTOM_COMPACT = 36.dp
 private val LANDSCAPE_END_INSET_COMPACT = 56.dp
-private val LANDSCAPE_PANE_GUTTER_COMPACT = 8.dp
+private val LANDSCAPE_PANE_GUTTER_COMPACT = 0.dp
 
-/** How far the transport and the bottom row are shrunk on a phone. */
+/** How far the transport is shrunk on a phone. */
 private const val LANDSCAPE_TRANSPORT_SCALE = 0.85f
-private const val LANDSCAPE_ACTIONS_SCALE = 0.9f
 
 /** Lyrics page on a phone: smaller lines. */
 private const val LANDSCAPE_LYRICS_SCALE = 0.74f
@@ -342,12 +343,18 @@ internal fun LandscapePlayerLayout(
             }
         }
 
+        // HP hanya menghindari notch, seperti Zee: ruang status bar tidak ikut
+        // dipotong, jadi cover dan kolom kanan tidak terdorong ke bawah.
+        val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+        val insets = if (windowHeight < LANDSCAPE_COMPACT_HEIGHT) {
+            WindowInsets.displayCutout
+        } else {
+            WindowInsets.safeDrawing.union(stableStatusBarInsets())
+        }
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                // The status bar counted whether or not it is showing, so the
-                // layout holds still when the player hides it.
-                .windowInsetsPadding(WindowInsets.safeDrawing.union(stableStatusBarInsets())),
+                .windowInsetsPadding(insets),
             contentAlignment = Alignment.TopCenter,
         ) {
             val compact = maxHeight < LANDSCAPE_COMPACT_HEIGHT
@@ -355,7 +362,7 @@ internal fun LandscapePlayerLayout(
 
             // HP: margin dihitung dari tepi layar, minimal 64dp di samping dan 40dp
             // di atas/bawah. Inset yang sudah dipakai induk dikurangkan.
-            val safe = WindowInsets.safeDrawing.union(stableStatusBarInsets()).asPaddingValues()
+            val safe = insets.asPaddingValues()
             val direction = LocalLayoutDirection.current
             val startPad = if (compact) (64.dp - safe.calculateStartPadding(direction)).coerceAtLeast(0.dp) else 0.dp
             val endPad = if (compact) (64.dp - safe.calculateEndPadding(direction)).coerceAtLeast(0.dp) else 0.dp
@@ -483,15 +490,7 @@ internal fun LandscapePlayerLayout(
                             animationSpec = spring(dampingRatio = 1f, stiffness = Spring.StiffnessMediumLow),
                             label = "landscapeHeaderLift",
                         )
-                        val sidePad by animateDpAsState(
-                            targetValue = when (pane) {
-                                PlayerPane.Main -> 0.dp
-                                PlayerPane.Lyrics -> LANDSCAPE_PANE_GUTTER_COMPACT
-                                PlayerPane.Queue -> PLAYER_GUTTER
-                            },
-                            animationSpec = spring(dampingRatio = 1f, stiffness = Spring.StiffnessMediumLow),
-                            label = "landscapeHeaderSide",
-                        )
+
                         // Tinggi nol: header melayang di atas pane tanpa menggeser isinya.
                         Box(
                             Modifier
@@ -535,7 +534,6 @@ internal fun LandscapePlayerLayout(
                                             }
                                         }
                                     }
-                                    .padding(horizontal = sidePad)
                                     .height(headerHeight),
                                 contentAlignment = Alignment.CenterStart,
                             ) {
@@ -584,7 +582,7 @@ internal fun LandscapePlayerLayout(
                             PlayerPane.Queue -> Box(
                                 Modifier
                                     .fillMaxSize()
-                                    .padding(horizontal = PLAYER_GUTTER)
+                                    .padding(horizontal = if (compact) 0.dp else PLAYER_GUTTER)
                                     .padding(top = if (compact) 4.dp else 0.dp),
                             ) {
                                 CompositionLocalProvider(
@@ -604,7 +602,7 @@ internal fun LandscapePlayerLayout(
                             Spacer(Modifier.height(if (compact) 4.dp else 16.dp))
                             Box(
                                 Modifier
-                                    .padding(horizontal = if (compact) 0.dp else gutter)
+                                    .padding(horizontal = if (compact) 2.dp else gutter)
                                     .widthIn(max = PLAYER_MAX_WIDTH)
                                     .fillMaxWidth(),
                             ) {
@@ -612,7 +610,7 @@ internal fun LandscapePlayerLayout(
                                     LocalWideActionRow provides true,
                                     LocalLandscapeCompact provides compact,
                                 ) {
-                                    LandscapeScaled(if (compact) LANDSCAPE_ACTIONS_SCALE else 1f, actions)
+                                    actions()
                                 }
                             }
                         }
@@ -622,16 +620,19 @@ internal fun LandscapePlayerLayout(
 
             // The sheet closes from a downward drag anywhere nothing else
             // claims, as it does in portrait; this is only the promise.
-            if (showHandle) {
+            // Di HP garis tarik selalu tampil, dengan posisi dan ukuran Zee.
+            if (showHandle || compact) {
                 Box(
                     Modifier
                         .align(Alignment.TopCenter)
-                        .offset(y = 8.dp)
-                        .width(38.dp)
-                        .height(5.dp)
+                        .offset(y = if (compact) 18.dp else 8.dp)
+                        .width(if (compact) 58.dp else 38.dp)
+                        .height(if (compact) 4.dp else 5.dp)
                         .shadow(2.dp, RoundedCornerShape(3.dp), clip = false)
                         .clip(RoundedCornerShape(3.dp))
-                        .background(LocalPlayerTint.current.copy(alpha = 0.70f)),
+                        .background(
+                            if (compact) Color.White.copy(alpha = 0.3f) else LocalPlayerTint.current.copy(alpha = 0.70f),
+                        ),
                 )
             }
         }
@@ -1079,15 +1080,18 @@ internal fun LandscapeCredits(
                 active = liked,
                 haptic = if (liked) Haptic.ToggleOff else Haptic.ToggleOn,
                 popOnActive = true,
+                size = if (compact) 28.dp else 34.dp,
             )
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(if (compact) 0.dp else 8.dp))
         }
         CircleGlyph(
             icon = if (showRevertCue) Icons.AutoMirrored.Rounded.Undo else Icons.Rounded.MoreHoriz,
             contentDescription = stringResource(Res.string.more),
             onClick = onOpenMenu,
             modifier = Modifier.menuAnchor(),
+            size = if (compact) 28.dp else 34.dp,
         )
+        if (compact) Spacer(Modifier.width(21.dp))
     }
 }
 
