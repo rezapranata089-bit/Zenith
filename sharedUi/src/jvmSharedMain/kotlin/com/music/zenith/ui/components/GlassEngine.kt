@@ -87,8 +87,6 @@ interface GlassEngine {
         nowPlaying: (@Composable (Boolean, () -> Float) -> Unit)?,
         searchSeparate: Boolean,
         panelTravel: () -> Float,
-        /** True selagi panel player menggantikan pil; kaca pil disembunyikan. */
-        pillHidden: () -> Boolean,
         reduceTransparency: Boolean,
         backdrop: GlassPageBackdrop,
         modifier: Modifier,
@@ -105,8 +103,6 @@ interface GlassEngine {
         modifier: Modifier,
         enabled: Boolean,
         activeColor: androidx.compose.ui.graphics.Color,
-        /** Rekaman latar menu kaca; null di luar menu, lensa memakai warna card. */
-        menuSource: GlassSource?,
     )
 
     @Composable
