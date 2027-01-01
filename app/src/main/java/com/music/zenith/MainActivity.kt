@@ -883,7 +883,8 @@ private fun ZenithApp(
     // dibekukan. Dibaca lewat snapshotFlow, jadi tidak ada recomposition di sini.
     LaunchedEffect(activeDock) {
         try {
-            androidx.compose.runtime.snapshotFlow { (activeDock?.openFraction() ?: 0f) > 0f }
+            // showNowPlaying ikut dicek: tanpa dock (Reduce animation) openFraction selalu kosong.
+            androidx.compose.runtime.snapshotFlow { showNowPlaying || (activeDock?.openFraction() ?: 0f) > 0f }
                 .collect { com.music.zenith.ui.screens.HeroMotion.frozen = it }
         } finally {
             com.music.zenith.ui.screens.HeroMotion.frozen = false

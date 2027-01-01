@@ -1562,6 +1562,7 @@ private fun ReleaseHeader(
                 CanvasArtworkPlayer(
                     canvas = clip,
                     isPlaying = true,
+                    pausedForTransition = HeroMotion.frozen,
                     modifier = Modifier
                         .matchParentSize()
                         .graphicsLayer { alpha = clipAlpha },
@@ -2547,6 +2548,7 @@ private fun PageBackground(
                 CanvasArtworkPlayer(
                     canvas = clip,
                     isPlaying = true,
+                    pausedForTransition = HeroMotion.frozen,
                     onAspectRatioChanged = { clipAspect = it },
                     modifier = Modifier
                         .matchParentSize()
@@ -4800,6 +4802,7 @@ private fun AlbumHero(
             CanvasArtworkPlayer(
                 canvas = clip,
                 isPlaying = true,
+                pausedForTransition = HeroMotion.frozen,
                 modifier = Modifier
                     .matchParentSize()
                     .graphicsLayer {
