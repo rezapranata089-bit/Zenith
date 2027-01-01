@@ -7222,7 +7222,7 @@ Spacer(Modifier.width(12.dp))
                                             val p = measurable.measure(constraints)
                                             return@layout layout(p.width, p.height) { p.place(0, 0) }
                                         }
-                                        val extra = if (lyricStripEnabled) 24.dp else 36.dp
+                                        val extra = if (lyricStripEnabled) 36.dp else 52.dp
                                         val h = constraints.maxHeight + extra.roundToPx()
                                         val placeable = measurable.measure(
                                             constraints.copy(minHeight = h, maxHeight = h),
@@ -7286,8 +7286,8 @@ Spacer(Modifier.width(12.dp))
                                     onRevealPlayer = { queueControlsOpen = true },
                                     onHidePlayer = { queueControlsOpen = false },
                                     bottomFade = if (lyricStripEnabled) 28.dp else 14.dp,
-                                    // Panel diukur lebih tinggi dari slotnya: 24dp dengan strip lirik, 36dp tanpa.
-                                    bottomInset = if (lyricStripEnabled) 24.dp else 36.dp,
+                                    // Panel diukur lebih tinggi dari slotnya: 36dp dengan strip lirik, 52dp tanpa.
+                                    bottomInset = if (lyricStripEnabled) 36.dp else 52.dp,
                                     modifier = Modifier.weight(1f),
                                 )
                             }

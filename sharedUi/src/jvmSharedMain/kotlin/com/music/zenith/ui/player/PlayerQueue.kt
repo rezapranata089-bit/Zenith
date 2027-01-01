@@ -367,7 +367,7 @@ internal fun InlineQueue(
         }
         Spacer(Modifier.height(4.dp))
         // Fade kaki antrean: dua kali tinggi dasarnya, dengan kurva halus.
-        val queueFade = bottomFade * 2f
+        val queueFade = maxOf(bottomFade * 2f, 48.dp)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
