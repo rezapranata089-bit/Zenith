@@ -169,6 +169,12 @@ fun SearchScreen(
      * the one search box the window needs, so the page there is results only.
      */
     showField: Boolean = true,
+    /** Judul "Search" dan kolom input menetap di atas, dengan kolom tepat di bawah judul. */
+    titleAboveField: Boolean = false,
+    onFieldFocusChange: (Boolean) -> Unit = {},
+    /** Lagu untuk baris "Songs Recommendations" di halaman awal Search. */
+    recommendations: List<Song> = emptyList(),
+    onRecommendationClick: (Song) -> Unit = {},
     /**
      * Whether the page is searching the device's Local Music folder instead of
      * YouTube. The phone's top bar flips this; the desktop never does.
@@ -322,10 +328,42 @@ fun SearchScreen(
                 .zIndex(1f)
                 .fillMaxWidth()
                 .onSizeChanged { headerHeightPx = it.height }
+                .then(
+                    if (titleAboveField && results == null) {
+                        Modifier.background(MaterialTheme.colorScheme.background)
+                    } else {
+                        Modifier
+                    },
+                )
                 .padding(top = headerTopPadding),
         ) {
+            AnimatedVisibility(
+                modifier = Modifier.layout { measurable, constraints ->
+                    val placeable = measurable.measure(constraints)
+                    val lift = SEARCH_TITLE_LIFT.roundToPx()
+                    layout(placeable.width, (placeable.height - lift).coerceAtLeast(0)) {
+                        placeable.place(0, -lift)
+                    }
+                },
+                visible = titleAboveField && showTitle && query.isEmpty() && results == null && !fieldFocused,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically(),
+            ) {
+                Text(
+                    text = stringResource(Res.string.search),
+                    style = MaterialTheme.typography.displayLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.padding(
+                        start = PAGE_GUTTER,
+                        end = PAGE_GUTTER,
+                        top = 8.dp,
+                        bottom = 14.dp,
+                    ),
+                )
+            }
             if (showField) {
                 SearchField(
+                    onFocusChange = onFieldFocusChange,
                     query = query,
                     onQueryChange = onQueryChange,
                     onSubmit = onSubmit,
@@ -421,7 +459,7 @@ fun SearchScreen(
                             placeable.place(0, -lift)
                         }
                     },
-                    visible = showTitle && query.isEmpty() && results == null && !fieldFocused,
+                    visible = !titleAboveField && showTitle && query.isEmpty() && results == null && !fieldFocused,
                     enter = fadeIn() + expandVertically(),
                     exit = fadeOut() + shrinkVertically(),
                 ) {
@@ -436,6 +474,60 @@ fun SearchScreen(
                             bottom = 14.dp,
                         ),
                     )
+                }
+            }
+            if (recommendations.isNotEmpty() && query.isEmpty() && results == null && !fieldFocused &&
+                !searchingLibrary && !searchingAddons
+            ) {
+                item(key = "search:recommendations") {
+                    Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp)) {
+                        Text(
+                            text = "Songs Recommendations",
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                            ),
+                            color = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.padding(horizontal = PAGE_GUTTER),
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        androidx.compose.foundation.lazy.LazyRow(
+                            contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            items(recommendations, key = { it.videoId }) { song ->
+                                Column(
+                                    Modifier
+                                        .width(136.dp)
+                                        .longPressMenuClickable(
+                                            onClick = { onRecommendationClick(song) },
+                                            onLongClick = { onSongLongPress(song) },
+                                        ),
+                                ) {
+                                    AsyncImage(
+                                        model = song.thumbnailUrl?.artworkAt(480),
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.size(136.dp).clip(RoundedCornerShape(14.dp)),
+                                    )
+                                    Spacer(Modifier.height(8.dp))
+                                    Text(
+                                        text = song.title,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onBackground,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = song.artist,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
             when {

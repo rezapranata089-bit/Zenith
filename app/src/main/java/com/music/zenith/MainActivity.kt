@@ -4384,16 +4384,40 @@ private fun ZenithApp(
                                 // accessory), so what comes next is the field's own
                                 // suggestions and filters, and a gap reads as a break.
                                 topPadding = topBarHeight() + 4.dp,
-                                showField = false,
+                                showField = !searchTabSeparate,
+                                titleAboveField = !searchTabSeparate,
+                                onFieldFocusChange = { searchFieldFocused = it },
+                                recommendations = remember(homeState) {
+                                    (homeState as? UiState.Success)?.data.orEmpty()
+                                        .filterNot {
+                                            it.title.contains("recent", ignoreCase = true) ||
+                                                it.title.contains("listen again", ignoreCase = true)
+                                        }
+                                        .sortedByDescending {
+                                            it.title.contains("pick", ignoreCase = true) ||
+                                                it.title.contains("pilihan", ignoreCase = true)
+                                        }
+                                        .flatMap { it.items }
+                                        .mapNotNull { item ->
+                                            val id = item.videoId?.takeUnless { item.isVideo }
+                                                ?: return@mapNotNull null
+                                            Song(
+                                                videoId = id,
+                                                title = item.title,
+                                                artist = InnertubeParser.artistFromSubtitle(item.subtitle),
+                                                thumbnailUrl = item.thumbnailUrl,
+                                            )
+                                        }
+                                        .distinctBy { it.videoId }
+                                        .take(12)
+                                },
+                                onRecommendationClick = { song ->
+                                    playRadio(song, QueueSource("Songs Recommendations", PlaybackSourceType.SEARCH))
+                                },
                                 showTitle = true,
                                 // Filter control rises to where the profile was (status bar + gap).
                                 filterBarTopPadding = topBarHeight() - com.music.zenith.ui.components.TopBarContentHeight + 8.dp,
-                                bottomAnchorInset = if (searchTabSeparate) {
-                                    if (searchFieldOpen) searchListInset else null
-                                } else {
-                                    // The plain bottom field: suggestions grow up from it too.
-                                    searchBottomFieldInset
-                                },
+                                bottomAnchorInset = if (searchTabSeparate && searchFieldOpen) searchListInset else null,
                                 listModifier = if (glassSamplesBackdrop) {
                                     Modifier.layerBackdrop(searchBackdrop)
                                 } else {
@@ -5321,56 +5345,7 @@ private fun ZenithApp(
                         searchFieldExpanded = true
                     }
                 }
-                if (searchActive && !searchMorph && !searchTabSeparate) {
-                    SearchBottomField(
-                        query = query,
-                        onQueryChange = viewModel::onQueryChange,
-                        onSubmit = viewModel::submitSearch,
-                        focusRequester = searchFieldFocus,
-                        focusRequested = searchFocusRequested,
-                        onFocusHandled = { searchFocusRequested = false },
-                        onFocusChange = { searchFieldFocused = it },
-                        placeholder = org.jetbrains.compose.resources.stringResource(
-                            if (searchSource == SearchSource.LIBRARY) {
-                                SharedRes.string.search_library_hint
-                            } else if (searchSource == SearchSource.ADDONS) {
-                                SharedRes.string.search_addons_hint
-                            } else {
-                                SharedRes.string.search_hint
-                            },
-                        ),
-                        barsHeight = { floatingBarsHeight.intValue },
-                        onSourceMenuClick = { anchor ->
-                            val sourceIcons = listOf(SfIcons.PlayCircle, ZenithIcons.TabLibrary, SfIcons.Extension)
-                            val sourceNames = listOf(
-                                context.getString(R.string.search_source_youtube),
-                                context.getString(R.string.library),
-                                context.getString(R.string.search_source_addons),
-                            )
-                            searchSourceMenu = SourceMenuRequest(
-                                anchor = anchor,
-                                entries = sourceNames.mapIndexed { index, label ->
-                                    com.music.zenith.ui.player.LyricsMenuEntry(
-                                        label = label,
-                                        icon = sourceIcons[index],
-                                        enabled = true,
-                                        selected = index == searchSource.ordinal,
-                                        onClick = {
-                                            searchSourceMenu = null
-                                            viewModel.setSearchSource(SearchSource.entries[index])
-                                            if (query.isNotBlank()) viewModel.submitSearch()
-                                        },
-                                    )
-                                },
-                                onDismiss = { searchSourceMenu = null },
-                            )
-                        },
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .widthIn(max = FLOATING_BAR_MAX_WIDTH)
-                            .fillMaxWidth(),
-                    )
-                }
+                // Separate Search mati: kolom input digambar SearchScreen di bawah judul.
 
                 // Read here, in composition: WindowInsets.ime is a @Composable getter.
                 val imeInsets = WindowInsets.ime
