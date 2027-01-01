@@ -40,6 +40,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
@@ -213,6 +215,7 @@ fun SongActionsMenu(
     // The rarer rows live on a second page, stacked over the first by "More".
     var moreOpen by remember(song.videoId) { mutableStateOf(false) }
     var lastPickerWasSpeed by remember { mutableStateOf(false) }
+    val twoColumns = LocalSongMenuTwoColumns.current
     // A menu has no pages to swap, so Song Info opens as a dialog.
     if (showingSongInfo) SongInfoDialog(song) { showingSongInfo = false }
     // Neutral rather than the sleeve's colours: the panel floats over the page
@@ -225,7 +228,8 @@ fun SongActionsMenu(
     // rate, save, queue into a playlist, fetch again, or share a link for.
     val isOffline = song.localUri != null
 
-    val rows: @Composable ColumnScope.(Boolean) -> Unit = { showingMore ->
+    // drawStart/drawEnd memilih isi kolom kiri dan kanan pada layout dua kolom.
+    val rows: @Composable ColumnScope.(Boolean, Boolean, Boolean) -> Unit = { showingMore, drawStart, drawEnd ->
         // Groups are drawn as they turn out to have something in them, and the
         // separator goes *before* a group, never after — so a menu whose last
         // group is empty doesn't end on a stray line.
@@ -250,7 +254,7 @@ fun SongActionsMenu(
 
         // Leads with the actions it is opened for most, as tiles: the rating
         // — kept up after a tap, so the new state shows in place — and Share.
-        if (!showingMore && (canRate || shareAction != null)) {
+        if (!showingMore && drawStart && (canRate || shareAction != null)) {
             if (startsGroup()) IosMenuSeparator()
             IosMenuQuickActions {
                 if (canRate) {
@@ -328,7 +332,7 @@ fun SongActionsMenu(
         // player's own pair: a heart that files the track under this device's
         // Liked playlist, and the device's playlists. [likeStatus] is that
         // playlist's answer there, not YouTube's, and neither needs an account.
-        if (!showingMore && (canRate || canAddToPlaylist)) {
+        if (!showingMore && drawStart && (canRate || canAddToPlaylist)) {
             if (startsGroup()) IosMenuSeparator()
             ActionRow(
                 icon = SfIcons.AddToPlaylist,
@@ -350,7 +354,7 @@ fun SongActionsMenu(
         // ride in this group rather than one of their own because for a
         // device file they can all be absent, and a group may not be empty.
         // A queue row's own actions, ahead of the rest.
-        if (!showingMore && (onPlayNow != null || onRemoveFromQueue != null)) {
+        if (!showingMore && drawStart && (onPlayNow != null || onRemoveFromQueue != null)) {
             if (startsGroup()) IosMenuSeparator()
             onPlayNow?.let {
                 ActionRow(
@@ -376,7 +380,7 @@ fun SongActionsMenu(
             }
         }
 
-        if (!showingMore) {
+        if (!showingMore && drawStart) {
         if (startsGroup()) IosMenuSeparator()
         ActionRow(
             icon = SfIcons.Radio,
@@ -400,10 +404,12 @@ fun SongActionsMenu(
                 onClick = onAddToQueue,
             )
         }
+        }
+        if (!showingMore && drawEnd) {
         DownloadRow(song, palette, isOffline, onDownload)
         }
 
-        if (!showingMore) {
+        if (!showingMore && drawEnd) {
         if (startsGroup()) IosMenuSeparator()
         if (showSleepTimer) {
             // Di player, album dan artis dibuka lewat popup dari nama di bawah judul lagu;
@@ -584,8 +590,29 @@ fun SongActionsMenu(
                     IosStackedSubmenu(
                         open = moreOpen,
                         onBack = { moreOpen = false },
-                        parent = { rows(false) },
-                        child = { rows(true) },
+                        parent = {
+                            if (twoColumns) {
+                                val divider = palette.divider
+                                Row(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .drawBehind {
+                                            drawLine(
+                                                color = divider,
+                                                start = Offset(size.width / 2f, 0f),
+                                                end = Offset(size.width / 2f, size.height),
+                                                strokeWidth = 1f,
+                                            )
+                                        },
+                                ) {
+                                    Column(Modifier.weight(1f)) { rows(false, true, false) }
+                                    Column(Modifier.weight(1f)) { rows(false, false, true) }
+                                }
+                            } else {
+                                Column(Modifier.fillMaxWidth()) { rows(false, true, true) }
+                            }
+                        },
+                        child = { rows(true, true, true) },
                     )
                 },
                 child = {
@@ -607,6 +634,9 @@ fun SongActionsMenu(
 internal enum class ActionRowStyle { Sheet, Menu }
 
 internal val LocalActionRowStyle = staticCompositionLocalOf { ActionRowStyle.Sheet }
+
+/** True bila panel menu lagu cukup lebar untuk dua kolom (HP landscape). */
+internal val LocalSongMenuTwoColumns = staticCompositionLocalOf { false }
 
 /**
  * The popup's colours: the iOS menu panel's own, so the menu reads the same in
@@ -704,7 +734,9 @@ private fun DownloadRow(song: Song, palette: ArtworkPalette, isOffline: Boolean,
         null -> if (file != null) {
             ActionRow(
                 icon = SfIcons.Downloaded,
-                label = stringResource(R.string.saved_to_downloads),
+                label = stringResource(
+                    if (LocalSongMenuTwoColumns.current) R.string.downloaded else R.string.saved_to_downloads,
+                ),
                 value = stringResource(R.string.delete),
                 tint = palette.accent,
                 accent = palette.accent,

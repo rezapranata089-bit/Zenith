@@ -245,6 +245,9 @@ import com.music.zenith.ui.components.menuTriggerPop
 import com.music.zenith.ui.components.macOSPopupMorph
 import com.music.zenith.ui.components.IosMenuPlacement
 import com.music.zenith.ui.components.IosMenuPopover
+import com.music.zenith.ui.components.IosMenuWidth
+import com.music.zenith.ui.components.LocalSongMenuTwoColumns
+import com.music.zenith.ui.player.landscapePlayerAvailable
 import com.music.zenith.ui.components.IosMenuRow
 import com.music.zenith.ui.components.iosMenuPanel
 import com.music.zenith.ui.components.SourceMenuRequest
@@ -6126,14 +6129,24 @@ private fun ZenithApp(
                     playerSheetMotion.laidOut = true
                 },
                 overlay = {
+                    // HP landscape: menu lagu dua kolom, aturan sama dengan Audio output.
+                    val menuContainer = LocalWindowInfo.current.containerSize
+                    val songMenuTwoColumns = with(LocalDensity.current) {
+                        val menuWindowHeight = menuContainer.height.toDp()
+                        landscapePlayerAvailable(menuContainer.width.toDp(), menuWindowHeight) &&
+                            menuWindowHeight < 440.dp
+                    }
                     IosMenuPopover(
                         item = songActions?.takeIf { songMenuOrigin == null && (menuFromPlayer || menuFromQueue) },
                         anchor = songMenuAnchor,
                         onDismiss = { songActions = null },
                         backdrop = if (playerLiveCanvas) livePlayerBackdrop else playerBackdrop,
                         neutralTint = true,
+                        menuWidth = if (songMenuTwoColumns) 560.dp else IosMenuWidth,
                     ) { song ->
-                        songMenuBody(song)
+                        CompositionLocalProvider(LocalSongMenuTwoColumns provides songMenuTwoColumns) {
+                            songMenuBody(song)
+                        }
                     }
                     // Popup "Open artist" dari nama artis di bawah judul lagu.
                     IosMenuPopover(
