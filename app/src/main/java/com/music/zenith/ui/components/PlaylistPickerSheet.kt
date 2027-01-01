@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.graphics.toArgb
 import com.music.zenith.data.settings.GlassBarMetrics
 import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -370,6 +371,7 @@ fun PlaylistPickerSheet(
         properties = ModalBottomSheetProperties(shouldDismissOnBackPress = false),
     ) {
         BackHandler(onBack = onBack)
+        KeyboardCornerFill(sheetTint.copy(alpha = 0.96f))
 
         val glassModifier = if (classicGlass) {
             val custom = popupGlassCustom()
@@ -434,6 +436,44 @@ private val LocalPickerNativeSheet = staticCompositionLocalOf { false }
 
 /** Backdrop untuk sheet kaca lama (Classic); null bila sheet itu tidak dipakai. */
 private val LocalPickerClassicGlass = staticCompositionLocalOf<Backdrop?> { null }
+
+/**
+ * Sheet M3 berhenti di atas keyboard, jadi sudut keyboard yang melengkung
+ * memperlihatkan halaman. Background window dialog diisi setinggi keyboard.
+ */
+@Composable
+private fun KeyboardCornerFill(color: Color) {
+    val view = androidx.compose.ui.platform.LocalView.current
+    val imeHeight = WindowInsets.ime.getBottom(LocalDensity.current)
+    androidx.compose.runtime.SideEffect {
+        val window = generateSequence<Any>(view) { (it as? android.view.View)?.parent }
+            .filterIsInstance<androidx.compose.ui.window.DialogWindowProvider>()
+            .firstOrNull()
+            ?.window ?: return@SideEffect
+        val paint = android.graphics.Paint().apply { this.color = color.toArgb() }
+        window.setBackgroundDrawable(
+            object : android.graphics.drawable.Drawable() {
+                override fun draw(canvas: android.graphics.Canvas) {
+                    if (imeHeight <= 0) return
+                    canvas.drawRect(
+                        bounds.left.toFloat(),
+                        (bounds.bottom - imeHeight).toFloat(),
+                        bounds.right.toFloat(),
+                        bounds.bottom.toFloat(),
+                        paint,
+                    )
+                }
+
+                override fun setAlpha(alpha: Int) = Unit
+
+                override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) = Unit
+
+                @Deprecated("Deprecated in Java")
+                override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
+            },
+        )
+    }
+}
 
 /**
  * Panel sheet Classic: tepi bawahnya selalu menempel di dasar layar, yang berubah
