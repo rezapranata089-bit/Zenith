@@ -62,6 +62,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import com.music.zenith.ui.graphics.FADE_CURVE_STOPS
+import com.music.zenith.ui.graphics.smootherStep
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -147,6 +149,8 @@ internal fun Modifier.fadingEdges(
     topFade: androidx.compose.ui.unit.Dp = 28.dp,
     /** Porsi teratas [topFade] yang benar-benar kosong. */
     topClear: Float = 0f,
+    /** Fade bawah mengikuti [smootherStep], tanpa garis batas di awal dan akhirnya. */
+    smoothBottom: Boolean = false,
 ): Modifier = this
     .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
     .drawWithContent {
@@ -162,14 +166,21 @@ internal fun Modifier.fadingEdges(
             ),
             blendMode = BlendMode.DstIn,
         )
-        drawRect(
-            brush = Brush.verticalGradient(
+        val bottomStart = size.height - bottomFade.toPx()
+        val bottomBrush = if (smoothBottom) {
+            val stops = Array(FADE_CURVE_STOPS + 1) { i ->
+                val t = i / FADE_CURVE_STOPS.toFloat()
+                t to Color.Black.copy(alpha = 1f - smootherStep(t))
+            }
+            Brush.verticalGradient(*stops, startY = bottomStart, endY = size.height)
+        } else {
+            Brush.verticalGradient(
                 colors = listOf(Color.Black, Color.Transparent),
-                startY = size.height - bottomFade.toPx(),
+                startY = bottomStart,
                 endY = size.height,
-            ),
-            blendMode = BlendMode.DstIn,
-        )
+            )
+        }
+        drawRect(brush = bottomBrush, blendMode = BlendMode.DstIn)
     }
 
 /** One track in [InlineQueue], and where it sits in the player's timeline. */
@@ -355,11 +366,13 @@ internal fun InlineQueue(
             }
         }
         Spacer(Modifier.height(4.dp))
+        // Fade kaki antrean dibuat lebih tinggi supaya baris memudar perlahan.
+        val queueFade = maxOf(bottomFade * 2.5f, 56.dp)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .bleedHorizontally(PLAYER_GUTTER)
-                .fadingEdges(bottomFade),
+                .fadingEdges(bottomFade = queueFade, smoothBottom = true),
         ) {
             LazyColumn(
                 state = listState,
@@ -375,7 +388,7 @@ internal fun InlineQueue(
                     start = PLAYER_GUTTER,
                     end = PLAYER_GUTTER,
                     top = 4.dp,
-                    bottom = bottomFade + bottomInset,
+                    bottom = queueFade + bottomInset,
                 ),
             ) {
                 if (tracks.history.isNotEmpty()) {
