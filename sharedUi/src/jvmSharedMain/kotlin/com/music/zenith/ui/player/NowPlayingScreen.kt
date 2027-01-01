@@ -7214,15 +7214,16 @@ Spacer(Modifier.width(12.dp))
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .padding(top = HEADER_HEIGHT)
-                                    // Strip lirik mati: slotnya di deck tinggal ruang kosong,
-                                    // jadi panel queue ikut turun menutupinya (digambar di
-                                    // bawah deck) alih-alih berhenti jauh di atas scrubber.
+                                    // Panel queue diturunkan melewati slotnya (digambar di
+                                    // bawah deck) alih-alih berhenti jauh di atas strip lirik
+                                    // atau, kalau strip mati, di atas scrubber.
                                     .layout { measurable, constraints ->
-                                        if (lyricStripEnabled || !constraints.hasBoundedHeight) {
+                                        if (!constraints.hasBoundedHeight) {
                                             val p = measurable.measure(constraints)
                                             return@layout layout(p.width, p.height) { p.place(0, 0) }
                                         }
-                                        val h = constraints.maxHeight + 36.dp.roundToPx()
+                                        val extra = if (lyricStripEnabled) 24.dp else 36.dp
+                                        val h = constraints.maxHeight + extra.roundToPx()
                                         val placeable = measurable.measure(
                                             constraints.copy(minHeight = h, maxHeight = h),
                                         )
@@ -7285,8 +7286,8 @@ Spacer(Modifier.width(12.dp))
                                     onRevealPlayer = { queueControlsOpen = true },
                                     onHidePlayer = { queueControlsOpen = false },
                                     bottomFade = if (lyricStripEnabled) 28.dp else 14.dp,
-                                    // Tanpa strip lirik panel diukur 36dp lebih tinggi dari slotnya.
-                                    bottomInset = if (lyricStripEnabled) 0.dp else 36.dp,
+                                    // Panel diukur lebih tinggi dari slotnya: 24dp dengan strip lirik, 36dp tanpa.
+                                    bottomInset = if (lyricStripEnabled) 24.dp else 36.dp,
                                     modifier = Modifier.weight(1f),
                                 )
                             }
