@@ -169,6 +169,7 @@ internal fun GlasmioNavBar(
         nowPlaying = nowPlaying,
         searchSeparate = searchSeparate,
         panelTravel = { dock?.panelBottomTravel() ?: 0f },
+        pillHidden = { dock?.panelShown == true },
         reduceTransparency = reduceTransparency,
         backdrop = backdrop,
         modifier = modifier.windowInsetsPadding(floatingBarInsets),

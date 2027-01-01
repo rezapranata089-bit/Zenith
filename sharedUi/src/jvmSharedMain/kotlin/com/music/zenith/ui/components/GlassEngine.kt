@@ -87,6 +87,8 @@ interface GlassEngine {
         nowPlaying: (@Composable (Boolean, () -> Float) -> Unit)?,
         searchSeparate: Boolean,
         panelTravel: () -> Float,
+        /** True selagi panel player menggantikan pil; kaca pil disembunyikan. */
+        pillHidden: () -> Boolean,
         reduceTransparency: Boolean,
         backdrop: GlassPageBackdrop,
         modifier: Modifier,
