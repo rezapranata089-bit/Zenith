@@ -84,8 +84,8 @@ private const val MINI_ROW_UNTIL = 0.2f
  * text half-visible on it.
  */
 private const val MINI_ROW_UNTIL_LIGHT = 0.1f
-private const val PANEL_FILL_UNTIL_LIGHT = 0.05f
-private const val PANEL_FILL_UNTIL_DARK = 0.06f
+private const val PANEL_FILL_UNTIL_LIGHT = 0.02f
+private const val PANEL_FILL_UNTIL_DARK = 0.02f
 
 /** Sisa jarak buka tempat rim terus memudar setelah fill polos menggantikan glass, supaya tidak terpotong. */
 private const val PANEL_RIM_FADE_SPAN = 0.4f
@@ -104,16 +104,23 @@ private fun panelBlurRamp(open: Float): Float {
 }
 
 /** Sampai jarak buka ini sudut beralih dari kapsul mini player ke sudut panel. */
-private const val PANEL_CAPSULE_UNTIL = 0.3f
+private const val PANEL_CAPSULE_UNTIL = 0.04f
 
 /** The pill's own radius, shrinking with the panel's progress — read at draw. */
 private class PanelCorner(private val dock: PlayerDock) : CornerSize {
     override fun toPx(shapeSize: Size, density: Density): Float {
         // Di awal tarikan panel berbentuk kapsul penuh, sama seperti mini player.
         val capsule = shapeSize.minDimension / 2f
-        val panel = dock.panelCornerPx(22f * density.density)
-        val t = (dock.openFraction() / PANEL_CAPSULE_UNTIL).coerceIn(0f, 1f)
-        return capsule + (panel - capsule) * t
+        val sheet = 22f * density.density
+        val panel = dock.panelCornerPx(sheet)
+        val open = dock.openFraction()
+        // Selagi panel masih rendah sudutnya dibatasi ke sudut sheet, lalu di
+        // ujung tarikan kembali mengikuti sudut panel bawaan.
+        val soft = minOf(panel, sheet)
+        val back = ((open - 0.7f) / 0.3f).coerceIn(0f, 1f)
+        val target = soft + (panel - soft) * back
+        val t = (open / PANEL_CAPSULE_UNTIL).coerceIn(0f, 1f)
+        return capsule + (target - capsule) * t
     }
 }
 
