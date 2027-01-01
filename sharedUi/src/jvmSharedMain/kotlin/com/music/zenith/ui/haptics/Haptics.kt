@@ -19,6 +19,9 @@ enum class Haptic {
      */
     Tick,
 
+    /** Sorotan menu pindah baris selagi jari digeser: satu beat yang tegas. */
+    Slide,
+
     /** A plain button press with no state behind it: More, Download, Menu. */
     Tap,
 

@@ -223,7 +223,7 @@ internal fun rememberIosMenuTouch(reduceMotion: Boolean): IosMenuTouch {
     val touch = remember(scope) { IosMenuTouch(scope) }
     touch.reduceMotion = reduceMotion
     val haptics = rememberHaptics()
-    touch.onSlide = { haptics.play(Haptic.Tick) }
+    touch.onSlide = { haptics.play(Haptic.Slide) }
     return touch
 }
 
