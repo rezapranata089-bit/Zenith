@@ -238,7 +238,8 @@ fun PlayerPanel(
                 )
                 // Rim kaca tetap ada setelah glass diganti fill polos, lalu memudar
                 // pelan; tanpa ini rim hilang/muncul mendadak saat expand dan minimize.
-                if (glassOn) {
+                // Glass baru tidak memakai rim.
+                if (glassOn && !newGlass) {
                     Box(
                         Modifier
                             .matchParentSize()
