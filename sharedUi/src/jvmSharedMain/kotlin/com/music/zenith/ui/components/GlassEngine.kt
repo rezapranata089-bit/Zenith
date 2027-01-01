@@ -103,6 +103,8 @@ interface GlassEngine {
         modifier: Modifier,
         enabled: Boolean,
         activeColor: androidx.compose.ui.graphics.Color,
+        /** Rekaman latar menu kaca; null di luar menu, lensa memakai warna card. */
+        menuSource: GlassSource?,
     )
 
     @Composable

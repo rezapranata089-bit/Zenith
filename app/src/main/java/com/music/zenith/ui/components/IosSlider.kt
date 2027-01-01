@@ -90,12 +90,21 @@ fun IosSlider(
     // Kaca Glasmio seperti Meilo.
     val engine = GlassEngines.current
     if (engine != null && glassOk && span > 0f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        // Lensa thumb memakai surfaceVariant sebagai latar. Di menu kaca warna itu gelap
-        // sehingga thumb tampak hitam saat ditekan.
+        // Di menu, lensa thumb mengikuti warna popup. Warnanya wajib opaque karena
+        // shader lensa membuang alpha.
         val scheme = MaterialTheme.colorScheme
-        val inMenu = LocalMenuBackdrop.current != null
+        val menuBackdrop = LocalMenuBackdrop.current
+        val inMenu = menuBackdrop != null
+        // Warna isi yang terang berarti popup-nya gelap, apa pun tema aplikasinya.
+        val popupDark = (activeColor ?: scheme.onSurface).luminance() > 0.5f
+        val popup = navGlassTint(popupDark).copy(alpha = 1f)
+        val menuSource = if (canUseGlasmioPlate(menuBackdrop)) {
+            remember(menuBackdrop) { menuBackdrop?.asGlassSource() }
+        } else {
+            null
+        }
         MaterialTheme(
-            colorScheme = if (inMenu) scheme.copy(surfaceVariant = Color.White.copy(alpha = 0.16f)) else scheme,
+            colorScheme = if (inMenu) scheme.copy(surfaceVariant = popup) else scheme,
         ) {
             engine.Slider(
                 value = value.coerceIn(rangeStart, rangeEnd),
@@ -113,6 +122,7 @@ fun IosSlider(
                 modifier = modifier,
                 enabled = enabled,
                 activeColor = active,
+                menuSource = menuSource,
             )
         }
         return
