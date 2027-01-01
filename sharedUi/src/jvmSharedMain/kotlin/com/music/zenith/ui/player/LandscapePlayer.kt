@@ -163,8 +163,12 @@ private const val LANDSCAPE_LYRICS_SCALE = 0.74f
 
 /** How long the bottom row stays up over the lyrics after the last touch. */
 private const val LANDSCAPE_ACTIONS_HIDE_MS = 4_000L
+private const val LANDSCAPE_ACTIONS_HIDE_PHONE_MS = 5_000L
 
-private val LocalLandscapeCompact = staticCompositionLocalOf { false }
+/** HP: tap setinggi ini dari dasar kolom memunculkan lagi baris tombol. */
+private val LANDSCAPE_ACTIONS_TAP_ZONE = 96.dp
+
+internal val LocalLandscapeCompact = staticCompositionLocalOf { false }
 
 /** Tempat header tunggal di antrean; [InlineQueue] melaporkan posisinya ke sini. */
 internal class LandscapeHeaderSlot(val height: androidx.compose.ui.unit.Dp) {
@@ -307,6 +311,8 @@ internal fun LandscapePlayerLayout(
     queuePane: @Composable () -> Unit,
     /** Judul, artis, like dan menu untuk semua halaman; hanya dipakai di HP. */
     header: @Composable () -> Unit,
+    /** HP: tombol bawah hanya sembunyi otomatis selagi lagu diputar. */
+    isPlaying: Boolean,
     modifier: Modifier = Modifier,
     /**
      * The cover runs edge to edge down the left half, up behind the status
@@ -369,15 +375,17 @@ internal fun LandscapePlayerLayout(
                 modifier = Modifier
                     .widthIn(max = LANDSCAPE_PLAYER_MAX_WIDTH)
                     .fillMaxSize()
-                    .padding(start = startPad, top = topPad, end = endPad, bottom = bottomPad),
+                    // Padding bawah dipasang per kolom: kolom lirik bisa melebar sampai dasar.
+                    .padding(start = startPad, top = topPad, end = endPad),
             ) {
                 // Left column: the sleeve only. A full-bleed cover is drawn
                 // behind the columns, so this just holds its half.
                 BoxWithConstraints(
                     modifier = if (pinnedCover) {
-                        Modifier.width(coverSize).fillMaxHeight()
+                        Modifier.width(coverSize).fillMaxHeight().padding(bottom = bottomPad)
                     } else {
-                        Modifier.weight(1f).fillMaxHeight().padding(horizontal = gutter)
+                        Modifier.weight(1f).fillMaxHeight()
+                            .padding(start = gutter, end = gutter, bottom = bottomPad)
                     },
                     contentAlignment = if (pinnedCover) Alignment.TopStart else Alignment.Center,
                 ) {
@@ -392,20 +400,27 @@ internal fun LandscapePlayerLayout(
                 // queue row pinned under it.
                 var touches by remember { mutableIntStateOf(0) }
                 var actionsShown by remember { mutableStateOf(true) }
-                LaunchedEffect(pane, touches) {
-                    actionsShown = true
-                    if (pane == PlayerPane.Lyrics) {
-                        delay(LANDSCAPE_ACTIONS_HIDE_MS)
+                LaunchedEffect(pane) { actionsShown = true }
+                // Di HP hitungan sembunyi berhenti selagi lagu dijeda.
+                LaunchedEffect(pane, touches, isPlaying, actionsShown, compact) {
+                    if (pane == PlayerPane.Lyrics && actionsShown && (isPlaying || !compact)) {
+                        delay(if (compact) LANDSCAPE_ACTIONS_HIDE_PHONE_MS else LANDSCAPE_ACTIONS_HIDE_MS)
                         actionsShown = false
                     }
                 }
+                val columnBottomPad by animateDpAsState(
+                    targetValue = if (compact && pane == PlayerPane.Lyrics && !actionsShown) 0.dp else bottomPad,
+                    animationSpec = tween(300),
+                    label = "landscapeColumnBottom",
+                )
                 Column(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        // Only watches: every touch still reaches its target.
-                        // Scroll menyembunyikan baris ikon; tap memunculkannya lagi.
-                        .pointerInput(pane) {
+                        .padding(bottom = columnBottomPad)
+                        // Only watches: every touch still reaches its target,
+                        // kecuali tap yang memunculkan lagi tombol di HP.
+                        .pointerInput(pane, compact) {
                             awaitPointerEventScope {
                                 var startX = 0f
                                 var startY = 0f
@@ -413,6 +428,9 @@ internal fun LandscapePlayerLayout(
                                 while (true) {
                                     val event = awaitPointerEvent(PointerEventPass.Initial)
                                     val change = event.changes.firstOrNull() ?: continue
+                                    // HP: hanya lirik yang menyembunyikan tombol.
+                                    val hides = pane == PlayerPane.Lyrics ||
+                                        (!compact && pane == PlayerPane.Queue)
                                     when (event.type) {
                                         PointerEventType.Press -> {
                                             startX = change.position.x
@@ -422,7 +440,7 @@ internal fun LandscapePlayerLayout(
                                         PointerEventType.Move -> {
                                             val dx = change.position.x - startX
                                             val dy = change.position.y - startY
-                                            if (pane != PlayerPane.Main &&
+                                            if (hides &&
                                                 kotlin.math.abs(dy) > viewConfiguration.touchSlop &&
                                                 kotlin.math.abs(dy) > kotlin.math.abs(dx)
                                             ) {
@@ -434,8 +452,23 @@ internal fun LandscapePlayerLayout(
                                                 startY = change.position.y
                                             }
                                         }
-                                        // Di lirik, ini juga memulai ulang hitungan sembunyi otomatis.
-                                        PointerEventType.Release -> if (!scrolled || actionsShown) touches++
+                                        PointerEventType.Release -> {
+                                            if (!compact) {
+                                                if (!scrolled || actionsShown) {
+                                                    actionsShown = true
+                                                    touches++
+                                                }
+                                            } else if (actionsShown) {
+                                                // Memulai ulang hitungan sembunyi otomatis.
+                                                touches++
+                                            } else if (!scrolled &&
+                                                change.position.y > size.height - LANDSCAPE_ACTIONS_TAP_ZONE.toPx()
+                                            ) {
+                                                actionsShown = true
+                                                // Tap ini tidak ikut memilih baris lirik.
+                                                change.consume()
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -575,7 +608,10 @@ internal fun LandscapePlayerLayout(
                                     .widthIn(max = PLAYER_MAX_WIDTH)
                                     .fillMaxWidth(),
                             ) {
-                                CompositionLocalProvider(LocalWideActionRow provides true) {
+                                CompositionLocalProvider(
+                                    LocalWideActionRow provides true,
+                                    LocalLandscapeCompact provides compact,
+                                ) {
                                     LandscapeScaled(if (compact) LANDSCAPE_ACTIONS_SCALE else 1f, actions)
                                 }
                             }
