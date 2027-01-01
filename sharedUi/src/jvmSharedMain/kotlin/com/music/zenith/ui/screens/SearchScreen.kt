@@ -235,6 +235,8 @@ fun SearchScreen(
      * bottom corners. Null (desktop): the control stays under [topPadding].
      */
     filterBarTopPadding: Dp? = null,
+    /** Liquid glass chrome for the in-page search field; must set its own height. Null keeps the flat fill. */
+    fieldChrome: Modifier? = null,
 ) {
     val focusRequester = remember { FocusRequester() }
     var listWidthPx by remember { mutableIntStateOf(0) }
@@ -314,6 +316,10 @@ fun SearchScreen(
     var sourceMenuOpen by remember { mutableStateOf(false) }
     var sourceMenuAnchor by remember { mutableStateOf<Rect?>(null) }
     var rootOrigin by remember { mutableStateOf(Offset.Zero) }
+    // Judul + input menetap: daftar yang lewat di belakangnya diburamkan.
+    val headerPinned = titleAboveField && results == null
+    val pinnedBlurRampPx = with(LocalDensity.current) { 32.dp.toPx() }
+    val pinnedFadePx = with(LocalDensity.current) { 72.dp.toPx() }
     Box(modifier = modifier.fillMaxSize().onGloballyPositioned { rootOrigin = it.positionInWindow() }) {
         // The frosted band behind the filter control is drawn by the list itself
         // (see frostedHeaderBand), so it shares the list's coordinates and cannot miss it.
@@ -328,13 +334,6 @@ fun SearchScreen(
                 .zIndex(1f)
                 .fillMaxWidth()
                 .onSizeChanged { headerHeightPx = it.height }
-                .then(
-                    if (titleAboveField && results == null) {
-                        Modifier.background(MaterialTheme.colorScheme.background)
-                    } else {
-                        Modifier
-                    },
-                )
                 .padding(top = headerTopPadding),
         ) {
             AnimatedVisibility(
@@ -376,6 +375,7 @@ fun SearchScreen(
                         stringResource(Res.string.search_hint)
                     },
                     modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 4.dp),
+                    chrome = fieldChrome,
                     onSourceMenuClick = { rect ->
                         sourceMenuAnchor = rect
                         sourceMenuOpen = true
@@ -420,7 +420,10 @@ fun SearchScreen(
                 )
             }
             val anchorInRoot = sourceMenuAnchor?.translate(-rootOrigin.x, -rootOrigin.y)
-            sourceMenu(sourceMenuOpen, anchorInRoot, { sourceMenuOpen = false }, sourceEntries)
+            // Di atas header dan daftar, supaya popup tidak tertutup.
+            Box(Modifier.zIndex(2f).matchParentSize()) {
+                sourceMenu(sourceMenuOpen, anchorInRoot, { sourceMenuOpen = false }, sourceEntries)
+            }
         }
 
         LazyColumn(
@@ -432,10 +435,19 @@ fun SearchScreen(
                     blurLayer = blurLayer,
                     blurEnabled = headerBlur,
                     bandHeightPx = { headerHeightPx.toFloat() },
-                    amount = { headerShapeAlpha },
-                    fadePx = headerFadePx,
+                    amount = {
+                        when {
+                            !headerPinned -> headerShapeAlpha
+                            !listState.canScrollBackward -> 0f
+                            listState.firstVisibleItemIndex > 1 -> 1f
+                            else -> (listState.firstVisibleItemScrollOffset / pinnedBlurRampPx).coerceIn(0f, 1f)
+                        }
+                    },
+                    fadePx = if (headerPinned) pinnedFadePx else headerFadePx,
                     blurRadiusPx = headerBlurPx,
                     fill = frostFill,
+                    underAlpha = if (headerPinned) 0.92f else 0.7f,
+                    overAlpha = if (headerPinned) 0.35f else 0.3f,
                 )
                 .then(listModifier)
                 .onSizeChanged { listWidthPx = it.width },
@@ -744,6 +756,8 @@ private fun Modifier.frostedHeaderBand(
     fadePx: Float,
     blurRadiusPx: Float,
     fill: Color,
+    underAlpha: Float = 0.7f,
+    overAlpha: Float = 0.3f,
 ): Modifier = drawWithContent {
     val a = amount()
     val solidH = bandHeightPx().coerceAtMost(size.height)
@@ -797,9 +811,9 @@ private fun Modifier.frostedHeaderBand(
     blurLayer.alpha = a
     blurLayer.record(size = IntSize(w, sampleH)) { drawLayer(contentLayer) }
     masked {
-        drawRect(fill.copy(alpha = 0.7f * a), size = bandSize)
+        drawRect(fill.copy(alpha = underAlpha * a), size = bandSize)
         drawLayer(blurLayer)
-        drawRect(fill.copy(alpha = 0.3f * a), size = bandSize)
+        drawRect(fill.copy(alpha = overAlpha * a), size = bandSize)
     }
 }
 

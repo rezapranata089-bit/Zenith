@@ -294,6 +294,9 @@ import com.music.zenith.ui.components.LocalGlassSheet
 import com.music.zenith.ui.components.AppSegmentedControlStyle
 import com.music.zenith.ui.components.LocalLiquidGlassEnabled
 import com.music.zenith.ui.components.liquidGlassRim
+import com.music.zenith.ui.components.liquidGlass
+import com.music.zenith.ui.components.glasmioGlass
+import com.music.zenith.ui.components.canUseGlasmioPlate
 import com.music.zenith.ui.components.LocalSegmentedControlStyle
 import com.music.zenith.ui.components.backdrop.backdrops.LayerBackdrop
 import com.music.zenith.ui.components.backdrop.backdrops.layerBackdrop
@@ -4418,6 +4421,22 @@ private fun ZenithApp(
                                 // Filter control rises to where the profile was (status bar + gap).
                                 filterBarTopPadding = topBarHeight() - com.music.zenith.ui.components.TopBarContentHeight + 8.dp,
                                 bottomAnchorInset = if (searchTabSeparate && searchFieldOpen) searchListInset else null,
+                                fieldChrome = if (glassSamplesBackdrop) {
+                                    val fieldShape = androidx.compose.foundation.shape.RoundedCornerShape(percent = 50)
+                                    val useGlasmio = canUseGlasmioPlate(searchBackdrop)
+                                    Modifier
+                                        .height(50.dp)
+                                        .then(
+                                            if (useGlasmio && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                                Modifier.glasmioGlass(searchBackdrop, fieldShape)
+                                            } else {
+                                                Modifier.liquidGlass(shape = fieldShape, source = searchBackdrop)
+                                            },
+                                        )
+                                        .clip(fieldShape)
+                                } else {
+                                    null
+                                },
                                 listModifier = if (glassSamplesBackdrop) {
                                     Modifier.layerBackdrop(searchBackdrop)
                                 } else {
@@ -4441,11 +4460,10 @@ private fun ZenithApp(
                                         anchor = anchor,
                                         onDismiss = onDismiss,
                                         backdrop = searchBackdrop,
-                                        placement = IosMenuPlacement.AboveStart,
+                                        placement = IosMenuPlacement.BelowEnd,
                                         dimBackground = false,
                                         glassRim = true,
                                         frostAlpha = 0.3f,
-                                        startOffset = (-32).dp,
                                     ) {
                                         entries.forEach { entry ->
                                             IosMenuRow(
@@ -4853,7 +4871,10 @@ private fun ZenithApp(
                                     shift += blend * (rest - scrolledPx).coerceAtLeast(0f)
                                 }
                                 if (searchBlend != 0f) {
-                                    val scrolledPx = if (searchListState.firstVisibleItemIndex > 0) {
+                                    // Judul menetap (Separate Search mati): foto profil ikut diam.
+                                    val scrolledPx = if (!searchTabSeparate) {
+                                        0f
+                                    } else if (searchListState.firstVisibleItemIndex > 0) {
                                         rest
                                     } else {
                                         searchListState.firstVisibleItemScrollOffset.toFloat()
