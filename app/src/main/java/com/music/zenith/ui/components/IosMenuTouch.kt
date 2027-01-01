@@ -30,6 +30,11 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.modifier.modifierLocalConsumer
+import androidx.compose.ui.modifier.modifierLocalOf
+import androidx.compose.ui.modifier.modifierLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -234,6 +239,7 @@ internal fun Modifier.iosMenuTouchHost(
     /** false untuk panel yang daftarnya digulir atau di-reorder, supaya event lepasnya utuh. */
     swallowDrag: Boolean = true,
 ): Modifier = this
+    .modifierLocalProvider(ModifierLocalMenuTouch) { touch }
     .onGloballyPositioned { touch.attachHost(it) }
     .drawBehind {
         val a = touch.indicatorAlpha.value
@@ -271,6 +277,32 @@ internal fun Modifier.iosMenuTouchHost(
             if (swallow && swallowDrag) released?.consume()
         }
     }
+
+/** Host sentuhan terdekat di pohon layout, supaya baris dialog bisa mendaftar tanpa CompositionLocal. */
+private val ModifierLocalMenuTouch = modifierLocalOf<IosMenuTouch?> { null }
+
+/** Mendaftarkan baris dialog/dropdown ke host, agar geseran antar baris memberi getaran. */
+@Composable
+internal fun Modifier.popupSlideTarget(
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    corner: Dp = 0.dp,
+): Modifier {
+    var touch by remember { mutableStateOf<IosMenuTouch?>(null) }
+    val target = remember { IosMenuTouch.Target() }
+    val radius = with(LocalDensity.current) { corner.toPx() }
+    target.onClick = onClick
+    target.enabled = enabled
+    target.radiusPx = radius
+    DisposableEffect(touch, target) {
+        val host = touch
+        host?.targets?.add(target)
+        onDispose { host?.targets?.remove(target) }
+    }
+    return this
+        .modifierLocalConsumer { touch = ModifierLocalMenuTouch.current }
+        .onGloballyPositioned { target.coords = it }
+}
 
 /** Mendaftarkan satu baris sebagai tujuan indikator. Dipasang setelah padding luar baris. */
 @Composable

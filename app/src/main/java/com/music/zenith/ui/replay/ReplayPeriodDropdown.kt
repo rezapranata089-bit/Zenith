@@ -92,6 +92,7 @@ import com.music.zenith.ui.components.backdrop.backdrops.SnapshotBackdrop
 import com.music.zenith.ui.components.iosMenuColors
 import com.music.zenith.ui.components.iosMenuJelly
 import com.music.zenith.ui.components.iosMenuTouchHost
+import com.music.zenith.ui.components.popupSlideTarget
 import com.music.zenith.ui.components.isGlassSupported
 import com.music.zenith.ui.components.LocalLiquidGlassEnabled
 import com.music.zenith.ui.components.liquidGlassRim
@@ -457,6 +458,7 @@ private fun PeriodMenuRow(
         Modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp)
+            .popupSlideTarget(onClick, corner = 16.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(
                 when {

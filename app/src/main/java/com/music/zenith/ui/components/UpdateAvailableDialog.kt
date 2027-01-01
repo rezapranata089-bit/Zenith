@@ -294,6 +294,7 @@ internal fun AlertAction(
         modifier = Modifier
             .fillMaxWidth()
             .height(ACTION_HEIGHT)
+            .popupSlideTarget(onClick, enabled)
             // iOS washes the whole row instead of drawing a ripple inside it.
             .background(
                 if (pressed) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f) else Color.Transparent,

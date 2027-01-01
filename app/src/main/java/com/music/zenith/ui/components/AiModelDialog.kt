@@ -296,6 +296,7 @@ private fun ModelChoiceRow(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = ACTION_HEIGHT)
+            .popupSlideTarget(onClick)
             .background(
                 if (pressed) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f) else Color.Transparent,
             )
