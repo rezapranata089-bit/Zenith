@@ -36,6 +36,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.music.zenith.data.settings.AppSettings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -128,6 +131,17 @@ private fun rememberShareTarget(context: Context, target: ShareTarget) {
 fun ShareSheetHost(backdrop: Backdrop? = null) {
     val request = ShareSheetState.request ?: return
     val context = LocalContext.current
+    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val newGlass = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+        GlassEngines.current != null &&
+        LocalLiquidGlassEnabled.current && isGlassSupported() && !reduceDynamicBlur
+    if (!newGlass) {
+        LaunchedEffect(request) {
+            context.startActivity(Intent.createChooser(sendLinkIntent(request.url), request.title))
+            ShareSheetState.dismiss()
+        }
+        return
+    }
     val targets by produceState(emptyList<ShareTarget>()) {
         value = withContext(Dispatchers.IO) { loadShareTargets(context) }
     }
