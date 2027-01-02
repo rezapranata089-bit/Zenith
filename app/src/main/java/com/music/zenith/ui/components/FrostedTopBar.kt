@@ -511,42 +511,69 @@ private fun ArtworkPageActions(
     val extraActions = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     val readExtraActions = remember { { extraActions.floatValue } }
     val plate = topPlateBackdrop()
+    // Lebar pil digerakkan pegas sendiri, berlaku untuk plate Glasmio maupun kaca lama.
+    val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val widthTarget = remember { androidx.compose.runtime.mutableIntStateOf(-1) }
+    val widthAnim = remember { Animatable(-1f) }
+    LaunchedEffect(reduceAnimation) {
+        snapshotFlow { widthTarget.intValue }.collectLatest { target ->
+            if (target < 0) return@collectLatest
+            if (reduceAnimation || widthAnim.value < 0f) {
+                widthAnim.snapTo(target.toFloat())
+            } else {
+                // Redaman rendah: melewati target sedikit lalu memantul balik.
+                widthAnim.animateTo(
+                    target.toFloat(),
+                    spring(dampingRatio = 0.65f, stiffness = 300f),
+                )
+            }
+        }
+    }
+    val density = androidx.compose.ui.platform.LocalDensity.current.density
     Box(
         modifier = modifier
             .glassJelly(GLASS_JELLY_PRESS_WIDE)
-            .then(if (plate != null) Modifier else artworkPageSurface(shape = CircleShape, hazeState = hazeState))
-            // Keep the right edge fixed while a new action opens room to its
-            // left. The surface itself therefore grows instead of jumping to
-            // its new width in a single frame.
-            // End-aligned: the profile photo is the last item and stays glued to
-            // the right edge while the glass grows or shrinks to its left. With
-            // the default start alignment the photo slid inside the pill on every
-            // tab change, even though its place on screen never changed.
-
-            .then(
-                if (plate != null) {
-                    Modifier
+            // Efek cairan: makin cepat lebarnya berubah, pil makin gepeng dan memanjang.
+            .graphicsLayer {
+                val width = widthAnim.value
+                val stretch = if (width < 0f) {
+                    0f
                 } else {
-                    Modifier.animateContentSize(
-                        animationSpec = spring(
-                            dampingRatio = 0.9f,
-                            stiffness = Spring.StiffnessMedium,
-                        ),
-                        alignment = Alignment.CenterEnd,
-                    )
-                },
-            )
-            // One profile target with no inset is a true circle, the back
-            // button's size. Once another action exists, Apple's inset opens at
-            // both ends. This is layout padding inside the surface, not an
-            // outer margin, so BAR_GUTTER remains unchanged.
-        ,
+                    (kotlin.math.abs(widthAnim.velocity) / density / 6000f).coerceAtMost(0.08f)
+                }
+                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0.5f)
+                scaleX = 1f + stretch * 0.4f
+                scaleY = 1f - stretch
+            }
+            .then(if (plate != null) Modifier else artworkPageSurface(shape = CircleShape, hazeState = hazeState)),
         contentAlignment = Alignment.CenterEnd,
     ) {
         if (plate != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
             GlasmioPlate(plate, TOP_CONTROL_SIZE / 2, Modifier.matchParentSize())
         }
-        ActionsRow(modifier = Modifier.artworkActionEdgePadding { extraActions.floatValue = it }) {
+        ActionsRow(
+            modifier = Modifier
+                // Ikon yang baru muncul tersingkap mengikuti pertumbuhan kaca.
+                .graphicsLayer {
+                    clip = true
+                    shape = CircleShape
+                }
+                .layout { measurable, constraints ->
+                    val placeable = measurable.measure(constraints.copy(minWidth = 0))
+                    widthTarget.intValue = placeable.width
+                    val animated = widthAnim.value
+                    val width = if (animated < 0f) {
+                        placeable.width
+                    } else {
+                        animated.roundToInt().coerceAtLeast(TOP_CONTROL_SIZE.roundToPx())
+                    }
+                    // Rata kanan: foto profil tetap menempel di tempatnya.
+                    layout(width, placeable.height) {
+                        placeable.place(width - placeable.width, 0)
+                    }
+                }
+                .artworkActionEdgePadding { extraActions.floatValue = it },
+        ) {
             // Apple's pill is as tall as its back button, 44pt, where the actions'
             // own 48dp touch targets stood it 4dp taller than the circle beside it.
             CompositionLocalProvider(
@@ -778,7 +805,7 @@ fun TopBarAccountButton(
         snapshotFlow { rawExtraActions().coerceIn(0f, 1f) }.collectLatest { target ->
             extraSmooth.animateTo(
                 target,
-                spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow),
+                spring(dampingRatio = 0.65f, stiffness = 300f),
             )
         }
     }
