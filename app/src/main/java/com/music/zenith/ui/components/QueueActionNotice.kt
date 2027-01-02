@@ -55,6 +55,9 @@ fun QueueActionNoticeHost(
         },
         contentKey = { it?.id },
         label = "queueActionNotice",
+        // Ukuran menjadi 0 begitu notifikasi dibuang, sementara kapsul lama
+        // masih fade-out. Ditambatkan di tengah bawah supaya tetap di tempatnya.
+        contentAlignment = androidx.compose.ui.Alignment.BottomCenter,
         // Tinggi layout selalu 0: kapsul digambar tepat di atas bar tanpa
         // memakai ruang. Sebelumnya Column bar ikut membesar/mengecil saat
         // notifikasi muncul/hilang, sehingga bar dan konten terdorong naik-turun.
