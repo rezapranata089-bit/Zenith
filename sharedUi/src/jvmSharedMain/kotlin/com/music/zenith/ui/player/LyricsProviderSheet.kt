@@ -411,7 +411,7 @@ private fun LyricsSearchField(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
+                .clip(CircleShape)
                 .background(Color.White.copy(alpha = 0.08f))
                 .padding(start = 14.dp, end = 8.dp)
                 .height(46.dp),

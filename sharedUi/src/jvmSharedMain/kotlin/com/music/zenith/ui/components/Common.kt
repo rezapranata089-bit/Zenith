@@ -1671,7 +1671,7 @@ val LocalPillFieldSurface =
  * `OutlinedTextField` — the same box the alerts and the search bar are built
  * from.
  *
- * Flat `surfaceVariant`, an 11dp radius, no outline and no floating label. A
+ * Flat `surfaceVariant`, a full capsule, no outline and no floating label. A
  * stock `OutlinedTextField` dropped onto one of these pages reads as a widget
  * borrowed from another app: it is the only thing on the screen wearing a
  * border, and its label reserves a band of empty space above every row it sits
@@ -1698,7 +1698,7 @@ fun PillTextField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     /** Radius sudut kolom; setengah tinggi (20dp) menjadi kapsul penuh. */
-    cornerRadius: Dp = 11.dp,
+    cornerRadius: Dp = 20.dp,
 ) {
     Box(
         modifier = modifier

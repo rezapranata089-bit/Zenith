@@ -1331,12 +1331,12 @@ internal fun RenamePlaylistForm(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 22.dp, vertical = 20.dp)
-                .clip(RoundedCornerShape(14.dp))
+                .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.surfaceVariant)
                 .border(
                     1.5.dp,
                     if (nameFocused) MaterialTheme.colorScheme.primary else Color.Transparent,
-                    RoundedCornerShape(14.dp),
+                    CircleShape,
                 )
                 .padding(horizontal = 14.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
