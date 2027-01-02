@@ -971,7 +971,7 @@ internal fun LandscapeMainPane(
         modifier = modifier
             .widthIn(max = PLAYER_MAX_WIDTH)
             .fillMaxWidth()
-            // HP: seekbar dan transport sejajar dengan posisi di MeiloX.
+
             .offset(y = if (compact) (-8).dp else 0.dp),
     ) {
         if (caption != null && !compact) {

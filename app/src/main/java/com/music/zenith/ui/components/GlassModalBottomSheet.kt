@@ -36,7 +36,7 @@ internal fun GlassExpandedSheet(
     )
 }
 
-/** Bottom sheet dengan alas kaca Glasmio; warna solid bila kaca tidak tersedia. */
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun GlassModalBottomSheet(

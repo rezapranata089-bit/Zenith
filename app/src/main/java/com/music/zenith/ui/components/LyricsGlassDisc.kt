@@ -62,8 +62,7 @@ fun lyricsGlassDiscSurface(active: Boolean, source: Backdrop): Modifier? {
     // Tint putih tipis, sama dengan disc fallback, supaya tombol tidak menghitam di atas player.
     val tintAlpha = (0.14f + 0.10f * lift).coerceIn(0f, 1f)
     val tint = Color.White.copy(alpha = tintAlpha)
-    // Glasmio dipaksa gelap: ikon tombol putih dan latar player selalu gelap,
-    // jadi kaca terang di mode light membuat ikonnya tenggelam.
+
     val material = if (canUseGlasmioPlate(source)) {
         Modifier
             .glasmioGlass(source, shape, dark = true)

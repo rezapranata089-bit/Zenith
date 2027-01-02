@@ -129,7 +129,7 @@ fun GlassNavBar(
     /** The page's Haze source, sampled by the surfaces when [glass] is false. */
     hazeState: HazeState? = null,
     modifier: Modifier = Modifier,
-    /** Set on Android 13+ with glass on: the bar is then drawn by Glasmio. */
+
     glasmioBackdrop: GlassPageBackdrop? = null,
 ) {
     // Held for the same reason [tabs] is. The glass factory below closes over

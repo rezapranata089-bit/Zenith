@@ -591,7 +591,7 @@ internal fun TransportRow(
         RadioTransport(isPlaying, onPlayPause, onSeekBy, compact)
         return
     }
-    // Landscape HP: ukuran dan jarak mengikuti MeiloX (target 64dp, SpaceEvenly).
+
     val playSize = if (compact) 76.dp else 78.dp
     val playTouch = if (compact) 64.dp else 84.dp
     val skipSize = if (compact) 44.dp else PLAYER_SKIP_ICON_SIZE

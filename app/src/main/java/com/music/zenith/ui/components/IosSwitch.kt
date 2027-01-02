@@ -156,7 +156,7 @@ fun IosSwitch(
         settled = true
     }
 
-    // Kaca Glasmio seperti Meilo; read-out (onCheckedChange null) tetap memakai gambar lama.
+
     val engine = GlassEngines.current
     if (engine != null && glassOk && onCheckedChange != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         engine.Switch(checked, onCheckedChange, modifier.minimumInteractiveComponentSize(), enabled)

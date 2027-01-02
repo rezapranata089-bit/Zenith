@@ -87,7 +87,7 @@ fun IosSlider(
     val scope = rememberCoroutineScope()
     val latestOnValueChange by rememberUpdatedState(onValueChange)
 
-    // Kaca Glasmio seperti Meilo.
+
     val engine = GlassEngines.current
     // Di menu kaca, thumb classic yang dipakai: lensanya hanya merekam track,
     // sehingga popup di belakangnya tetap terlihat.

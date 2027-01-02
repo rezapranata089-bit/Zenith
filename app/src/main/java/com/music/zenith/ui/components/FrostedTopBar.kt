@@ -409,7 +409,7 @@ fun FrostedTopBar(
     }
 }
 
-/** Latar untuk plate Glasmio di tombol atas; null kalau glass New tidak aktif. */
+
 @Composable
 private fun topPlateBackdrop(): com.music.zenith.ui.components.backdrop.Backdrop? {
     if (!LocalLiquidGlassEnabled.current || LocalGlassExport.current != null) return null
@@ -441,7 +441,7 @@ private fun ArtworkPageBackButton(
             .glassJelly()
             .size(TOP_CONTROL_SIZE)
             .then(if (plate != null) Modifier else artworkPageSurface(shape = shape, hazeState = hazeState))
-            // Tanpa clip supaya tepi Glasmio utuh, jadi ripple kotak dimatikan.
+
             .then(
                 if (plate != null) {
                     Modifier.clickable(interactionSource = null, indication = null, role = Role.Button, onClick = onClick)
@@ -522,8 +522,7 @@ private fun ArtworkPageActions(
             // the right edge while the glass grows or shrinks to its left. With
             // the default start alignment the photo slid inside the pill on every
             // tab change, even though its place on screen never changed.
-            // animateContentSize memotong sebatas bounds, sehingga tepi Glasmio
-            // terpotong. Untuk glass New, lebar cukup dianimasikan oleh ActionReveal.
+
             .then(
                 if (plate != null) {
                     Modifier
@@ -682,7 +681,7 @@ private fun artworkPageSurface(
 
     return Modifier
         .then(if (useLiquidGlass) Modifier else Modifier.navLightShadow(shape, 6.dp))
-        // Clip sebelum kaca memotong tepi luar Glasmio, jadi hanya untuk permukaan non-glass.
+
         .then(if (useLiquidGlass) Modifier else Modifier.clip(shape))
         .then(
             when {

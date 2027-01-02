@@ -445,7 +445,7 @@ fun Modifier.liquidGlass(
     }
     val backdrop = source ?: LocalAppBackdrop.current
     val exportedBackdrop = if (source == null) LocalGlassExport.current else null
-    // Mode glass baru: serahkan ke Glasmio. Permukaan yang merekam kacanya sendiri tetap glass lama.
+
     if (exportedBackdrop == null && canUseGlasmioPlate(backdrop)) {
         val glasmio = glasmioGlass(backdrop, shape)
         return if (surfaceTint != null) glasmio.background(surfaceTint, shape) else glasmio

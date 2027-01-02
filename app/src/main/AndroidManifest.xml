@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Glasmio requires API 33; every call into it must be guarded by SDK_INT. -->
+
     <uses-sdk tools:overrideLibrary="io.github.neoruaa.glasmio.core,io.github.neoruaa.glasmio.glass,io.github.neoruaa.glasmio.icons,io.github.neoruaa.glasmio.ui,io.github.neoruaa.glasmio.scaffold,com.nevoit.sfcompose.library" />
 
     <uses-permission android:name="android.permission.INTERNET" />

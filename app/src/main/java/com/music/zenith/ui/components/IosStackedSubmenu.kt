@@ -38,7 +38,7 @@ import com.music.zenith.data.settings.GlassBarMetrics
 import com.music.zenith.ui.components.backdrop.backdrops.SnapshotBackdrop
 import com.music.zenith.ui.player.PlayerBackHandler
 
-/** Submenu yang terbuka di atas menu induk, dengan pegas seperti cascading menu Glasmio. */
+
 @Composable
 internal fun IosStackedSubmenu(
     open: Boolean,

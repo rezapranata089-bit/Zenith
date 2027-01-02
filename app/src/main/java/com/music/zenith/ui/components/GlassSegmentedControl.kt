@@ -69,7 +69,7 @@ fun GlassSegmentedControl(
                 softWrap = false,
             )
         }
-        // Kaca Glasmio seperti Meilo, termasuk saat label tidak muat (bisa digeser).
+
         val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
         val engine = GlassEngines.current
         if (engine != null && isGlassSupported() && !reduceDynamicBlur && LocalLiquidGlassEnabled.current &&
