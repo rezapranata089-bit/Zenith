@@ -90,6 +90,9 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Velocity
 import kotlin.math.PI
@@ -451,7 +454,6 @@ fun SwipeToQueueBox(
     }
 
     val haptics = rememberHaptics()
-    val swipeStateHolder = remember { mutableStateOf<SwipeToDismissBoxState?>(null) }
     var boxWidth by remember { mutableFloatStateOf(0f) }
     // Where this row sits (top, height) in the root, read by the rubber pull,
     // and whether this row is the one that was dragged.
@@ -462,20 +464,11 @@ fun SwipeToQueueBox(
     val currentOnSwipeToQueue by rememberUpdatedState(onSwipeToQueue)
 
     val swipeState = rememberSwipeToDismissBoxState(
-        confirmValueChange = { value ->
-            if (value != SwipeToDismissBoxValue.Settled && currentOnSwipeToQueue != null) {
-                val offset = try { swipeStateHolder.value?.requireOffset() ?: 0f } catch (e: Exception) { 0f }
-                // Only queue if the physical drag reached half the box width, ignoring short accidental flings.
-                if (abs(offset) >= boxWidth * 0.45f) {
-                    haptics.play(Haptic.Select)
-                    currentOnSwipeToQueue?.invoke()
-                }
-            }
-            false // never actually dismiss; snap back
-        },
+        // Never dismisses and never acts here: this can be consulted while the
+        // finger is still down, many times per drag. The action fires on release.
+        confirmValueChange = { false },
         positionalThreshold = { distance -> distance * 0.5f },
     )
-    swipeStateHolder.value = swipeState
 
     // A removed row leaves composition mid-drag, which cancels the effect below
     // that springs the pulled neighbours back. Flag it so a row still on screen
@@ -562,6 +555,32 @@ fun SwipeToQueueBox(
         state = swipeState,
         modifier = modifier
             .onSizeChanged { boxWidth = it.width.toFloat() }
+            // Watches the finger without consuming, and acts once when it lifts.
+            .pointerInput(swipeState, haptics) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    var dragged = false
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        if (event.changes.any {
+                                it.id == down.id &&
+                                    abs(it.position.x - down.position.x) > viewConfiguration.touchSlop
+                            }
+                        ) {
+                            dragged = true
+                        }
+                        if (event.changes.none { it.pressed }) {
+                            val offset = try { swipeState.requireOffset() } catch (e: Exception) { 0f }
+                            val released = event.changes.any { it.changedToUpIgnoreConsumed() }
+                            if (released && dragged && abs(offset) >= size.width * 0.45f) {
+                                haptics.play(Haptic.Select)
+                                currentOnSwipeToQueue?.invoke()
+                            }
+                            break
+                        }
+                    }
+                }
+            }
             .onGloballyPositioned {
                 rowBounds[0] = it.positionInRoot().y
                 rowBounds[1] = it.size.height.toFloat()
