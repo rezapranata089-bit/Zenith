@@ -98,6 +98,8 @@ import com.music.zenith.data.model.HomeShelf
 import com.music.zenith.data.model.LOCAL_SPEED_DIAL_TITLE
 import com.music.zenith.data.model.ROW_ART_PX
 import com.music.zenith.data.model.ShelfItem
+import com.music.zenith.ui.AppUi
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.zenith.data.model.ShelfLayout
 import com.music.zenith.data.model.Song
 import com.music.zenith.data.model.TopPick
@@ -940,10 +942,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.itemsIndexedShelves(
             // Quick picks is one row of square cards, as Recently Played is on
             // Apple Music; Listen again and Recents keep the paged list.
             if (SPEED_DIAL_TITLES.any { shelf.title.trim().equals(it, ignoreCase = true) }) {
+                val pins = AppUi.host.speedDialPins.collectAsStateWithLifecycle().value
+                val pinnedIds = pins.map { it.videoId }.toSet()
                 SpeedDialShelf(
                     shelf = shelf.copy(
                         title = localizeShelfTitle(shelf.title),
                         subtitle = localizeShelfSubtitle(shelf.subtitle),
+                        items = pins + shelf.items.filterNot { it.videoId != null && it.videoId in pinnedIds },
                     ),
                     onItemClick = openItem,
                     onItemLongPress = onItemLongPress,

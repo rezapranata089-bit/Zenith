@@ -169,6 +169,8 @@ fun SongActionsMenu(
      */
     audioVersionMissing: Boolean = false,
     onShare: (() -> Unit)? = null,
+    isPinnedToSpeedDial: Boolean = false,
+    onToggleSpeedDialPin: (() -> Unit)? = null,
     /**
      * Copies what the app logged while starting this track. Null everywhere
      * except the player, where "this track" means something.
@@ -383,6 +385,16 @@ fun SongActionsMenu(
 
         if (!showingMore && drawStart) {
         if (startsGroup()) IosMenuSeparator()
+        onToggleSpeedDialPin?.takeIf { !isOffline }?.let {
+            ActionRow(
+                icon = SfIcons.Pin,
+                label = stringResource(
+                    if (isPinnedToSpeedDial) R.string.unpin_from_speed_dial else R.string.pin_to_speed_dial,
+                ),
+                accent = palette.accent,
+                onClick = it,
+            )
+        }
         ActionRow(
             icon = SfIcons.Radio,
             label = stringResource(R.string.start_radio),

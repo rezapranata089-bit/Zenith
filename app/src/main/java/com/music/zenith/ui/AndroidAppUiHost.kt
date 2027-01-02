@@ -15,6 +15,7 @@ import com.music.zenith.download.Downloads
 object AndroidAppUiHost : AppUiHost {
     override val swipeToPlayNext = AppSettings.swipeToPlayNext
     override val pinnedPlaylists = AppSettings.pinnedPlaylists
+    override val speedDialPins = AppSettings.speedDialPins
     override val librarySort = AppSettings.librarySort
 
     @Composable

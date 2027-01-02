@@ -745,6 +745,9 @@
     <string name="open">Buka</string>
     <string name="open_playlist">Buka playlist</string>
     <string name="pin">Sematkan</string>
+    <string name="pin_to_speed_dial">Sematkan ke Speed dial</string>
+    <string name="unpin_from_speed_dial">Lepas dari Speed dial</string>
+    <string name="speed_dial_pin_limit">Hanya %1$d lagu yang dapat disematkan</string>
     <string name="unpin">Lepas sematan</string>
     <string name="rename">Edit</string>
     <string name="downloading">Mengunduh</string>

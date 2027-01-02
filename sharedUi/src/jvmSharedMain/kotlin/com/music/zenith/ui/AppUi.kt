@@ -4,7 +4,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.music.zenith.data.canvas.CanvasArtwork
 import com.music.zenith.data.settings.LibrarySort
+import com.music.zenith.data.model.ShelfItem
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+
+private val noSpeedDialPins = MutableStateFlow<List<ShelfItem>>(emptyList())
 
 /**
  * What the shared pages — Home, Explore, Library, Search and the rows they are
@@ -19,6 +23,9 @@ interface AppUiHost {
 
     /** Playlist browse ids pinned to the front of the Library's Playlists shelf, in pin order. */
     val pinnedPlaylists: StateFlow<List<String>>
+
+    val speedDialPins: StateFlow<List<ShelfItem>>
+        get() = noSpeedDialPins
 
     /** How a Library "Show all" grid is ordered. */
     val librarySort: StateFlow<LibrarySort>

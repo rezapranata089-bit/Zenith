@@ -6020,6 +6020,27 @@ private fun ZenithApp(
                 // drops it for a local file via `isOffline`, this catches
                 // the rest.
                 onShare = share.takeIf { song.videoId.isNotBlank() },
+                isPinnedToSpeedDial = AppSettings.speedDialPins.collectAsStateWithLifecycle().value
+                    .any { it.videoId == song.videoId },
+                onToggleSpeedDialPin = {
+                    val done = AppSettings.toggleSpeedDialPin(
+                        com.music.zenith.data.model.ShelfItem(
+                            title = song.title,
+                            subtitle = song.artist,
+                            thumbnailUrl = song.thumbnailUrl,
+                            videoId = song.videoId,
+                            browseId = null,
+                        ),
+                    )
+                    if (!done) {
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.speed_dial_pin_limit, AppSettings.MAX_SPEED_DIAL_PINS),
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+                    songActions = null
+                }.takeIf { song.videoId.isNotBlank() },
                 onCopyLog = if (fromPlayer) {
                     {
                         songActions = null

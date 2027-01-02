@@ -28,6 +28,7 @@ import com.music.zenith.playback.EqLayout
 import com.music.zenith.playback.EqualizerPreset
 import com.music.zenith.ui.components.VideoThumbnails
 import kotlinx.coroutines.flow.MutableStateFlow
+import com.music.zenith.data.model.ShelfItem
 
 
 /**
@@ -1338,6 +1339,49 @@ object AppSettings {
     /** How many playlists [pinnedPlaylists] can hold at once. */
     const val MAX_PINNED_PLAYLISTS = 6
 
+    val speedDialPins = MutableStateFlow<List<ShelfItem>>(emptyList())
+
+    const val MAX_SPEED_DIAL_PINS = 3
+
+    private const val KEY_SPEED_DIAL_PINS = "speed_dial_pins"
+
+    fun toggleSpeedDialPin(item: ShelfItem): Boolean {
+        val current = speedDialPins.value
+        val pinned = current.any { it.videoId == item.videoId }
+        if (!pinned && current.size >= MAX_SPEED_DIAL_PINS) return false
+        val updated = if (pinned) current.filterNot { it.videoId == item.videoId } else current + item
+        speedDialPins.value = updated
+        val array = org.json.JSONArray()
+        updated.forEach { pin ->
+            array.put(
+                org.json.JSONObject()
+                    .put("id", pin.videoId)
+                    .put("t", pin.title)
+                    .put("s", pin.subtitle)
+                    .put("a", pin.thumbnailUrl.orEmpty()),
+            )
+        }
+        prefs.edit().putString(KEY_SPEED_DIAL_PINS, array.toString()).apply()
+        return true
+    }
+
+    private fun readSpeedDialPins(): List<ShelfItem> {
+        val raw = prefs.getString(KEY_SPEED_DIAL_PINS, null) ?: return emptyList()
+        return runCatching {
+            val array = org.json.JSONArray(raw)
+            List(array.length()) { index ->
+                val entry = array.getJSONObject(index)
+                ShelfItem(
+                    title = entry.optString("t"),
+                    subtitle = entry.optString("s"),
+                    thumbnailUrl = entry.optString("a").ifBlank { null },
+                    videoId = entry.getString("id"),
+                    browseId = null,
+                )
+            }
+        }.getOrDefault(emptyList())
+    }
+
     /**
      * What a pinned playlist's Library card is drawn from when no Library shelf
      * holds that playlist — a Spotify account's, which lives on its own page.
@@ -2014,6 +2058,7 @@ object AppSettings {
         )
         pinnedPlaylists.value = readPinnedPlaylists()
         pinnedCards.value = readPinnedCards()
+        speedDialPins.value = readSpeedDialPins()
         dropDiscordLoginFromAndroidIdentity()
         discordToken.value = authStore.discordToken.orEmpty()
         discordUsername.value = prefs.getString(KEY_DISCORD_USERNAME, "").orEmpty()
