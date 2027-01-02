@@ -87,6 +87,7 @@ fun SpotifyImportAlert(
     var failed by remember { mutableStateOf(false) }
     var unmatched by remember { mutableStateOf<List<SpotifyImportTrack>?>(null) }
     var partialCount by remember { mutableStateOf<Int?>(null) }
+    val motion = rememberMacOSPopupState(onClosed = onDismiss)
 
     fun start() {
         val id = SpotifyImporter.extractPlaylistId(link)
@@ -113,7 +114,7 @@ fun SpotifyImportAlert(
                 if (songs.isEmpty()) error(context.getString(R.string.spotify_import_none))
                 onImported(name, privacy, songs)
                 if (missed.isEmpty() && !fetched.incomplete) {
-                    onDismiss()
+                    motion.requestClose()
                 } else {
                     partialCount = fetched.tracks.size.takeIf { fetched.incomplete }
                     unmatched = missed
@@ -128,7 +129,12 @@ fun SpotifyImportAlert(
         }
     }
 
-    AlertScaffold(hazeState = hazeState, onDismiss = { if (!working) onDismiss() }) {
+    AlertScaffold(
+        hazeState = hazeState,
+        onDismiss = { if (!working) onDismiss() },
+        motion = motion,
+        dismissible = !working,
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -291,19 +297,19 @@ fun SpotifyImportAlert(
         }
         AlertRule()
         if (unmatched != null) {
-            AlertAction(label = stringResource(R.string.done), emphasised = true, onClick = onDismiss)
+            AlertAction(label = stringResource(R.string.done), emphasised = true, onClick = motion::requestClose)
         } else {
             AlertAction(
                 label = stringResource(R.string.spotify_import_button),
                 emphasised = true,
                 onClick = ::start,
-                enabled = link.isNotBlank() && !working,
+                enabled = link.isNotBlank() && !working && !motion.closing,
             )
             AlertRule()
             AlertAction(
                 label = stringResource(R.string.cancel),
                 emphasised = false,
-                onClick = onDismiss,
+                onClick = motion::requestClose,
                 enabled = !working,
             )
         }
