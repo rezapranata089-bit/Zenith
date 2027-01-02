@@ -196,7 +196,7 @@ fun AiModelDialog(
                                     selected = selected.isEmpty(),
                                     onClick = {
                                         AppSettings.setAiProviderModel(provider, "")
-                                        onDismiss()
+                                        motion.requestClose()
                                     },
                                 )
                             }
@@ -209,7 +209,7 @@ fun AiModelDialog(
                                 selected = selected == id,
                                 onClick = {
                                     AppSettings.setAiProviderModel(provider, id)
-                                    onDismiss()
+                                    motion.requestClose()
                                 },
                             )
                         }
@@ -224,7 +224,7 @@ fun AiModelDialog(
             AlertAction(
                 label = stringResource(R.string.done),
                 emphasised = true,
-                onClick = onDismiss,
+                onClick = motion::requestClose,
             )
         }
     }

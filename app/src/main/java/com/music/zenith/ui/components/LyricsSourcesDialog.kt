@@ -194,7 +194,7 @@ fun LyricsSourcesDialog(
                 onClick = AppSettings::resetLyricsSourceSettings,
             )
             AlertRule()
-            AlertAction(label = stringResource(R.string.done), emphasised = true, onClick = onDismiss)
+            AlertAction(label = stringResource(R.string.done), emphasised = true, onClick = motion::requestClose)
         }
     }
 

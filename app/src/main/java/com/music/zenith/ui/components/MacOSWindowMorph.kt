@@ -211,12 +211,22 @@ internal class MacOSPopupState internal constructor(
         if (animated) progress.animateTo(1f, spec.openSpring) else progress.snapTo(1f)
     }
 
+    /** True selagi aksi penutup dijalankan, setelah animasi keluar selesai. */
+    private var finishing = false
+
     fun requestClose() {
+        if (finishing) onClosed() else closeThen { onClosed() }
+    }
+
+    /** Memutar animasi keluar, lalu menjalankan [action] sebagai ganti [onClosed]. */
+    fun closeThen(action: () -> Unit) {
         if (closing) return
         closing = true
         scope.launch {
             if (animated) progress.animateTo(0f, spec.closeSpring) else progress.snapTo(0f)
-            onClosed()
+            finishing = true
+            action()
+            finishing = false
             // An owner that declines (a guarded onDismiss) leaves the popup
             // composed; it is still here two frames later, so bring it back
             // rather than leave an invisible card on top of the page.

@@ -277,7 +277,7 @@ fun HomeLayoutDialog(
                 },
             )
             AlertRule()
-            AlertAction(label = stringResource(R.string.done), emphasised = true, onClick = onDismiss)
+            AlertAction(label = stringResource(R.string.done), emphasised = true, onClick = motion::requestClose)
         }
     }
 }

@@ -174,7 +174,7 @@ fun TranslationLanguageDialog(
                             selected = selected.isBlank(),
                             onClick = {
                                 AppSettings.setTranslationLanguage("")
-                                onDismiss()
+                                motion.requestClose()
                             },
                         )
                     }
@@ -192,7 +192,7 @@ fun TranslationLanguageDialog(
                         selected = selected.equals(language.code, ignoreCase = true),
                         onClick = {
                             AppSettings.setTranslationLanguage(language.code)
-                            onDismiss()
+                            motion.requestClose()
                         },
                     )
                 }
@@ -217,7 +217,7 @@ fun TranslationLanguageDialog(
             AlertAction(
                 label = stringResource(R.string.done),
                 emphasised = true,
-                onClick = onDismiss,
+                onClick = motion::requestClose,
             )
         }
     }

@@ -250,7 +250,7 @@ fun UpdateAvailableDialog(
                     AlertAction(label = stringResource(R.string.install_now), emphasised = true, onClick = onInstall)
                     if (!mandatory) {
                         AlertRule()
-                        AlertAction(label = stringResource(R.string.later), emphasised = false, onClick = onDismiss)
+                        AlertAction(label = stringResource(R.string.later), emphasised = false, onClick = motion::requestClose)
                     }
                 }
                 is AppUpdateChecker.DownloadState.Failed -> {
@@ -262,7 +262,7 @@ fun UpdateAvailableDialog(
                     AlertAction(label = stringResource(R.string.download_now), emphasised = true, onClick = onDownload)
                     if (!mandatory) {
                         AlertRule()
-                        AlertAction(label = stringResource(R.string.remind_me_later), emphasised = false, onClick = onDismiss)
+                        AlertAction(label = stringResource(R.string.remind_me_later), emphasised = false, onClick = motion::requestClose)
                     }
                 }
             }
@@ -287,14 +287,26 @@ internal fun AlertAction(
     onClick: () -> Unit,
     enabled: Boolean = true,
     destructive: Boolean = false,
+    /** True bila tombol ini menutup popup, sehingga animasi keluar diputar dulu. */
+    closesPopup: Boolean = label == stringResource(R.string.cancel) ||
+        label == stringResource(R.string.done) ||
+        label == stringResource(android.R.string.ok) ||
+        label == "Cancel" ||
+        label == "Maybe later",
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
+    val motion = LocalAlertMotion.current
+    val click: () -> Unit = if (closesPopup && motion != null) {
+        { motion.closeThen(onClick) }
+    } else {
+        onClick
+    }
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(ACTION_HEIGHT)
-            .popupSlideTarget(onClick, enabled)
+            .popupSlideTarget(click, enabled)
             // iOS washes the whole row instead of drawing a ripple inside it.
             .background(
                 if (pressed) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f) else Color.Transparent,
@@ -303,7 +315,7 @@ internal fun AlertAction(
                 enabled = enabled,
                 indication = null,
                 interactionSource = interactionSource,
-                onClick = onClick,
+                onClick = click,
             ),
         contentAlignment = Alignment.Center,
     ) {

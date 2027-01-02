@@ -695,7 +695,7 @@ fun ConfirmationAlert(
             )
         }
         AlertRule()
-        AlertAction(label = confirmLabel, emphasised = true, onClick = onConfirm)
+        AlertAction(label = confirmLabel, emphasised = true, onClick = onConfirm, closesPopup = true)
         AlertRule()
         AlertAction(label = stringResource(R.string.cancel), emphasised = false, onClick = onDismiss)
     }
@@ -882,6 +882,9 @@ private fun ChoiceRow(
     }
 }
 
+/** Motion milik [AlertScaffold] yang sedang membungkus, untuk tombol yang menutupnya. */
+internal val LocalAlertMotion = androidx.compose.runtime.compositionLocalOf<MacOSPopupState?> { null }
+
 /** The scrim + frosted card frame shared by every UIAlertController-style dialog. */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
@@ -937,7 +940,11 @@ internal fun AlertScaffold(
                 ),
             content = {
                 // The rows fade in once the card has grown out of its trigger.
-                Column(Modifier.fillMaxWidth().macOSPopupContent(motion)) { content() }
+                Column(Modifier.fillMaxWidth().macOSPopupContent(motion)) {
+                    androidx.compose.runtime.CompositionLocalProvider(LocalAlertMotion provides motion) {
+                        content()
+                    }
+                }
             },
         )
     }
@@ -1085,8 +1092,14 @@ internal fun GlassConfirmDialog(
             )
         }
         AlertRule()
-        AlertAction(label = confirmLabel, emphasised = true, destructive = destructive, onClick = onConfirm)
+        AlertAction(
+            label = confirmLabel,
+            emphasised = true,
+            destructive = destructive,
+            onClick = onConfirm,
+            closesPopup = true,
+        )
         AlertRule()
-        AlertAction(label = dismissLabel, emphasised = false, onClick = onDismiss)
+        AlertAction(label = dismissLabel, emphasised = false, onClick = onDismiss, closesPopup = true)
     }
 }
