@@ -538,6 +538,7 @@
     <string name="second_button">Tombol kedua</string>
     <string name="share">Bagikan</string>
     <string name="link_copied">Tautan disalin</string>
+    <string name="share_recent">Terakhir dipakai</string>
     <string name="sharing_as">Berbagi sebagai @%1$s</string>
     <string name="sharing_listens">Membagikan yang Anda dengarkan</string>
     <string name="show_what_playing">Tampilkan apa yang sedang saya putar</string>

@@ -980,6 +980,7 @@
     <string name="second_button">Second button</string>
     <string name="share">Share</string>
     <string name="link_copied">Link copied</string>
+    <string name="share_recent">Recently used</string>
     <string name="sharing_as">Sharing as @%1$s</string>
     <string name="sharing_listens">Sharing your listens</string>
     <string name="show_what_playing">Show what I am playing</string>

@@ -10,6 +10,9 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -99,6 +102,27 @@ private fun loadShareTargets(context: Context): List<ShareTarget> {
     }
 }
 
+private const val SHARE_PREFS = "share_sheet"
+private const val SHARE_RECENT_KEY = "recent"
+private const val SHARE_COLUMNS = 4
+
+private val ShareTarget.key: String
+    get() = "$packageName/$className"
+
+private fun recentShareKeys(context: Context): List<String> =
+    context.getSharedPreferences(SHARE_PREFS, Context.MODE_PRIVATE)
+        .getString(SHARE_RECENT_KEY, null)
+        ?.split('\n')
+        .orEmpty()
+
+private fun rememberShareTarget(context: Context, target: ShareTarget) {
+    val keys = (listOf(target.key) + recentShareKeys(context)).distinct().take(SHARE_COLUMNS)
+    context.getSharedPreferences(SHARE_PREFS, Context.MODE_PRIVATE)
+        .edit()
+        .putString(SHARE_RECENT_KEY, keys.joinToString("\n"))
+        .apply()
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ShareSheetHost(backdrop: Backdrop? = null) {
@@ -126,6 +150,7 @@ fun ShareSheetHost(backdrop: Backdrop? = null) {
         close()
     }
     val pick: (ShareTarget) -> Unit = { target ->
+        rememberShareTarget(context, target)
         runCatching {
             context.startActivity(
                 sendLinkIntent(request.url).setClassName(target.packageName, target.className),
@@ -182,7 +207,11 @@ fun ShareSheetHost(backdrop: Backdrop? = null) {
         }
     } else {
         GlassModalBottomSheet(onDismissRequest = { ShareSheetState.dismiss() }) {
-            Box(Modifier.padding(top = 8.dp, bottom = 24.dp)) {
+            Box(
+                Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(top = 8.dp, bottom = 24.dp),
+            ) {
                 ShareBody(request, targets, MaterialTheme.colorScheme.surfaceVariant, copy, pick, more)
             }
         }
@@ -240,29 +269,75 @@ private fun ShareBody(
                 Icon(SfIcons.ContentCopy, contentDescription = null)
             }
         }
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            items(targets, key = { "${it.packageName}/${it.className}" }) { target ->
-                ShareItem(label = target.label, onClick = { onPick(target) }) {
-                    Image(
-                        bitmap = target.icon,
-                        contentDescription = null,
-                        modifier = Modifier.size(56.dp),
-                    )
+        val context = LocalContext.current
+        val recent = remember(targets) {
+            recentShareKeys(context).mapNotNull { key -> targets.find { it.key == key } }
+        }
+        if (recent.isNotEmpty()) {
+            Text(
+                text = stringResource(R.string.share_recent),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 24.dp),
+            )
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                items(recent, key = { it.key }) { target ->
+                    ShareItem(label = target.label, onClick = { onPick(target) }) {
+                        Image(
+                            bitmap = target.icon,
+                            contentDescription = null,
+                            modifier = Modifier.size(56.dp),
+                        )
+                    }
                 }
             }
-            item(key = "more") {
-                ShareItem(label = stringResource(R.string.more), onClick = onMore) {
-                    Box(
-                        modifier = Modifier
-                            .size(56.dp)
-                            .clip(CircleShape)
-                            .background(cell),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(SfIcons.Share, contentDescription = null)
+        }
+        Column(
+            modifier = Modifier
+                .padding(horizontal = 16.dp)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(cell)
+                .padding(vertical = 8.dp),
+        ) {
+            (listOf<ShareTarget?>(null) + targets).chunked(SHARE_COLUMNS).forEach { row ->
+                Row(Modifier.fillMaxWidth()) {
+                    row.forEach { target ->
+                        if (target != null) {
+                            ShareItem(
+                                label = target.label,
+                                onClick = { onPick(target) },
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Image(
+                                    bitmap = target.icon,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(56.dp),
+                                )
+                            }
+                        } else {
+                            ShareItem(
+                                label = stringResource(R.string.more),
+                                onClick = onMore,
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(56.dp)
+                                        .clip(CircleShape)
+                                        .background(cell),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(SfIcons.Share, contentDescription = null)
+                                }
+                            }
+                        }
+                    }
+                    repeat(SHARE_COLUMNS - row.size) {
+                        Spacer(Modifier.weight(1f))
                     }
                 }
             }
@@ -271,10 +346,14 @@ private fun ShareBody(
 }
 
 @Composable
-private fun ShareItem(label: String, onClick: () -> Unit, icon: @Composable () -> Unit) {
+private fun ShareItem(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier.width(76.dp),
+    icon: @Composable () -> Unit,
+) {
     Column(
-        modifier = Modifier
-            .width(76.dp)
+        modifier = modifier
             .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
             .padding(vertical = 8.dp),
