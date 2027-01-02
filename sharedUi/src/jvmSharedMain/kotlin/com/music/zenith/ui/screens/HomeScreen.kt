@@ -278,6 +278,7 @@ private fun SpeedDialShelf(
     Column(Modifier.padding(bottom = 26.dp)) {
         SectionHeader(shelf.title, shelf.subtitle)
         val isCurrentItem = shelf.items.playingItemMatcher(currentSong)
+        val pinKeys = AppUi.host.speedDialPins.collectAsStateWithLifecycle().value.map { it.pinKey }.toSet()
         val shuffleSongs = remember(shelf.items) {
             shelf.items.mapNotNull { item ->
                 val id = item.videoId ?: return@mapNotNull null
@@ -341,6 +342,7 @@ private fun SpeedDialShelf(
                                             onLongPress = onItemLongPress?.let { { it(item) } },
                                             isCurrent = isCurrentItem(item),
                                             isPlaying = isCurrentItem(item) && isPlaying,
+                                            isPinned = item.pinKey in pinKeys,
                                             modifier = Modifier.width(tile),
                                         )
                                     } else {
@@ -498,6 +500,7 @@ private fun SpeedDialTile(
     isCurrent: Boolean,
     isPlaying: Boolean,
     modifier: Modifier = Modifier,
+    isPinned: Boolean = false,
 ) {
     val isBrowse = item.browseId != null && item.videoId == null
     val shape = RoundedCornerShape(12.dp)
@@ -544,6 +547,23 @@ private fun SpeedDialTile(
             )
         }
         if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
+        if (isPinned) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(6.dp)
+                    .size(24.dp)
+                    .background(Color.Black.copy(alpha = 0.55f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    ZenithIcons.Pin,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(14.dp),
+                )
+            }
+        }
         if (isBrowse) {
             SpeedDialBadge(Modifier.align(Alignment.BottomEnd).padding(6.dp))
         }
