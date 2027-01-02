@@ -514,18 +514,35 @@ private fun ArtworkPageActions(
     // Lebar pil digerakkan pegas sendiri, berlaku untuk plate Glasmio maupun kaca lama.
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val widthTarget = remember { androidx.compose.runtime.mutableIntStateOf(-1) }
-    val widthAnim = remember { Animatable(-1f) }
+    val widthValue = remember { androidx.compose.runtime.mutableFloatStateOf(-1f) }
+    val widthVelocity = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     LaunchedEffect(reduceAnimation) {
-        snapshotFlow { widthTarget.intValue }.collectLatest { target ->
-            if (target < 0) return@collectLatest
-            if (reduceAnimation || widthAnim.value < 0f) {
-                widthAnim.snapTo(target.toFloat())
-            } else {
-                // Redaman rendah: melewati target sedikit lalu memantul balik.
-                widthAnim.animateTo(
-                    target.toFloat(),
-                    spring(dampingRatio = 0.65f, stiffness = 300f),
-                )
+        // Satu pegas yang terus berjalan: target boleh berubah tiap frame (ikon
+        // sedang melipat) tanpa pegasnya diulang dari nol, jadi tidak tersendat.
+        snapshotFlow { widthTarget.intValue }.collect { first ->
+            if (first < 0) return@collect
+            if (reduceAnimation || widthValue.floatValue < 0f) {
+                widthValue.floatValue = widthTarget.intValue.toFloat()
+                widthVelocity.floatValue = 0f
+                return@collect
+            }
+            var last = androidx.compose.runtime.withFrameNanos { it }
+            while (true) {
+                val now = androidx.compose.runtime.withFrameNanos { it }
+                val dt = ((now - last) / 1_000_000_000f).coerceAtMost(0.032f)
+                last = now
+                val goal = widthTarget.intValue.toFloat()
+                // Kekakuan 400, redaman 26 (rasio 0.65): memantul sedikit.
+                val force = 400f * (goal - widthValue.floatValue) - 26f * widthVelocity.floatValue
+                widthVelocity.floatValue += force * dt
+                widthValue.floatValue += widthVelocity.floatValue * dt
+                if (kotlin.math.abs(goal - widthValue.floatValue) < 0.5f &&
+                    kotlin.math.abs(widthVelocity.floatValue) < 5f
+                ) {
+                    widthValue.floatValue = goal
+                    widthVelocity.floatValue = 0f
+                    break
+                }
             }
         }
     }
@@ -535,12 +552,8 @@ private fun ArtworkPageActions(
             .glassJelly(GLASS_JELLY_PRESS_WIDE)
             // Efek cairan: makin cepat lebarnya berubah, pil makin gepeng dan memanjang.
             .graphicsLayer {
-                val width = widthAnim.value
-                val stretch = if (width < 0f) {
-                    0f
-                } else {
-                    (kotlin.math.abs(widthAnim.velocity) / density / 6000f).coerceAtMost(0.08f)
-                }
+                val stretch = (kotlin.math.abs(widthVelocity.floatValue) / density / 6000f)
+                    .coerceAtMost(0.08f)
                 transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0.5f)
                 scaleX = 1f + stretch * 0.4f
                 scaleY = 1f - stretch
@@ -561,7 +574,7 @@ private fun ArtworkPageActions(
                 .layout { measurable, constraints ->
                     val placeable = measurable.measure(constraints.copy(minWidth = 0))
                     widthTarget.intValue = placeable.width
-                    val animated = widthAnim.value
+                    val animated = widthValue.floatValue
                     val width = if (animated < 0f) {
                         placeable.width
                     } else {
