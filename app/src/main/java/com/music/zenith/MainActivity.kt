@@ -3060,11 +3060,13 @@ private fun ZenithApp(
     val playerShowing = showNowPlaying
     var links by remember { mutableStateOf<Song?>(null) }
     LaunchedEffect(player.song?.videoId, playerShowing) {
-        links = null
+        // Links already fetched for this track survive closing and reopening the player.
+        if (links?.videoId != player.song?.videoId) links = null
         linksLoading = false
         if (!playerShowing) return@LaunchedEffect
         val current = player.song ?: return@LaunchedEffect
         if (current.albumId != null && current.artistId != null) return@LaunchedEffect
+        if (links != null) return@LaunchedEffect
         linksLoading = true
         links = YtMusicRepository.trackLinks(current.videoId).getOrNull()
         linksLoading = false
@@ -6211,8 +6213,15 @@ private fun ZenithApp(
                                     )
                                 } else {
                                     scope.launch {
-                                        val found = YtMusicRepository.findArtistPageId(artistName).getOrNull()
+                                        // The popup may have opened before the track's links arrived,
+                                        // so the track itself is asked before searching by name.
+                                        val linked = YtMusicRepository.trackLinks(target.song.videoId).getOrNull()
+                                        val found = linked?.artists
+                                            ?.firstOrNull { it.name.equals(artistName, ignoreCase = true) }
+                                            ?.browseId
+                                            ?: linked?.artistId?.takeIf { linked.artist.equals(artistName, ignoreCase = true) }
                                             ?: YtMusicRepository.findArtistPageIdForTrack(artistName, target.song).getOrNull()
+                                            ?: YtMusicRepository.findArtistPageId(artistName).getOrNull()
                                         if (found != null) {
                                             viewModel.openDetail(
                                                 found,

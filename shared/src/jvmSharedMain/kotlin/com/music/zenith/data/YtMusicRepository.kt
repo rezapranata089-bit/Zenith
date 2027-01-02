@@ -849,7 +849,8 @@ object YtMusicRepository {
             .map { it.item }
             .filter { it.type == BrowseType.ARTIST }
             .let { artists ->
-                (artists.firstOrNull { isExactArtistMatch(it.title, name) }
+                (artists.firstOrNull { it.title.trim() == name.trim() }
+                    ?: artists.firstOrNull { isExactArtistMatch(it.title, name) }
                     ?: artists.firstOrNull { isNamePrefixMatch(it.title, name) })
                     ?.browseId
             }
