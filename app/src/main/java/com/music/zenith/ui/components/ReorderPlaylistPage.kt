@@ -123,27 +123,33 @@ fun ReorderPlaylistPage(
                 )
             }
             // The page's filled pill — white with dark text, as its Play is.
-            Button(
-                onClick = { onSave(order.toList()) },
-                modifier = Modifier
-                    .height(40.dp)
-                    .liquidGlassRim(androidx.compose.foundation.shape.CircleShape),
-                enabled = changed && !saving,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color.White,
-                    contentColor = Color.Black,
-                    disabledContainerColor = Color.White.copy(alpha = 0.16f),
-                    disabledContentColor = palette.onBackgroundVariant,
-                ),
+            // Tanpa area sentuh minimum 48dp: paksaan itu menggeser isi tombol
+            // 40dp ke bawah, sehingga tidak sejajar dengan rim kacanya.
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.material3.LocalMinimumInteractiveComponentSize provides androidx.compose.ui.unit.Dp.Unspecified,
             ) {
-                if (saving) {
-                    CircularProgressIndicator(
-                        strokeWidth = 2.dp,
-                        color = palette.onBackground,
-                        modifier = Modifier.size(16.dp),
-                    )
-                } else {
-                    Text(stringResource(R.string.save_order))
+                Button(
+                    onClick = { onSave(order.toList()) },
+                    modifier = Modifier
+                        .height(40.dp)
+                        .liquidGlassRim(androidx.compose.foundation.shape.CircleShape),
+                    enabled = changed && !saving,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color.White,
+                        contentColor = Color.Black,
+                        disabledContainerColor = Color.White.copy(alpha = 0.16f),
+                        disabledContentColor = palette.onBackgroundVariant,
+                    ),
+                ) {
+                    if (saving) {
+                        CircularProgressIndicator(
+                            strokeWidth = 2.dp,
+                            color = palette.onBackground,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    } else {
+                        Text(stringResource(R.string.save_order))
+                    }
                 }
             }
         }
