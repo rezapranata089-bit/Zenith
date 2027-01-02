@@ -767,7 +767,7 @@ fun DetailScreen(
     // atau warna logo dari API (manual di web, atau dibaca dari logo), seperti halaman artis.
     val albumChromeAccent = if (page.type == BrowseType.ALBUM || page.canCustomize()) {
         (albumCustom?.iconColor?.let { Color(it) }
-            ?: albumLogo.takeIf { albumCustom?.logo == null }
+            ?: albumLogo.takeIf { albumCustom?.logo == null && albumCustom?.logoHidden != true }
                 ?.let { logoInkOf(it) })
             ?.legibleOn(palette.wash, pageDark)
     } else {
@@ -1586,7 +1586,9 @@ private fun ReleaseHeader(
         Spacer(Modifier.height(20.dp))
         var logoShown by remember(albumLogo?.imageUrl) { mutableStateOf(false) }
         var logoFailed by remember(albumLogo?.imageUrl) { mutableStateOf(false) }
-        val titleLogo = albumLogo.takeIf { isCatalogAlbum && !logoFailed }
+        val logoOff = page.canCustomize() &&
+            AlbumCustomizer.effective(LocalContext.current, page.browseId)?.logoHidden == true
+        val titleLogo = albumLogo.takeIf { isCatalogAlbum && !logoFailed && !logoOff }
         var logoColor by remember(albumLogo?.imageUrl, albumLogo?.accent) {
             mutableStateOf(albumLogo?.let { logoInkOf(it) })
         }

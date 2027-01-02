@@ -120,6 +120,8 @@ internal data class AlbumCustom(
     /** Subtle tilt parallax on the logo; [logoFlip] moves it with the tilt instead of against it. */
     val logo3d: Boolean = false,
     val logoFlip: Boolean = false,
+    /** The community logo is turned off, so the header shows the title as text. */
+    val logoHidden: Boolean = false,
 )
 
 private val LOGO_PARALLAX_X = 10.dp
@@ -145,6 +147,10 @@ internal fun Modifier.logoParallax(data: AlbumCustom?): Modifier {
 /** Carries the uploaded header video and its placement over to another design. */
 internal fun AlbumCustom.keepingVideoOf(o: AlbumCustom) =
     copy(video = o.video, videoScale = o.videoScale, videoX = o.videoX, videoY = o.videoY)
+
+/** Community logos are marked by their file name; they can be turned off but not deleted. */
+internal fun isCommunityLogo(path: String?): Boolean =
+    path != null && File(path).name.startsWith("community_")
 
 /** A logo kept in the library folder, with the settings it was saved with. */
 internal data class SavedLogo(
@@ -243,6 +249,7 @@ object AlbumCustomizer {
                     pageColor = if (o.has("page")) o.getInt("page") else null,
                     video = o.optString("video").takeIf { it.isNotBlank() && File(it).isFile },
                     logo3d = o.optBoolean("logo3d"),
+                    logoHidden = o.optBoolean("logoHidden"),
                     logoFlip = o.optBoolean("logoFlip"),
                     videoScale = o.optDouble("vScale", 1.0).toFloat(),
                     videoX = o.optDouble("vX", 0.0).toFloat(),
@@ -317,6 +324,7 @@ object AlbumCustomizer {
             d.iconColor?.let { o.put("icon", it) }
             d.pageColor?.let { o.put("page", it) }
             o.put("logo3d", d.logo3d).put("logoFlip", d.logoFlip)
+            o.put("logoHidden", d.logoHidden)
             d.video?.let {
                 o.put("video", it)
                     .put("vScale", d.videoScale.toDouble())
@@ -405,6 +413,7 @@ object AlbumCustomizer {
 
     /** Drops a logo from the library; its file goes too unless an album or the open draft still uses it. */
     internal fun removeFromLibrary(context: Context, logo: SavedLogo) {
+        if (isCommunityLogo(logo.path)) return
         library.removeAll { it.path == logo.path && it.album == logo.album }
         persistLibrary(context)
         val path = logo.path
@@ -447,7 +456,17 @@ object AlbumCustomizer {
         // A GIF would lose its animation as a custom logo.
         if (source.format == "gif") return
         val file = File(libDir(context), "community_${"$album|${source.imageUrl}".hashCode()}.png")
-        if (library.any { it.path == file.absolutePath && it.album == album }) return
+        // A logo replaced on the server must not leave an undeletable old copy behind.
+        fun dropStale() {
+            val removed = library.removeAll {
+                it.album == album && it.path != file.absolutePath && isCommunityLogo(it.path)
+            }
+            if (removed) persistLibrary(context)
+        }
+        if (library.any { it.path == file.absolutePath && it.album == album }) {
+            dropStale()
+            return
+        }
         val placed = withContext(Dispatchers.IO) {
             runCatching {
                 val isSvg = source.format == "svg"
@@ -530,6 +549,7 @@ object AlbumCustomizer {
             }.getOrNull()
         } ?: return
         keepLogo(context, file.absolutePath, placed, album)
+        dropStale()
     }
 
     private const val VIDEO_MAX_BYTES = 5L * 1024 * 1024
@@ -1289,7 +1309,13 @@ internal fun AlbumCustomizerHost(browseId: String, title: String = "") {
         if (uri != null) {
             scope.launch {
                 AlbumCustomizer.importLogo(context, uri)?.let {
-                    AlbumCustomizer.draft = AlbumCustomizer.draft.copy(logo = it, scale = 1f, x = 0f, y = 0f)
+                    AlbumCustomizer.draft = AlbumCustomizer.draft.copy(
+                        logo = it,
+                        logoHidden = false,
+                        scale = 1f,
+                        x = 0f,
+                        y = 0f,
+                    )
                 }
             }
         }
@@ -1465,7 +1491,7 @@ internal fun AlbumCustomizerHost(browseId: String, title: String = "") {
                         PanelPill(onClick = {
                             picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                         }) { Text(if (d.logo == null) "Choose logo" else "Change logo") }
-                        if (d.logo != null) {
+                        if (d.logo != null && !isCommunityLogo(d.logo)) {
                             PanelPill(onClick = { AlbumCustomizer.draft = d.copy(logo = null) }) { Text("Remove logo") }
                         }
                     }
@@ -1715,7 +1741,11 @@ private fun SavedLogoRow(current: AlbumCustom) {
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         items.toList().forEach { logo ->
-            key(logo.path) { SavedLogoThumb(logo, selected = current.logo == logo.path) }
+            key(logo.path) {
+                val selected = !current.logoHidden &&
+                    (current.logo == logo.path || (current.logo == null && isCommunityLogo(logo.path)))
+                SavedLogoThumb(logo, selected)
+            }
         }
     }
     Spacer(Modifier.height(6.dp))
@@ -1748,8 +1778,15 @@ private fun SavedLogoThumb(logo: SavedLogo, selected: Boolean) {
             )
             .pointerInput(logo.path) {
                 detectTapGestures {
-                    AlbumCustomizer.draft = AlbumCustomizer.draft.copy(
+                    val d = AlbumCustomizer.draft
+                    // Tapping the active community logo turns it off.
+                    if (isCommunityLogo(logo.path) && !d.logoHidden && (d.logo == null || d.logo == logo.path)) {
+                        AlbumCustomizer.draft = d.copy(logo = null, logoHidden = true)
+                        return@detectTapGestures
+                    }
+                    AlbumCustomizer.draft = d.copy(
                         logo = logo.path,
+                        logoHidden = false,
                         removeBg = logo.removeBg,
                         strength = logo.strength,
                         scale = logo.scale,
@@ -1767,19 +1804,26 @@ private fun SavedLogoThumb(logo: SavedLogo, selected: Boolean) {
                 bitmap = it,
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxSize().padding(6.dp),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(6.dp)
+                    .graphicsLayer {
+                        alpha = if (isCommunityLogo(logo.path) && AlbumCustomizer.draft.logoHidden) 0.3f else 1f
+                    },
             )
         }
-        Text(
-            text = "×",
-            color = Color.White,
-            fontSize = 14.sp,
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .clip(CircleShape)
-                .clickable { AlbumCustomizer.removeFromLibrary(context, logo) }
-                .padding(horizontal = 7.dp, vertical = 1.dp),
-        )
+        if (!isCommunityLogo(logo.path)) {
+            Text(
+                text = "×",
+                color = Color.White,
+                fontSize = 14.sp,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .clip(CircleShape)
+                    .clickable { AlbumCustomizer.removeFromLibrary(context, logo) }
+                    .padding(horizontal = 7.dp, vertical = 1.dp),
+            )
+        }
     }
 }
 
