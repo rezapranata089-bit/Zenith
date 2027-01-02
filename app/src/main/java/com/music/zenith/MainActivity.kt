@@ -292,6 +292,7 @@ import com.music.zenith.ui.components.GlassModalBottomSheet
 import com.music.zenith.ui.components.GlassExpandedSheet
 import com.music.zenith.ui.components.ShareSheetHost
 import com.music.zenith.ui.components.ShareSheetState
+import com.music.zenith.ui.SpeedDialMembers
 import com.music.zenith.ui.components.LocalGlassSheet
 import com.music.zenith.ui.components.AppSegmentedControlStyle
 import com.music.zenith.ui.components.LocalLiquidGlassEnabled
@@ -6040,7 +6041,7 @@ private fun ZenithApp(
                         ).show()
                     }
                     songActions = null
-                }.takeIf { song.videoId.isNotBlank() },
+                }.takeIf { song.videoId in SpeedDialMembers.items },
                 onCopyLog = if (fromPlayer) {
                     {
                         songActions = null
@@ -6915,6 +6916,22 @@ private fun ZenithApp(
                                 "https://music.youtube.com/browse/$id"
                             }
                             ShareSheetState.show(target.title, url, target.thumbnailUrl)
+                            browseActions = null
+                        }
+                    },
+                isPinnedToSpeedDial = AppSettings.speedDialPins.collectAsStateWithLifecycle().value
+                    .any { it.browseId == target.browseId },
+                onToggleSpeedDialPin = target.browseId
+                    ?.let { SpeedDialMembers.items[it] }
+                    ?.let { item ->
+                        {
+                            if (!AppSettings.toggleSpeedDialPin(item)) {
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.speed_dial_pin_limit, AppSettings.MAX_SPEED_DIAL_PINS),
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            }
                             browseActions = null
                         }
                     },

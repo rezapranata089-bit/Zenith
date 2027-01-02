@@ -130,6 +130,8 @@ fun BrowseActionsMenu(
      */
     isPinned: Boolean = false,
     onTogglePin: (() -> Unit)? = null,
+    isPinnedToSpeedDial: Boolean = false,
+    onToggleSpeedDialPin: (() -> Unit)? = null,
     onRename: ((String) -> Unit)? = null,
     /**
      * Opens the reorder page for one of the account's own playlists — set
@@ -243,6 +245,15 @@ fun BrowseActionsMenu(
             }
             onShare?.let {
                 ActionRow(SfIcons.Share, stringResource(R.string.share), onClick = it)
+            }
+            onToggleSpeedDialPin?.let {
+                ActionRow(
+                    SfIcons.Pin,
+                    stringResource(
+                        if (isPinnedToSpeedDial) R.string.unpin_from_speed_dial else R.string.pin_to_speed_dial,
+                    ),
+                    onClick = it,
+                )
             }
             onTogglePin?.let {
                 ActionRow(

@@ -1347,15 +1347,17 @@ object AppSettings {
 
     fun toggleSpeedDialPin(item: ShelfItem): Boolean {
         val current = speedDialPins.value
-        val pinned = current.any { it.videoId == item.videoId }
+        val key = item.videoId ?: item.browseId
+        val pinned = current.any { (it.videoId ?: it.browseId) == key }
         if (!pinned && current.size >= MAX_SPEED_DIAL_PINS) return false
-        val updated = if (pinned) current.filterNot { it.videoId == item.videoId } else current + item
+        val updated = if (pinned) current.filterNot { (it.videoId ?: it.browseId) == key } else current + item
         speedDialPins.value = updated
         val array = org.json.JSONArray()
         updated.forEach { pin ->
             array.put(
                 org.json.JSONObject()
-                    .put("id", pin.videoId)
+                    .put("id", pin.videoId.orEmpty())
+                    .put("b", pin.browseId.orEmpty())
                     .put("t", pin.title)
                     .put("s", pin.subtitle)
                     .put("a", pin.thumbnailUrl.orEmpty()),
@@ -1375,8 +1377,8 @@ object AppSettings {
                     title = entry.optString("t"),
                     subtitle = entry.optString("s"),
                     thumbnailUrl = entry.optString("a").ifBlank { null },
-                    videoId = entry.getString("id"),
-                    browseId = null,
+                    videoId = entry.optString("id").ifBlank { null },
+                    browseId = entry.optString("b").ifBlank { null },
                 )
             }
         }.getOrDefault(emptyList())

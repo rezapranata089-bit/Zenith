@@ -10,6 +10,13 @@ import kotlinx.coroutines.flow.StateFlow
 
 private val noSpeedDialPins = MutableStateFlow<List<ShelfItem>>(emptyList())
 
+val ShelfItem.pinKey: String
+    get() = videoId ?: browseId.orEmpty()
+
+object SpeedDialMembers {
+    var items: Map<String, ShelfItem> = emptyMap()
+}
+
 /**
  * What the shared pages — Home, Explore, Library, Search and the rows they are
  * built from — need from the app around them: a handful of the user's settings
