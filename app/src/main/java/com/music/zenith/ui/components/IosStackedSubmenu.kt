@@ -22,7 +22,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
@@ -127,7 +126,8 @@ internal fun IosStackedSubmenu(
                         scaleY = 0.6f + 0.4f * p
                         alpha = appearance.value.coerceIn(0f, 1f)
                     }
-                    .shadow(16.dp, shape)
+                    // Tanpa shadow elevasi: bayangannya terpotong lurus oleh
+                    // verticalScroll induk dan tembus lewat permukaan kaca.
                     .clip(shape)
                     .then(
                         if (glasmioPlate) {
