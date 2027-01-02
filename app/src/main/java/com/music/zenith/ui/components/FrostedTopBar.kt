@@ -613,8 +613,14 @@ private fun ActionsRow(modifier: Modifier, content: @Composable () -> Unit) {
         val placeables = measurables.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
         val target = TOP_CONTROL_SIZE.roundToPx()
         val gap = ACTION_GAP.toPx()
-        val gaps = placeables.mapIndexed { index, placeable ->
-            if (index == 0) 0 else (gap * (placeable.width.toFloat() / target).coerceIn(0f, 1f)).roundToInt()
+        // Seberapa "ada" aksi di sebelah kiri. Aksi yang sudah menyusut ke lebar 0
+        // tapi belum dibuang tidak boleh menyisakan jarak, supaya pil tidak loncat.
+        var before = 0f
+        val gaps = placeables.map { placeable ->
+            val own = (placeable.width.toFloat() / target).coerceIn(0f, 1f)
+            val spacing = (gap * minOf(own, before)).roundToInt()
+            before = maxOf(before, own)
+            spacing
         }
         val width = placeables.sumOf { it.width } + gaps.sum()
         val height = placeables.maxOfOrNull { it.height } ?: 0
