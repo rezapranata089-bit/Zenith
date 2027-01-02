@@ -290,6 +290,8 @@ import com.music.zenith.ui.player.LocalQueueModeIcons
 import com.music.zenith.ui.player.QueueModeIcons
 import com.music.zenith.ui.components.GlassModalBottomSheet
 import com.music.zenith.ui.components.GlassExpandedSheet
+import com.music.zenith.ui.components.ShareSheetHost
+import com.music.zenith.ui.components.ShareSheetState
 import com.music.zenith.ui.components.LocalGlassSheet
 import com.music.zenith.ui.components.AppSegmentedControlStyle
 import com.music.zenith.ui.components.LocalLiquidGlassEnabled
@@ -5077,11 +5079,7 @@ private fun ZenithApp(
                                             } else {
                                                 "https://music.youtube.com/browse/${detail.browseId}"
                                             }
-                                            val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                                                type = "text/plain"
-                                                putExtra(Intent.EXTRA_TEXT, url)
-                                            }
-                                            context.startActivity(Intent.createChooser(sendIntent, detail.title))
+                                            ShareSheetState.show(detail.title, url, detail.thumbnailUrl)
                                         },
                                     ) {
                                         Icon(
@@ -5197,14 +5195,11 @@ private fun ZenithApp(
                             ) {
                                 IconButton(
                                     onClick = {
-                                        val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                                            type = "text/plain"
-                                            putExtra(
-                                                Intent.EXTRA_TEXT,
-                                                "https://music.youtube.com/channel/${detail.browseId}",
-                                            )
-                                        }
-                                        context.startActivity(Intent.createChooser(sendIntent, detail.title))
+                                        ShareSheetState.show(
+                                            detail.title,
+                                            "https://music.youtube.com/channel/${detail.browseId}",
+                                            detail.thumbnailUrl,
+                                        )
                                     },
                                 ) {
                                     Icon(
@@ -5672,11 +5667,11 @@ private fun ZenithApp(
                 )
             } ?: heldSong
             val share: () -> Unit = {
-                val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/watch?v=${song.videoId}")
-                }
-                context.startActivity(Intent.createChooser(sendIntent, song.title))
+                ShareSheetState.show(
+                    song.title,
+                    "https://music.youtube.com/watch?v=${song.videoId}",
+                    song.thumbnailUrl,
+                )
                 songActions = null
             }
             // Navigating has to take the player down with the sheet, or the
@@ -6347,6 +6342,8 @@ private fun ZenithApp(
         }
 
         // ---- Share the Replay ----
+        ShareSheetHost()
+
         if (showReplayShare) {
             replay.summary?.takeUnless { it.isEmpty }?.let { summary ->
                 GlassModalBottomSheet(
@@ -6889,11 +6886,7 @@ private fun ZenithApp(
                             } else {
                                 "https://music.youtube.com/browse/$id"
                             }
-                            val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(Intent.EXTRA_TEXT, url)
-                            }
-                            context.startActivity(Intent.createChooser(sendIntent, target.title))
+                            ShareSheetState.show(target.title, url, target.thumbnailUrl)
                             browseActions = null
                         }
                     },
