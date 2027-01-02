@@ -148,6 +148,7 @@ internal fun IosStackedSubmenu(
                                 .border(0.5.dp, colors.rim, shape)
                         },
                     )
+                    .fluidTapGlow(enabled = glasmioPlate && backdrop != null, reduceMotion = reduceMotion)
                     .pointerInput(Unit) {},
             ) {
                 if (glasmioPlate && backdrop != null) {
