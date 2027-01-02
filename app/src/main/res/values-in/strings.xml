@@ -748,9 +748,9 @@
     <string name="downloading">Mengunduh</string>
     <string name="delete_playlist">Hapus playlist</string>
     <string name="delete_download">Hapus unduhan</string>
-    <string name="mix_video_download">Unduh video kartu</string>
-    <string name="mix_video_delete">Hapus video kartu</string>
-    <string name="mix_video_failed">Gagal mengunduh video</string>
+    <string name="mix_video_download">Unduh shader kartu</string>
+    <string name="mix_video_delete">Hapus shader kartu</string>
+    <string name="mix_video_failed">Gagal mengunduh shader</string>
     <string name="delete_playlist_confirmation">Hapus “%1$s”? Ketuk lagi untuk konfirmasi.</string>
     <string name="delete_download_confirmation">Hapus “%1$s” dari perangkat ini? Ketuk lagi untuk konfirmasi.</string>
     <string name="automix_enabled_subtitle">Mengatur waktu dan memadukan setiap transisi dari trek itu sendiri. Nonaktifkan jika ponsel menjadi panas atau pemutaran tersendat.</string>
