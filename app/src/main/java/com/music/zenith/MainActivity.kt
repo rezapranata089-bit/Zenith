@@ -57,6 +57,10 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -1380,6 +1384,8 @@ private fun ZenithApp(
     // sort control because the button that opens it sits in the top bar beside
     // it, and reset with the page so a filter never follows you to the next one.
     var detailSearching by rememberSaveable(topDetail?.browseId) { mutableStateOf(false) }
+    // Plain holder: read only when a finger lands, so it never recomposes anything.
+    val actionsPillBounds = remember { arrayOf(Rect.Zero) }
     val likeStatuses by viewModel.likeStatuses.collectAsStateWithLifecycle()
     // A device file's heart is the device's Liked playlist, not a YouTube
     // rating: the file has no identity there to rate. One rule for every
@@ -3371,7 +3377,19 @@ private fun ZenithApp(
     Box(
         Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .background(MaterialTheme.colorScheme.background)
+            // A touch anywhere off the actions pill, which is also how every
+            // scroll begins, folds it. Nothing is consumed.
+            .pointerInput(topDetail?.browseId) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    if (detailActionsExpanded && !detailSearching && !songSortMenuOpen && !folderMenuOpen &&
+                        !actionsPillBounds[0].contains(down.position)
+                    ) {
+                        detailActionsExpanded = false
+                    }
+                }
+            },
     ) {
         // A pushed page replaces the tab content but leaves the tab bar and
         // mini player in place.
@@ -4904,6 +4922,7 @@ private fun ZenithApp(
                         },
                     // Field search pindah ke bawah (SearchBottomField), bukan lagi di bar atas.
                     accessory = null,
+                    onActionsBounds = { actionsPillBounds[0] = it },
                     actions = {
                         // This is intentionally scoped to Listen together: the
                         // round-trip time is meaningful while coordinating a

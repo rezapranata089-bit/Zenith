@@ -41,6 +41,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
@@ -192,6 +193,8 @@ fun FrostedTopBar(
     actionsHidden: Boolean = false,
     /** Search results are up: the profile pill folds away (scale + fade) so the page's filter control can take the top. */
     actionsCollapsed: Boolean = false,
+    /** Where the actions sit in the root, so a touch outside them can be told apart. */
+    onActionsBounds: (androidx.compose.ui.geometry.Rect) -> Unit = {},
     actions: @Composable () -> Unit = {},
 ) {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
@@ -365,6 +368,7 @@ fun FrostedTopBar(
             Row(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
+                    .onGloballyPositioned { onActionsBounds(it.boundsInRoot()) }
                     .then(if (accessory != null) Modifier.fillMaxWidth().padding(start = edge) else Modifier)
                     // The page's gutter (the navbar keeps Apple's wider one);
                     // the pill's inset below is internal padding around the
