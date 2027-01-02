@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import coil3.compose.AsyncImage
 import com.music.zenith.R
+import com.music.zenith.ui.components.backdrop.Backdrop
 import com.music.zenith.ui.icons.SfIcons
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -100,14 +101,14 @@ private fun loadShareTargets(context: Context): List<ShareTarget> {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ShareSheetHost() {
+fun ShareSheetHost(backdrop: Backdrop? = null) {
     val request = ShareSheetState.request ?: return
     val context = LocalContext.current
     val targets by produceState(emptyList<ShareTarget>()) {
         value = withContext(Dispatchers.IO) { loadShareTargets(context) }
     }
-    val backdrop = LocalAppBackdrop.current
-    val engine = GlassEngines.current.takeIf { canUseGlasmioPlate(backdrop) }
+    val source = backdrop ?: LocalAppBackdrop.current
+    val engine = GlassEngines.current.takeIf { canUseGlasmioPlate(source) }
     val listState = rememberLazyListState()
     val nativeClose = remember { arrayOfNulls<() -> Unit>(1) }
     val copiedMessage = stringResource(R.string.link_copied)
@@ -137,9 +138,9 @@ fun ShareSheetHost() {
         close()
     }
 
-    if (engine != null && backdrop != null) {
+    if (engine != null && source != null) {
         engine.Sheet(
-            source = remember(backdrop) { backdrop.asGlassSource() },
+            source = remember(source) { source.asGlassSource() },
             title = stringResource(R.string.share),
             startExpanded = false,
             expand = false,

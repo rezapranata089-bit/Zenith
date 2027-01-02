@@ -6123,6 +6123,7 @@ private fun ZenithApp(
                     .onFailure { addSongsSuggestions = emptyList() }
             }
             val playerMenuUp = (songActions != null && songMenuOrigin == null && (menuFromPlayer || menuFromQueue)) ||
+                ShareSheetState.request != null ||
                 addSongsOpen || songInfoTarget != null || addonLeftOutOfDownload != null ||
                 artistPopup != null || playlistTarget != null || creatingPlaylist ||
                 offlinePlaylistTarget != null || creatingOfflinePlaylist
@@ -6342,8 +6343,6 @@ private fun ZenithApp(
         }
 
         // ---- Share the Replay ----
-        ShareSheetHost()
-
         if (showReplayShare) {
             replay.summary?.takeUnless { it.isEmpty }?.let { summary ->
                 GlassModalBottomSheet(
@@ -6492,6 +6491,14 @@ private fun ZenithApp(
                 playerBackdrop.capture()
             }
         }
+
+        val shareOpen = ShareSheetState.request != null
+        LaunchedEffect(shareOpen) {
+            if (shareOpen && pickerBackdrop === playerBackdrop && !playerBackdrop.hasStill) {
+                playerBackdrop.capture()
+            }
+        }
+        ShareSheetHost(pickerBackdrop)
 
         // ---- Add to playlist / new playlist ----
         // One sheet for both, because they are one decision: the list of
