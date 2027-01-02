@@ -317,7 +317,7 @@ private val RELEASE_ACTIONS_MAX_WIDTH = 336.dp
 private const val SEARCH_ITEM_INDEX = 1
 
 /** The inset the header text and the action pills share. */
-private val HEADER_GUTTER = PAGE_GUTTER + 8.dp
+internal val HEADER_GUTTER = PAGE_GUTTER + 8.dp
 
 /** Extra breathing room for the editorial copy on album and artist pages. */
 private val ABOUT_GUTTER = PAGE_GUTTER + 6.dp
@@ -367,12 +367,12 @@ private const val ALBUM_LOGO_WIDTH = 0.7f
 private const val ALBUM_LOGO_MAX_HEIGHT_DP = 96
 
 /** A GIF logo is a full 16:9 frame the uploader already framed, so it gets the whole width and a taller cap. */
-private const val ALBUM_GIF_MAX_HEIGHT_DP = 200
+internal const val ALBUM_GIF_MAX_HEIGHT_DP = 200
 
 /** Height the header reserves for a framed logo (one title line); the logo itself overflows upward. */
 internal const val ALBUM_LOGO_SLOT_DP = 40
 
-private const val ALBUM_GIF_TRIM_BOTTOM = 0.08f
+internal const val ALBUM_GIF_TRIM_BOTTOM = 0.08f
 
 private val CREDIT_SEPARATOR = Regex(""",\s|\s&\s|\s(?:x|and|feat\.?|ft\.?|with)\s""", RegexOption.IGNORE_CASE)
 
@@ -754,7 +754,15 @@ fun DetailScreen(
             if (isCatalogAlbumPage) AlbumLogoRepository.cached(page.title, credit, albumLogoBase) else null,
         )
     }
-    SideEffect { albumPageColor = albumLogo?.pageColor }
+    SideEffect {
+        albumPageColor = albumLogo?.pageColor
+        val community = albumLogo
+        if (community != null) {
+            AlbumCustomizer.communityLogos[page.browseId] = community
+        } else {
+            AlbumCustomizer.communityLogos.remove(page.browseId)
+        }
+    }
     // Halaman album: back, tab aktif, dan mini player ikut warna ikon custom edit,
     // atau warna logo dari API (manual di web, atau dibaca dari logo), seperti halaman artis.
     val albumChromeAccent = if (page.type == BrowseType.ALBUM || page.canCustomize()) {

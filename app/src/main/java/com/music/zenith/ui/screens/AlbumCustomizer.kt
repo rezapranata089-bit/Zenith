@@ -6,6 +6,12 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.LruCache
 import androidx.activity.compose.BackHandler
+import coil3.request.allowHardware
+import coil3.request.transformations
+import coil3.toBitmap
+import com.music.zenith.data.canvas.AlbumLogo
+import com.music.zenith.data.canvas.AlbumLogoPaperTransformation
+import com.music.zenith.data.canvas.LogoImageLoader
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
@@ -168,6 +174,9 @@ object AlbumCustomizer {
     internal val library = mutableStateListOf<SavedLogo>()
 
     internal var picker by mutableStateOf<LogoPicker?>(null)
+
+    /** The server's community logo of each open album page, kept with the saved logos. */
+    internal val communityLogos = mutableStateMapOf<String, AlbumLogo>()
 
     @Composable
     fun Overlay() {
@@ -428,6 +437,99 @@ object AlbumCustomizer {
             file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
             file.absolutePath
         }.getOrNull()
+    }
+
+    /**
+     * Adds [source] to [album]'s saved logos, trimmed of its empty margins and placed where
+     * the header already draws it. An existing entry is left as it is, with its own settings.
+     */
+    internal suspend fun addCommunityLogo(context: Context, album: String, source: AlbumLogo) {
+        // A GIF would lose its animation as a custom logo.
+        if (source.format == "gif") return
+        val file = File(libDir(context), "community_${"$album|${source.imageUrl}".hashCode()}.png")
+        if (library.any { it.path == file.absolutePath && it.album == album }) return
+        val placed = withContext(Dispatchers.IO) {
+            runCatching {
+                val isSvg = source.format == "svg"
+                val aspect = source.aspect.coerceIn(0.4f, 6f)
+                val request = coil3.request.ImageRequest.Builder(context)
+                    .data(source.imageUrl)
+                    .allowHardware(false)
+                    .apply {
+                        if (isSvg) {
+                            size(1600, (1600 / aspect).roundToInt())
+                        } else {
+                            size(coil3.size.Size.ORIGINAL)
+                            transformations(AlbumLogoPaperTransformation)
+                        }
+                    }
+                    .build()
+                val result = LogoImageLoader.get(context).execute(request)
+                val src = (result as? coil3.request.SuccessResult)?.image?.toBitmap()
+                    ?.copy(Bitmap.Config.ARGB_8888, false)
+                    ?: return@runCatching null
+                val w = src.width
+                val h = src.height
+                val px = IntArray(w * h)
+                src.getPixels(px, 0, w, 0, 0, w, h)
+                var left = w
+                var top = h
+                var right = 0
+                var bottom = 0
+                for (i in px.indices) {
+                    if ((px[i] ushr 24) > 16) {
+                        val cx = i % w
+                        val cy = i / w
+                        if (cx < left) left = cx
+                        if (cx >= right) right = cx + 1
+                        if (cy < top) top = cy
+                        if (cy >= bottom) bottom = cy + 1
+                    }
+                }
+                if (right <= left || bottom <= top) return@runCatching null
+                val cw = right - left
+                val ch = bottom - top
+                val out = Bitmap.createBitmap(cw, ch, Bitmap.Config.ARGB_8888)
+                // Vectors are tinted light in the header, so the saved raster is too.
+                val paint = android.graphics.Paint().apply {
+                    if (isSvg) {
+                        colorFilter = android.graphics.PorterDuffColorFilter(
+                            android.graphics.Color.WHITE,
+                            android.graphics.PorterDuff.Mode.SRC_IN,
+                        )
+                    }
+                }
+                android.graphics.Canvas(out).drawBitmap(src, -left.toFloat(), -top.toFloat(), paint)
+                file.outputStream().use { out.compress(Bitmap.CompressFormat.PNG, 100, it) }
+
+                var scale = 1f
+                var x = 0f
+                var y = 0f
+                if (source.framed) {
+                    val screen = context.resources.configuration.screenWidthDp.toFloat()
+                    val frameH = minOf(
+                        (screen - HEADER_GUTTER.value * 2) / aspect,
+                        ALBUM_GIF_MAX_HEIGHT_DP.toFloat(),
+                    )
+                    val frameW = frameH * aspect
+                    // 0.7 of the width by 96 dp is the box CustomAlbumLogo fits into.
+                    val shownW = minOf(screen * 0.7f, 96f * cw / ch)
+                    scale = (frameW * cw / w / shownW).coerceIn(0.3f, 4f)
+                    x = (frameW * ((left + right) / 2f / w - 0.5f)).coerceIn(-240f, 240f)
+                    y = (48f + frameH * ((top + bottom) / 2f / h - (1f - ALBUM_GIF_TRIM_BOTTOM)))
+                        .coerceIn(-460f, 140f)
+                }
+                AlbumCustom(
+                    logo = file.absolutePath,
+                    removeBg = false,
+                    scale = scale,
+                    x = x,
+                    y = y,
+                    iconColor = source.accent,
+                )
+            }.getOrNull()
+        } ?: return
+        keepLogo(context, file.absolutePath, placed, album)
     }
 
     private const val VIDEO_MAX_BYTES = 5L * 1024 * 1024
@@ -1179,6 +1281,10 @@ internal fun AlbumCustomizerHost(browseId: String, title: String = "") {
     }
     if (AlbumCustomizer.editingId != browseId) return
     val scope = rememberCoroutineScope()
+    val community = AlbumCustomizer.communityLogos[browseId]
+    LaunchedEffect(browseId, community?.imageUrl) {
+        community?.let { AlbumCustomizer.addCommunityLogo(context, browseId, it) }
+    }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
             scope.launch {
